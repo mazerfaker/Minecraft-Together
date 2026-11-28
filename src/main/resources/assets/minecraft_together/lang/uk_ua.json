@@ -29,5 +29,19 @@
   "minecraft_together.join_ready": "ГОТОВИЙ",
   "minecraft_together.join_play": "Приєднатися до гри",
   "minecraft_together.join_swap": "Поміняти гравців",
-  "minecraft_together.join_reset": "Скинути пристрої"
+  "minecraft_together.join_reset": "Скинути пристрої",
+  "minecraft_together.launch_setup": "Локальний кооператив: запуск P2",
+  "minecraft_together.launcher_path": "Абсолютний шлях до лаунчера",
+  "minecraft_together.launcher_args": "Аргументи через | (необов'язково)",
+  "minecraft_together.lan_consent_yes": "Доступ LAN: дозволено",
+  "minecraft_together.lan_consent_no": "Доступ LAN: не дозволено",
+  "minecraft_together.lan_consent_required": "Дозвольте LAN (лише в довіреній мережі).",
+  "minecraft_together.launcher_invalid": "Некоректний шлях або аргументи",
+  "minecraft_together.launch_auto": "Зберегти й запустити P2",
+  "minecraft_together.launch_manual": "Запущу P2 вручну",
+  "minecraft_together.launch_manual_wait": "Запустіть другий клієнт і натисніть F9 у головному меню.",
+  "minecraft_together.launch_cancelled": "Очікування скасовано. LAN може залишитися відкритим.",
+  "minecraft_together.lan_publish_failed": "Не вдалося відкрити LAN на заданому порту.",
+  "minecraft_together.guest_multiple": "Кілька локальних сесій. Скасуйте зайві й повторіть F9.",
+  "minecraft_together.guest_no_session": "Немає доступної локальної сесії. Створіть її у P1."
 }

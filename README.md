@@ -1,7 +1,7 @@
-# Minecraft Together — v0.1.0-dev.9
+# Minecraft Together — v0.1.0-dev.10
 Незалежний експериментальний мод Forge для Minecraft Java Edition 26.1.2. Не є офіційним продуктом Mojang/Microsoft.
 
-**Статус:** часткова реалізація Technical Prototype; не ігровий реліз. dev.5 пройшов 429 перевірок попередньої архітектури; перша збірка Forge dev.6 не пройшла етап Gradle через відсутню задачу reobfJar; конфігурацію виправлено. dev.8 — ціль Minecraft 26.1.2 / Forge 64.1.6; dev.8 повністю пройшов Windows CI (442 перевірки, run 46127433459); dev.9 очікує CI. Старі збірки не підтримуються. Windows runtime не перевірено. Не встановлюйте у важливий світ без резервної копії.
+**Статус:** часткова реалізація Technical Prototype; не ігровий реліз. dev.5 пройшов 429 перевірок попередньої архітектури; перша збірка Forge dev.6 не пройшла етап Gradle через відсутню задачу reobfJar; конфігурацію виправлено. dev.8 — ціль Minecraft 26.1.2 / Forge 64.1.6; dev.8 повністю пройшов Windows CI (442 перевірки, run 46127433459); dev.9 пройшов CI (461 перевірка, run 46127728645); dev.10 очікує CI. Старі збірки не підтримуються. Windows runtime не перевірено. Не встановлюйте у важливий світ без резервної копії.
 
 ## Що реалізовано у вихідному коді
 - Два окремі клієнти з нативним LAN-протоколом Minecraft; мод не створює NPC, не підмінює ідентичність та не змінює автентифікацію.
@@ -35,6 +35,9 @@
 ## Controller Gameplay (dev.9, experimental)
 RT attack/mine, LT use/interact, A jump, B crouch, L3 sprint, Y inventory, LB/RB hotbar, D-pad down drop, D-pad up offhand swap, START pause. In menus left stick moves a virtual cursor; A left-click, LT right-click, LB/RB scroll, B/Y/START close. X sends a shift-modified left click (quick move depends on vanilla screen behavior). No system mouse injection. Gamepad windows filter physical key, mouse button, cursor, scroll and character callbacks, restoring pass-through after session. This is an experimental client-local filter, not verified compatibility with other input mods or all GLFW callback variants. Text entry, drag/split stacks, focus handling, full menu coverage and real two-player gameplay require Windows testing. No launcher-specific TLauncher command proven yet; configured executable and manual F9 remain supported paths.
 
+## Seamless Co-op (dev.10)
+F6 or START in a singleplayer world opens device registration even before LAN publication. After confirming both devices, choose the launcher path and optional literal arguments separated by |, or choose manual launch. Explicit LAN consent is required if the world is not yet published; the mod opens vanilla LAN on the configured port without granting new guest command permissions. LAN is not loopback-only and remains open until the world closes. Use a trusted network. Automatic launch uses the existing authorized profile via the explicitly configured executable. If the launcher drops environment variables, start a second authorized instance with a separate game/config directory and press F9 at its title screen: it discovers exactly one pending same-machine session and claims it. No need to edit its player property for managed joins. Multiple pending sessions are rejected; cancel unwanted sessions. F6 cancels a pending launch, not the LAN server. Claim and host config checks prevent joining from the same game directory and duplicate managed guests. Manual F9 direct-port fallback still requires player=2. No TLauncher-specific arguments invented; launcher setup and runtime behavior must be verified.
+
 ## TLauncher
 Мета сумісності — запуск Minecraft 26.1.2 з Forge 64.1.6 та Java 25, без залежності від конкретного лаунчера. Сумісність цього мода ще не перевірена. Використовуйте законно доступні профілі з окремими каталогами та різними ідентичностями. Мод не змінює автентифікацію, не копіює токени і не обходить ліцензії. Універсальна автоматизація TLauncher ще не підтверджена.
 
@@ -51,7 +54,7 @@ RT attack/mine, LT use/interact, A jump, B crouch, L3 sprint, Y inventory, LB/RB
 7. P2 disconnect відновлює його вікно; P1 повертається до single вручну через F8. Збережіть світ і закрийте обидва клієнти.
 
 ## Обмеження
-Два реальні вікна, не єдиний framebuffer. Відкриття LAN залишається ручним; керований запуск залежить від налаштованого лаунчера та передачі середовища. Немає універсального автоматичного запуску, автоматичного відкриття LAN, синхронізації ручних незалежних клієнтів, повного контролера, аудіоміксу, оптимізації чи підтвердженої сумісності. Немає обіцянки 60 FPS. Локальні offline-профілі потребують окремого аналізу ліцензування; обходи авторизації не реалізуються.
+Два реальні вікна, не єдиний framebuffer. Відкриття LAN можливе після явної згоди; керований запуск залежить від налаштованого лаунчера та передачі середовища. Немає універсального автоматичного запуску, синхронізації ручних незалежних клієнтів, повного контролера, аудіоміксу, оптимізації чи підтвердженої сумісності. Немає обіцянки 60 FPS. Локальні offline-профілі потребують окремого аналізу ліцензування; обходи авторизації не реалізуються.
 
 Див. ARCHITECTURE.md, TESTING.md, ROADMAP.md, CHANGELOG.md.
 

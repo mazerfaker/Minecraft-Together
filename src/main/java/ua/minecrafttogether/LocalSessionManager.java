@@ -18,6 +18,9 @@ final class LocalSessionManager {
     static List<String> readCommand(Path file) throws IOException {
         if(!Files.isRegularFile(file) || Files.size(file)>16_384) throw new IOException("Create minecraft-together-launch.txt with a trusted launcher command");
         List<String> args=Files.readAllLines(file).stream().map(String::strip).filter(s->!s.isBlank()&&!s.startsWith("#")).toList();
+        return validateCommand(args);
+    }
+    static List<String> validateCommand(List<String> args) {
         if(args.isEmpty() || args.size()>64) throw new IllegalArgumentException("Invalid launcher arguments");
         Path executable=Path.of(args.getFirst());
         if(!executable.isAbsolute() || !Files.isRegularFile(executable)) throw new IllegalArgumentException("Launcher must be an existing absolute executable path");
@@ -29,14 +32,13 @@ final class LocalSessionManager {
             if(value.indexOf('\0')>=0 || value.contains("accesstoken") || value.contains("access_token") || value.contains("clienttoken") || value.contains("refresh_token") || value.contains("password"))
                 throw new IllegalArgumentException("Do not provide credentials in launcher configuration");
         }
-        return args;
+        return List.copyOf(args);
     }
-    void start(Path commandFile,int port,InputAssignment inputs) throws IOException {
+    void start(Path commandFile,int port,InputAssignment inputs,Path hostConfig) throws IOException {
         if(active()) throw new IllegalStateException("A local session is already active");
         var command=readCommand(commandFile);
-        SessionTicket created=SessionTicket.create(port);
+        SessionTicket created=prepare(port,inputs,hostConfig);
         try {
-            created.writeInputs(inputs);
             ProcessBuilder builder=new ProcessBuilder(command);
             builder.directory(Path.of(command.getFirst()).getParent().toFile());
             builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
@@ -50,6 +52,15 @@ final class LocalSessionManager {
             try { created.close(); } catch(IOException cleanup) { e.addSuppressed(cleanup); }
             throw e;
         }
+    }
+    private SessionTicket prepare(int port,InputAssignment inputs,Path hostConfig)throws IOException{
+        if(active())throw new IllegalStateException("Session already active");
+        var created=SessionTicket.create(port);
+        try{created.writeInputs(inputs);created.writeHostConfig(hostConfig);return created;}
+        catch(IOException|RuntimeException e){try{created.close();}catch(IOException x){e.addSuppressed(x);}throw e;}
+    }
+    void startManual(int port,InputAssignment inputs,Path hostConfig)throws IOException{
+        ticket=prepare(port,inputs,hostConfig);joined=false;nextPoll=0;
     }
     Event poll() {
         if(ticket==null || System.nanoTime()<nextPoll) return Event.NONE;

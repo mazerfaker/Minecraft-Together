@@ -29,5 +29,19 @@
   "minecraft_together.join_ready": "READY",
   "minecraft_together.join_play": "Join game",
   "minecraft_together.join_swap": "Swap players",
-  "minecraft_together.join_reset": "Reset devices"
+  "minecraft_together.join_reset": "Reset devices",
+  "minecraft_together.launch_setup": "Local co-op: launch player 2",
+  "minecraft_together.launcher_path": "Launcher executable (absolute path)",
+  "minecraft_together.launcher_args": "Arguments separated by | (optional)",
+  "minecraft_together.lan_consent_yes": "LAN sharing: allowed",
+  "minecraft_together.lan_consent_no": "LAN sharing: not allowed",
+  "minecraft_together.lan_consent_required": "Allow LAN sharing to continue (trusted network only).",
+  "minecraft_together.launcher_invalid": "Invalid launcher path or arguments",
+  "minecraft_together.launch_auto": "Save & launch player 2",
+  "minecraft_together.launch_manual": "I'll start player 2 manually",
+  "minecraft_together.launch_manual_wait": "Start second client, then press F9 at its title screen.",
+  "minecraft_together.launch_cancelled": "Pending co-op cancelled. LAN may remain open.",
+  "minecraft_together.lan_publish_failed": "Unable to open LAN on configured port.",
+  "minecraft_together.guest_multiple": "Multiple pending local sessions. Cancel the others and retry F9.",
+  "minecraft_together.guest_no_session": "No available local co-op session. Start one from the host."
 }

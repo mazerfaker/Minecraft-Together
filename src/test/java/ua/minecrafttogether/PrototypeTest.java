@@ -157,6 +157,26 @@ public final class PrototypeTest {
         check(GamepadInput.cursor(50,Float.NaN,100)==50);
         check(InputAssignment.empty().join(1).join(-1).retain(id->id!=1).equals(InputAssignment.empty().join(-1)));
         check(InputAssignment.empty().join(1).join(2).retain(id->false).equals(InputAssignment.empty()));
+        Path launchDir=Files.createTempDirectory("mct-launch-settings-");
+        try{
+            Path launcher=Path.of(System.getProperty("java.home"),"bin",System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("win")?"java.exe":"java");
+            var command=LauncherSettings.parse(launcher.toString(),"-version|--example");
+            check(command.size()==3);
+            Path commandFile=launchDir.resolve("launcher.txt");
+            LauncherSettings.save(commandFile,command);
+            check(LocalSessionManager.readCommand(commandFile).equals(command));
+            invalid(()->LauncherSettings.parse(launcher.toString(),"--accessToken|secret"));
+            invalid(()->LauncherSettings.parse(launcher.toString(),"a||b"));
+            var session=new LocalSessionManager();
+            session.startManual(25565,InputAssignment.empty().join(-1).join(0),launchDir);
+            Path sessionDir=session.ticket().directory();
+            check(session.active()&&!session.joined());
+            check(!session.ticket().distinctConfig(launchDir));
+            check(!session.ticket().claim(launchDir));
+            check(SessionTicket.discover(launchDir).stream().noneMatch(x->x.directory().equals(sessionDir)));
+            session.close();check(!Files.exists(sessionDir));
+            Files.deleteIfExists(commandFile);
+        }finally{Files.deleteIfExists(launchDir);}
         System.out.println("PASS: "+checks+" assertions (geometry/settings/controller-axis math and local session file protocol)");
     }
 }

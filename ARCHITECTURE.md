@@ -44,3 +44,6 @@ Pin Forge 64.1.6, Java 25, Gradle 9.5.0 and ForgeGradle 7.0.29; use FG7 minecraf
 
 ## ADR-008 — Local controller gameplay
 GamepadInput performs edge/hysteresis and cursor math, ControllerManager maps gameplay to vanilla key mappings and drives Screen directly with a per-client virtual cursor. PhysicalInputGate wraps only the current GLFW window callbacks and switches to pass-through on release. No OS-global input synthesis. Callback compatibility, focus, repeat and full inventory functionality are acceptance gates, not verified features.
+
+## ADR-009 — Launcher-independent rendezvous
+Explicit LAN consent and in-game launcher configuration precede process launch; manual launch creates the same nonce ticket without a process. F9 only on the title screen discovers a unique pending session in the user's temp directory; verifies a distinct host config directory and uses atomic CREATE_NEW claim. Explicitly chosen local guest role is temporary. The protocol is same-user coordination, not a network security boundary. No credentials extracted. Vanilla LAN remains accessible to the network; no automatic LAN shutdown.

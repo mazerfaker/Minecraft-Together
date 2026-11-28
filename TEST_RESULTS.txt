@@ -1,1 +1,1 @@
-dev.8 run 46127433459: full success; 442/442, Forge JAR verified and uploaded. dev.9 input/gameplay CI pending; Windows gameplay and TLauncher unverified.
+dev.9 run 46127728645: full success; 461 assertions, verified Forge JAR. dev.10 CI pending; gameplay and TLauncher unverified.

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.0-dev.10 — Seamless Co-op (experimental)
+- In-game launcher settings with validated executable and literal arguments, explicit LAN consent, manual launch mode.
+- Same-machine F9 discovery of a unique pending session, atomic guest claim, separate config directory check, temporary guest role and pending-session cancellation.
+- Preserve authenticated profiles and existing manual direct connection; no launcher-specific token handling or assumed TLauncher arguments.
+- dev.9 Windows CI passed 461 assertions. dev.10 compilation/runtime pending.
+
 ## v0.1.0-dev.9 — Input & Gameplay (experimental)
 - Added trigger attack/use, inventory, hotbar, drop, offhand and pause through vanilla key mappings.
 - Added per-client virtual cursor and basic GUI click/scroll/close; no OS input synthesis.

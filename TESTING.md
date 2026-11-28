@@ -72,3 +72,9 @@ Run 46127433459: 442 assertions, build successful, Forge runtime JAR verified an
 
 ## dev.9 acceptance (pending)
 Pure checks for rising edges, held action suppression, trigger hysteresis, cursor bounds, hotbar wrap and disconnect retention. Runtime: both controller slots; keyboard+pad in either order; triggers and continuous mining/use; virtual cursor on inventory/chests/menu; disconnect and reconnect; focus changes; no keyboard or mouse cross-input; test all supported launcher configurations. Native GLFW callback chaining and virtual cursor rendering need Windows verification.
+
+## Confirmed dev.9 CI
+Run 46127728645: 461 assertions, Forge JAR verification and artifact upload successful. Gameplay untested.
+
+## dev.10 acceptance (pending)
+Validate launcher argument parsing/persistence, manual ticket cleanup, same-process/config rejection. Real Windows: consent denied -> no LAN; consent granted -> correct LAN port; automatic and manual second launch, F9 discovery with launcher stripping environment, duplicate guest claim, separate directories, timeout/cancellation, wrong or multiple sessions, authorized distinct identities, controller input and display synchronization. LAN exposure persists until world closes. TLauncher not yet runtime verified.

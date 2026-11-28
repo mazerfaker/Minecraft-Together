@@ -54,6 +54,51 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
             return a;
         }catch(IllegalArgumentException e){throw new IOException("Invalid input assignment",e);}
     }
+    void writeHostConfig(Path config)throws IOException{
+        Files.writeString(directory.resolve("host-config"),config.toRealPath().toString(),StandardOpenOption.CREATE_NEW);
+    }
+    boolean distinctConfig(Path config)throws IOException{
+        Path file=directory.resolve("host-config");
+        if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)>8192)return false;
+        Path host=Path.of(Files.readString(file));
+        return !Files.isSameFile(host,config);
+    }
+    boolean claim(Path config)throws IOException{
+        if(!canJoin()||hostPid==ProcessHandle.current().pid()||!distinctConfig(config))return false;
+        try{
+            Files.writeString(directory.resolve("claim"),nonce+"\n"+ProcessHandle.current().pid()+"\n",StandardOpenOption.CREATE_NEW);
+            return true;
+        }catch(FileAlreadyExistsException e){return false;}
+    }
+    void releaseClaim()throws IOException{
+        Path file=directory.resolve("claim");
+        if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))return;
+        if(Files.readString(file).equals(nonce+"\n"+ProcessHandle.current().pid()+"\n"))Files.deleteIfExists(file);
+    }
+    static java.util.List<SessionTicket> discover(Path config)throws IOException{
+        var result=new java.util.ArrayList<SessionTicket>();
+        Path temp=Path.of(System.getProperty("java.io.tmpdir")).toRealPath();
+        try(var dirs=Files.newDirectoryStream(temp,PREFIX+"*")){
+            int scanned=0;
+            for(Path dir:dirs){
+                if(++scanned>256)break;
+                try{
+                    if(Files.isSymbolicLink(dir)||!Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS))continue;
+                    Path host=dir.resolve("host");
+                    if(!Files.isRegularFile(host,LinkOption.NOFOLLOW_LINKS)||Files.size(host)>512)continue;
+                    var lines=Files.readAllLines(host);
+                    if(lines.size()!=4)continue;
+                    var ticket=read(dir.toString(),lines.getFirst());
+                    if(ticket.hostPid()!=ProcessHandle.current().pid()&&ticket.distinctConfig(config)&&
+                        ticket.state()==State.WAITING&&!Files.exists(dir.resolve("claim"),LinkOption.NOFOLLOW_LINKS)){
+                        ticket.readInputs();
+                        result.add(ticket);
+                    }
+                }catch(IOException|RuntimeException ignored){}
+            }
+        }
+        return java.util.List.copyOf(result);
+    }
     public boolean canJoin() {
         long age=System.currentTimeMillis()-issuedAt;
         return age>=0 && age<=MAX_WAIT_MS && hostAlive();
@@ -91,6 +136,8 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
         Files.deleteIfExists(directory.resolve("host"));
         Files.deleteIfExists(directory.resolve("guest"));
         Files.deleteIfExists(directory.resolve("inputs"));
+        Files.deleteIfExists(directory.resolve("host-config"));
+        Files.deleteIfExists(directory.resolve("claim"));
         Files.deleteIfExists(directory.resolve("display"));
         Files.deleteIfExists(directory.resolve("display-ack"));
         // Never recursively delete arbitrary user data.
