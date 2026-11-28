@@ -2,7 +2,7 @@ package ua.minecrafttogether;
 
 /** Pure input edge detection. A new device or screen must release held actions before firing. */
 final class GamepadInput {
-    static final int ATTACK=0, USE=1, INVENTORY=2, PREVIOUS=3, NEXT=4, DROP=5, SWAP=6, PAUSE=7, CONFIRM=8, BACK=9, QUICK_MOVE=10;
+    static final int ATTACK=0, USE=1, INVENTORY=2, PREVIOUS=3, NEXT=4, DROP=5, SWAP=6, PAUSE=7, CONFIRM=8, BACK=9, QUICK_MOVE=10, NAV_LEFT=11, NAV_RIGHT=12, NAV_UP=13, NAV_DOWN=14;
     private int previous;
     private boolean armed;
     void reset(){previous=0;armed=false;}
@@ -17,8 +17,4 @@ final class GamepadInput {
         return Float.isFinite(value) && value >= (held?.15f:.30f);
     }
     static int wrapSlot(int current,int delta){return Math.floorMod(current+delta,9);}
-    static double cursor(double current,float axis,int bound){
-        if(bound<=1)return 0;
-        return Math.max(0,Math.min(bound-1,current+ControllerAxes.deadZone(axis,.20f)*12.0));
-    }
 }

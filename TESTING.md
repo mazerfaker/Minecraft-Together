@@ -78,3 +78,6 @@ Run 46127728645: 461 assertions, Forge JAR verification and artifact upload succ
 
 ## dev.10 acceptance (pending)
 Validate launcher argument parsing/persistence, manual ticket cleanup, same-process/config rejection. Real Windows: consent denied -> no LAN; consent granted -> correct LAN port; automatic and manual second launch, F9 discovery with launcher stripping environment, duplicate guest claim, separate directories, timeout/cancellation, wrong or multiple sessions, authorized distinct identities, controller input and display synchronization. LAN exposure persists until world closes. TLauncher not yet runtime verified.
+
+## dev.10.1 acceptance (pending)
+Virtual cursor implementation and its obsolete math checks removed. Seven slot navigation assertions replace those three checks. Runtime: D-pad widget focus, A confirm, B back; ordinary inventory cell highlight, pickup/place, split and quick move, two independent players, no rendered virtual pointer or synthesized GUI mouse events. Creative and custom containers remain unverified. dev.10 build still pending at time of edit.

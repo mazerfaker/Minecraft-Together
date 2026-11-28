@@ -1,1 +1,1 @@
-dev.9 run 46127728645: full success; 461 assertions, verified Forge JAR. dev.10 CI pending; gameplay and TLauncher unverified.
+dev.9 CI 46127728645 passed 461 assertions. dev.10 CI pending at time of edit. dev.10.1 removes virtual cursor, adds discrete slot navigation; CI pending. Gameplay untested.

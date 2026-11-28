@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.0-dev.10.1 — No virtual cursor
+- Removed virtual pointer position, rendering and synthetic GUI mouse clicks from the controller adapter.
+- Added D-pad/left-stick vanilla widget focus and discrete inventory slot selection with highlight; native container actions for ordinary non-creative containers.
+- Added slot navigation regression tests; CI/runtime pending.
+
 ## v0.1.0-dev.10 — Seamless Co-op (experimental)
 - In-game launcher settings with validated executable and literal arguments, explicit LAN consent, manual launch mode.
 - Same-machine F9 discovery of a unique pending session, atomic guest claim, separate config directory check, temporary guest role and pending-session cancellation.

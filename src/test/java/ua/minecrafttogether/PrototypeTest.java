@@ -152,9 +152,6 @@ public final class PrototypeTest {
         check(!GamepadInput.trigger(-1f,true));
         check(GamepadInput.wrapSlot(0,-1)==8);
         check(GamepadInput.wrapSlot(8,1)==0);
-        check(GamepadInput.cursor(3,-1,100)==0);
-        check(GamepadInput.cursor(98,1,100)==99);
-        check(GamepadInput.cursor(50,Float.NaN,100)==50);
         check(InputAssignment.empty().join(1).join(-1).retain(id->id!=1).equals(InputAssignment.empty().join(-1)));
         check(InputAssignment.empty().join(1).join(2).retain(id->false).equals(InputAssignment.empty()));
         Path launchDir=Files.createTempDirectory("mct-launch-settings-");
@@ -177,6 +174,14 @@ public final class PrototypeTest {
             session.close();check(!Files.exists(sessionDir));
             Files.deleteIfExists(commandFile);
         }finally{Files.deleteIfExists(launchDir);}
+        var slotCells=java.util.List.of(new SlotNavigation.Cell(0,0,0),new SlotNavigation.Cell(1,18,0),new SlotNavigation.Cell(2,0,18),new SlotNavigation.Cell(3,18,18));
+        check(SlotNavigation.move(slotCells,-1,0,0)==0);
+        check(SlotNavigation.move(slotCells,0,1,0)==1);
+        check(SlotNavigation.move(slotCells,0,0,1)==2);
+        check(SlotNavigation.move(slotCells,3,-1,0)==2);
+        check(SlotNavigation.move(slotCells,1,0,-1)==1);
+        check(SlotNavigation.move(slotCells,2,0,0)==2);
+        check(SlotNavigation.move(java.util.List.of(),0,1,0)==-1);
         System.out.println("PASS: "+checks+" assertions (geometry/settings/controller-axis math and local session file protocol)");
     }
 }
