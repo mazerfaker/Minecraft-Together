@@ -31,6 +31,14 @@ final class VanillaGuestInventory implements AutoCloseable {
     private final MultiPlayerGameMode gameMode;
     private final SeatScreen screen;
     private GuiRenderer guiRenderer;
+    private net.minecraft.client.gui.Gui guestHud;
+    private java.lang.reflect.Method hotbarMethod,healthMethod,crosshairMethod;
+    private static final class SeatGraphics extends GuiGraphicsExtractor {
+        private final int w,h;
+        SeatGraphics(Minecraft c,GuiRenderState state,int x,int y,int w,int h){super(c,state,x,y);this.w=w;this.h=h;}
+        @Override public int guiWidth(){return w;}
+        @Override public int guiHeight(){return h;}
+    }
     private GuiRenderState drawState;
     private FogRenderer fog;
     private java.lang.reflect.Field mainTargetField,uiLightField;
@@ -59,7 +67,7 @@ final class VanillaGuestInventory implements AutoCloseable {
         player.setId(view.state().entityId());
         player.setPos(pose.position().x,pose.position().y,pose.position().z);
         player.setYRot(pose.yRot());player.setXRot(pose.xRot());
-        if(bar!=null)player.getInventory().setSelectedSlot(bar.selected());
+        if(bar!=null){player.getInventory().setSelectedSlot(bar.selected());player.setHealth(Math.max(0,Math.min(player.getMaxHealth(),bar.health())));player.getFoodData().setFoodLevel(bar.food());}
         if(stacks==null||revision==stacks.revision())return;
         List<ItemStack> copies=stacks.copyStacks();
         for(int i=0;i<copies.size();i++)player.getInventory().setItem(i,copies.get(i));
@@ -79,22 +87,31 @@ final class VanillaGuestInventory implements AutoCloseable {
         try{
             mainTargetField=Minecraft.class.getDeclaredField("mainRenderTarget");mainTargetField.setAccessible(true);
             uiLightField=GameRenderer.class.getDeclaredField("useUiLightmap");uiLightField.setAccessible(true);
+            var gui=net.minecraft.client.gui.Gui.class;
+            hotbarMethod=gui.getDeclaredMethod("extractItemHotbar",GuiGraphicsExtractor.class,net.minecraft.client.DeltaTracker.class);hotbarMethod.setAccessible(true);
+            healthMethod=gui.getDeclaredMethod("extractPlayerHealth",GuiGraphicsExtractor.class);healthMethod.setAccessible(true);
+            crosshairMethod=gui.getDeclaredMethod("extractCrosshair",GuiGraphicsExtractor.class,net.minecraft.client.DeltaTracker.class);crosshairMethod.setAccessible(true);
         }catch(ReflectiveOperationException e){throw new IllegalStateException("Vanilla GUI target adapter unavailable",e);}
         var source=client.renderBuffers().bufferSource();
-        drawState=new GuiRenderState();fog=new FogRenderer();
+        drawState=new GuiRenderState();fog=new FogRenderer();guestHud=new net.minecraft.client.gui.Gui(client);
         guiRenderer=new GuiRenderer(drawState,source,client.gameRenderer.getSubmitNodeStorage(),
             client.gameRenderer.getFeatureRenderDispatcher(),List.of(new GuiEntityRenderer(source,client.getEntityRenderDispatcher())));
     }
-    Bounds renderTo(RenderTarget target,int cursor){
-        if(!client.isSameThread()||client.screen!=null||target==client.getMainRenderTarget()||!target.useDepth||cursor<9||cursor>35)
+    static int guiScale(RenderTarget target){return Math.max(1,Math.min(3,Math.min(target.width/190,target.height/180)));}
+    Bounds renderTo(RenderTarget target,int cursor){return renderSeat(target,cursor,false);}
+    Bounds renderHud(RenderTarget target){return renderSeat(target,-1,true);}
+    private Bounds renderSeat(RenderTarget target,int cursor,boolean hudOnly){
+        if(!client.isSameThread()||client.screen!=null||target==client.getMainRenderTarget()||!target.useDepth||(!hudOnly&&(cursor<9||cursor>35)))
             throw new IllegalStateException("Invalid P2 GUI scope");
-        int scale=Math.max(1,Math.min(3,Math.min(target.width/190,target.height/180)));
+        int scale=guiScale(target);
         int width=target.width/scale,height=target.height/scale;
         if(width<176||height<166)throw new IllegalStateException("P2 viewport too small for vanilla inventory");
         prepareRenderer();
         var p1=client.player;var world1=client.level;var mode1=client.gameMode;var screen1=client.screen;
         var listener1=client.getConnection();var renderer1=client.levelRenderer;
         var target1=client.getMainRenderTarget();
+        var camera=client.gameRenderer.getMainCamera();var camera1=camera.entity();
+        var hit1=client.hitResult;var picked1=client.crosshairPickEntity;
         var window=client.gameRenderer.getGameRenderState().windowRenderState;
         int oldW=window.width,oldH=window.height,oldScale=window.guiScale;
         var oldProjection=RenderSystem.getProjectionMatrixBuffer();var oldProjectionType=RenderSystem.getProjectionType();
@@ -108,20 +125,31 @@ final class VanillaGuestInventory implements AutoCloseable {
             mainTargetField.set(client,target);
             if(client.getMainRenderTarget()!=target)throw new IllegalStateException("P2 target redirection failed");
             uiLightField.setBoolean(client.gameRenderer,true);
-            if(screenW!=width||screenH!=height){screen.init(width,height);screenW=width;screenH=height;}
-            if(client.screen!=screen1||screen.getMenu()!=player.inventoryMenu)throw new IllegalStateException("Native GUI scope changed active screen");
             drawState.reset();
-            int x=screen.cursorX(cursor),y=screen.cursorY(cursor);
-            var graphics=new GuiGraphicsExtractor(client,drawState,x,y);
-            screen.extractRenderStateWithTooltipAndSubtitles(graphics,x,y,0f);
+            if(hudOnly){
+                // Scope only the camera entity, not the camera transform or post effect.
+                camera.setEntity(player);client.hitResult=null;client.crosshairPickEntity=null;
+                var graphics=new SeatGraphics(client,drawState,-100,-100,width,height);
+                crosshairMethod.invoke(guestHud,graphics,net.minecraft.client.DeltaTracker.ZERO);
+                graphics.nextStratum();
+                hotbarMethod.invoke(guestHud,graphics,net.minecraft.client.DeltaTracker.ZERO);
+                healthMethod.invoke(guestHud,graphics);
+            }else{
+                if(screenW!=width||screenH!=height){screen.init(width,height);screenW=width;screenH=height;}
+                if(client.screen!=screen1||screen.getMenu()!=player.inventoryMenu)throw new IllegalStateException("Native GUI scope changed active screen");
+                int x=screen.cursorX(cursor),y=screen.cursorY(cursor);
+                var graphics=new SeatGraphics(client,drawState,x,y,width,height);
+                screen.extractRenderStateWithTooltipAndSubtitles(graphics,x,y,0f);
+            }
             RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(target.getDepthTexture(),1.0);
             client.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
             var noFog=fog.getBuffer(FogRenderer.FogMode.NONE);RenderSystem.setShaderFog(noFog);
             guiRenderer.render(noFog);guiRenderer.endFrame();
-            return screen.bounds(scale);
+            return hudOnly?new Bounds((width/2-93)*scale,(height-43)*scale,186*scale,43*scale):screen.bounds(scale);
         }catch(ReflectiveOperationException e){throw new IllegalStateException("P2 GUI target scope failed",e);}
         finally{
             client.player=p1;client.level=world1;client.gameMode=mode1;
+            camera.setEntity(camera1);client.hitResult=hit1;client.crosshairPickEntity=picked1;
             window.width=oldW;window.height=oldH;window.guiScale=oldScale;
             try{
                 mainTargetField.set(client,target1);
@@ -134,7 +162,7 @@ final class VanillaGuestInventory implements AutoCloseable {
                 drawState.reset();
             }
             if(client.getMainRenderTarget()!=target1||client.screen!=screen1||client.player!=p1||client.level!=world1
-                ||client.gameMode!=mode1||client.getConnection()!=listener1||client.levelRenderer!=renderer1)
+                ||client.gameMode!=mode1||client.getConnection()!=listener1||client.levelRenderer!=renderer1||camera.entity()!=camera1||client.hitResult!=hit1||client.crosshairPickEntity!=picked1)
                 throw new IllegalStateException("P1 context changed in GUI draw");
         }
     }

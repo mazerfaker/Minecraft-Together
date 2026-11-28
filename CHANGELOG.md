@@ -136,3 +136,6 @@
 
 ## v0.3.0-sc.dev.19.5 — Vanilla inventory GPU output
 - Replace custom backpack draw when P2 inventory is open with actual InventoryScreen extraction + native GuiRenderer on P2 color/depth target. Reuse native slot hover for D-pad cursor. Scope exact version-specific reflective render target/GUI scale and UI lighting redirection; restore P1 globals in finally. Keep prior packet swap controls; no vanilla screen click routing yet. Add asynchronous GPU before/after, P1 and P2 composition gate; CI pending. Native HUD outside inventory unchanged.
+
+## v0.3.0-sc.dev.20 — Native survival HUD
+- Route vanilla Gui hotbar, health/food/armor and crosshair extraction through the existing P2 GuiRenderer scope, with independent Gui instance, scoped camera entity/hit restoration, actual health/food synchronization and viewport-sized GuiGraphicsExtractor. Replace custom HUD draw, preserve native inventory. Add before/after GPU HUD checks for changed pixels and heart/food colors in both layouts. Still version-specific reflection; XP, status effects, chat, creative/spectator and physical controller not verified. CI pending.

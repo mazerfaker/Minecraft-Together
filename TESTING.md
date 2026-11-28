@@ -204,3 +204,6 @@ Use complete vanilla screen extraction entry point with background, foreground a
 
 ## sc.dev.19.5
 Retain all gates. After verified server/native swap and full vanilla screen extraction, request asynchronous GPU copies before/after native GUI draw, of composite and original P1 target. Require >=500 changed pixels inside native screen bounds, >=100 light neutral pixels, and >=244/256 matching samples in each composed viewport. Require stage 13 before clean guest departure. This is GPU evidence for inventory panel and P1/P2 composition, not physical controller/vanilla click routing. No readback in normal play.
+
+## sc.dev.20
+Keep full inventory GPU and prior gameplay gates. Native HUD uses real Gui extraction methods, not custom geometry. Compare P2 terrain before/after HUD draw in both layouts; require >=200 changed bottom HUD pixels, >=8 heart-colored left pixels and >=8 food-colored right pixels, then existing terrain and composition gates. This checks HUD presence and composition, not precise sprite identity or all survival states. P1 camera, hit targets and existing render globals must restore. No readbacks in regular play.

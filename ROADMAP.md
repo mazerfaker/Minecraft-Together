@@ -64,3 +64,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.19.3 confirmed actual swap and native menu contents; screen extraction failed because only foreground was called. sc.dev.19.4 fixes full screen lifecycle; isolated native GUI output planned as sc.dev.19.5 once CI confirms extraction.
 
 - sc.dev.19.4 both gates passed, native item and player preview extraction verified. sc.dev.19.5 native GUI GPU output, pending CI; next replace reflective target adapter with stable hook, extend vanilla HUD/menu input, then rendering/physics.
+
+- sc.dev.19.5 both gates passed with native inventory GPU output. sc.dev.20 native survival HUD pending CI; next extend native menu interaction, crafting and containers, then native physics/rendering. Replace exact-version reflection with stable hooks before general release.

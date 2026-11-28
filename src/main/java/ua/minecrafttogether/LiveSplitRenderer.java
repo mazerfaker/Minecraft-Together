@@ -21,7 +21,6 @@ import org.lwjgl.system.MemoryStack;
  */
 final class LiveSplitRenderer implements AutoCloseable {
     private final NativeGuestWorld world;
-    private final GuestHudRenderer hud=new GuestHudRenderer();
     private final List<SectionMesh> meshes=new ArrayList<>();
     private final Map<VertexFormat,RenderPipeline> terrainPipelines=new HashMap<>();
     private TextureTarget guestTarget,composite;
@@ -41,8 +40,8 @@ final class LiveSplitRenderer implements AutoCloseable {
     }
     private PendingReadback pending;
     private long lastReadback;
-    private record PendingReadback(GpuBuffer guest,GpuBuffer composed,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect area,boolean vertical,int selected,long started) implements AutoCloseable {
-        @Override public void close(){try{fence.close();}finally{try{guest.close();}finally{composed.close();}}}
+    private record PendingReadback(GpuBuffer before,GpuBuffer guest,GpuBuffer composed,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect area,boolean vertical,VanillaGuestInventory.Bounds hudBounds,long started) implements AutoCloseable {
+        @Override public void close(){try{fence.close();}finally{try{before.close();}finally{try{guest.close();}finally{composed.close();}}}}
     }
     private static final int SKY=0xFF87ACD0, BORDER=0xFF18181C;
     LiveSplitRenderer(NativeGuestWorld world){this.world=world;}
@@ -154,15 +153,19 @@ final class LiveSplitRenderer implements AutoCloseable {
         var p2=ViewportManager.calculate(screen,layout,2,2);
         var panel=world.session().inventoryPanel();
         double scale=Math.min(1,640.0/Math.max(p2.width(),p2.height()));
-        if(panel!=null)scale=Math.max(scale,Math.min(1280.0/Math.max(p2.width(),p2.height()),Math.max(180.0/p2.width(),170.0/p2.height())));
+        scale=Math.max(scale,Math.min(1280.0/Math.max(p2.width(),p2.height()),Math.max(190.0/p2.width(),170.0/p2.height())));
         targets(w,h,Math.max(1,(int)(p2.width()*scale)),Math.max(1,(int)(p2.height()*scale)));
         updateQuads(p1,p2,screen);
         drawGuest(c,view);
         var hotbar=world.session().hotbar();
         GpuBuffer before=null;VanillaGuestInventory.Bounds bounds=null;
         boolean verify=smoke&&panel!=null&&inventoryRequested&&!inventoryVerified&&inventoryPending==null;
+        boolean verifyHud=smoke&&panel==null&&hotbar!=null&&frames>=3&&pending==null&&(vertical?verticalVerified==0:horizontalVerified==0)&&System.nanoTime()-lastReadback>=500_000_000L;
         try{
-        if(panel==null)hud.draw(guestTarget,hotbar,null);
+        if(panel==null){
+            if(verifyHud)before=copyPixels(guestTarget,"MCT native HUD before");
+            if(hotbar!=null)bounds=world.vanillaInventory().renderHud(guestTarget);
+        }
         else{
             if(verify)before=copyPixels(guestTarget,"MCT inventory before");
             bounds=world.vanillaInventory().renderTo(guestTarget,panel.cursor());
@@ -173,9 +176,7 @@ final class LiveSplitRenderer implements AutoCloseable {
             tile(pass,main.getColorTextureView(),0);
             tile(pass,guestTarget.getColorTextureView(),6);
         }
-        if(smoke&&panel==null&&frames>=3&&pending==null&&(vertical?verticalVerified==0:horizontalVerified==0)&&System.nanoTime()-lastReadback>=500_000_000L){
-            queueReadback(composite,p2,guestTarget,vertical,hotbar==null?-1:hotbar.selected());
-        }
+        if(verifyHud){queueReadback(before,composite,p2,guestTarget,vertical,bounds);before=null;}
         if(verify){queueInventoryReadback(before,main,p1,p2,bounds);before=null;}
         try(var pass=encoder.createRenderPass(()->"MCT split present",main.getColorTextureView(),OptionalInt.empty())){
             tile(pass,composite.getColorTextureView(),12);
@@ -230,7 +231,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         }
     }
     /** Queue copies before present, then poll their fence on a later frame. CI only. */
-    private void queueReadback(TextureTarget composed,ViewportManager.Rect area,TextureTarget guest,boolean vertical,int selected){
+    private void queueReadback(GpuBuffer before,TextureTarget composed,ViewportManager.Rect area,TextureTarget guest,boolean vertical,VanillaGuestInventory.Bounds bounds){
         int gw=guest.width,gh=guest.height,w=composed.width,h=composed.height;
         if((long)w*h>4_194_304L)throw new IllegalStateException("Smoke readback size limit");
         var device=RenderSystem.getDevice();var enc=device.createCommandEncoder();
@@ -241,13 +242,14 @@ final class LiveSplitRenderer implements AutoCloseable {
             enc.copyTextureToBuffer(guest.getColorTexture(),g,0,()->{},0);
             enc.copyTextureToBuffer(composed.getColorTexture(),c,0,()->{},0);
             fence=enc.createFence();
-            pending=new PendingReadback(g,c,fence,gw,gh,w,h,area,vertical,selected,System.nanoTime());
+            pending=new PendingReadback(before,g,c,fence,gw,gh,w,h,area,vertical,bounds,System.nanoTime());
             lastReadback=System.nanoTime();
         }catch(RuntimeException|Error e){if(fence!=null)fence.close();if(g!=null)g.close();if(c!=null)c.close();throw e;}
     }
     private static int rgb(ByteBuffer b,int offset){
         return ((b.get(offset)&255)<<16)|((b.get(offset+1)&255)<<8)|(b.get(offset+2)&255);
     }
+    private static boolean hudArea(int x,int y,int w,int h,VanillaGuestInventory.Bounds b){return x>=b.x()&&x<b.x()+b.width()&&y>=b.y()&&y<b.y()+b.height()||Math.abs(x-w/2)<=24&&Math.abs(y-h/2)<=24;}
     private void pollReadback(){
         var r=pending;if(r==null)return;
         // Do not block the pre-present render hook: Mesa and hardware can finish after submission/present.
@@ -258,11 +260,20 @@ final class LiveSplitRenderer implements AutoCloseable {
         pending=null;
         try(r){
             var enc=RenderSystem.getDevice().createCommandEncoder();
-            try(var gm=enc.mapBuffer(r.guest(),true,false);var cm=enc.mapBuffer(r.composed(),true,false)){
+            try(var bm=enc.mapBuffer(r.before(),true,false);var gm=enc.mapBuffer(r.guest(),true,false);var cm=enc.mapBuffer(r.composed(),true,false)){
                 var g=gm.data();var c=cm.data();
-                int count=0;
-                for(int i=0;i<r.gw()*r.gh();i++)if(!GuestHudRenderer.hudArea(i%r.gw(),r.gh()-1-i/r.gw(),r.gw(),r.gh())&&rgb(g,i*4)!=(SKY&0xFFFFFF))count++;
-                if(r.selected()>=0&&r.gw()>=96&&r.gh()>=64){int hx=GuestHudRenderer.borderSampleX(r.gw(),r.gh(),r.selected()),hy=r.gh()-1-GuestHudRenderer.borderSampleY(r.gw(),r.gh());if(rgb(g,(hy*r.gw()+hx)*4)!=GuestHudRenderer.selectedColor())throw new IllegalStateException("Guest HUD selection missing");}
+                var base=bm.data();var box=r.hudBounds();int count=0,changed=0,red=0,food=0;
+                for(int i=0;i<r.gw()*r.gh();i++){
+                    int x=i%r.gw(),y=r.gh()-1-i/r.gw(),v=rgb(g,i*4);
+                    if(!hudArea(x,y,r.gw(),r.gh(),box)&&rgb(base,i*4)!=(SKY&0xFFFFFF))count++;
+                    if(x>=box.x()&&x<box.x()+box.width()&&y>=box.y()&&y<box.y()+box.height()&&v!=rgb(base,i*4)){
+                        changed++;int rr=v>>16&255,gg=v>>8&255,bb=v&255;
+                        if(x<r.gw()/2&&rr>100&&rr>gg+35&&rr>bb+35)red++;
+                        if(x>r.gw()/2&&rr>90&&rr>bb+35&&gg>bb+15)food++;
+                    }
+                }
+                if(changed<200||red<8||food<8)throw new IllegalStateException("Native HUD GPU gate: changed="+changed+", hearts="+red+", food="+food);
+                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native HUD GPU pixels: changed={}, heart-colored={}, food-colored={}",changed,red,food);
                 if(count<64)return;
                 var a=r.area();int bottom=r.h()-a.y()-a.height();
                 int dividerX=r.vertical()?a.x()-1:r.w()/2;
@@ -279,7 +290,7 @@ final class LiveSplitRenderer implements AutoCloseable {
                         int sx=Math.max(0,Math.min(r.gw()-1,gx+dx)),sy=Math.max(0,Math.min(r.gh()-1,gy+dy));
                         if(rgb(g,(sy*r.gw()+sx)*4)==actual){match=true;break;}
                     }
-                    total++;if(match){matches++;if(actual!=(SKY&0xFFFFFF)&&!GuestHudRenderer.hudArea(gx,r.gh()-1-gy,r.gw(),r.gh()))terrainMatches++;}
+                    total++;if(match){matches++;if(actual!=(SKY&0xFFFFFF)&&!hudArea(gx,r.gh()-1-gy,r.gw(),r.gh(),box))terrainMatches++;}
                 }
                 if(matches*100<total*95)throw new IllegalStateException("Composite P2 mismatch: "+matches+"/"+total);
                 if(terrainMatches<1)return;
@@ -293,6 +304,6 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(pending!=null){try{pending.close();}finally{pending=null;}}
         if(inventoryPending!=null){try{inventoryPending.close();}finally{inventoryPending=null;}}
         meshes.forEach(SectionMesh::close);meshes.clear();
-        hud.close();if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
+        if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
     }
 }
