@@ -162,3 +162,6 @@ Runtime must additionally render real guest perspective terrain with live pose a
 
 ### sc.dev.14.1
 Use clip-space geometry rather than nonexistent RenderPass.setViewport; verify both layout readbacks in sequence, only switch after vertical passes. Resize or change layout recreates three-quad vertex buffer; prior terrain GPU and server delta smoke checks remain mandatory.
+
+### sc.dev.14.2
+CI-only deferred readback: enqueue guest and full composite copies, poll fence at next render ticks without blocking presentation, fail after 10s elapsed. Require >=64 guest terrain pixels, exact separator and >=95% sample matches in composite P2 region including terrain. Both orientations required. Readback buffers and fences closed on success, failure or teardown. Normal play has no readback.

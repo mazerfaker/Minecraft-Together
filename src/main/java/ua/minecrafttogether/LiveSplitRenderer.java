@@ -3,6 +3,7 @@ package ua.minecrafttogether;
 import java.nio.*;
 import java.util.*;
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuFence;
 import com.mojang.blaze3d.pipeline.*;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
@@ -31,6 +32,11 @@ final class LiveSplitRenderer implements AutoCloseable {
     private int builtX=Integer.MIN_VALUE,builtY,builtZ;
     private int frames,verticalVerified,horizontalVerified;
     private boolean closed;
+    private PendingReadback pending;
+    private long lastReadback;
+    private record PendingReadback(GpuBuffer guest,GpuBuffer composed,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect area,boolean vertical,long started) implements AutoCloseable {
+        @Override public void close(){try{fence.close();}finally{try{guest.close();}finally{composed.close();}}}
+    }
     private static final int SKY=0xFF87ACD0, BORDER=0xFF18181C;
     LiveSplitRenderer(NativeGuestWorld world){this.world=world;}
     int frames(){return frames;}
@@ -133,6 +139,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(closed||view==null||!c.isSameThread())return;
         var main=c.getMainRenderTarget();int w=main.width,h=main.height;
         if(w<32||h<32)return;
+        if(smoke)pollReadback();
         rebuild(view);if(meshes.isEmpty())return;
         var screen=new ViewportManager.Rect(0,0,w,h);
         var layout=vertical?ViewportManager.Layout.VERTICAL:ViewportManager.Layout.HORIZONTAL;
@@ -148,43 +155,76 @@ final class LiveSplitRenderer implements AutoCloseable {
             tile(pass,main.getColorTextureView(),0);
             tile(pass,guestTarget.getColorTextureView(),6);
         }
-        if(smoke&&frames>=3&&(vertical?verticalVerified==0:horizontalVerified==0)){
-            if(verifyPixels(composite,p2,guestTarget,vertical)){
-                if(vertical)verticalVerified++;else horizontalVerified++;
-            }
+        if(smoke&&frames>=3&&pending==null&&(vertical?verticalVerified==0:horizontalVerified==0)&&System.nanoTime()-lastReadback>=500_000_000L){
+            queueReadback(composite,p2,guestTarget,vertical);
         }
         try(var pass=encoder.createRenderPass(()->"MCT split present",main.getColorTextureView(),OptionalInt.empty())){
             tile(pass,composite.getColorTextureView(),12);
         }
         frames++;
     }
-    private static boolean verifyPixels(TextureTarget composed,ViewportManager.Rect area,TextureTarget guest,boolean vertical){
+    /** Queue copies before present, then poll their fence on a later frame. CI only. */
+    private void queueReadback(TextureTarget composed,ViewportManager.Rect area,TextureTarget guest,boolean vertical){
+        int gw=guest.width,gh=guest.height,w=composed.width,h=composed.height;
+        if((long)w*h>4_194_304L)throw new IllegalStateException("Smoke readback size limit");
         var device=RenderSystem.getDevice();var enc=device.createCommandEncoder();
-        int gw=guest.width,gh=guest.height;
-        try(var read=device.createBuffer(()->"MCT guest perspective readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,(long)gw*gh*4)){
-            enc.copyTextureToBuffer(guest.getColorTexture(),read,0,()->{},0);
-            try(var fence=enc.createFence()){if(!fence.awaitCompletion(5000))throw new IllegalStateException("Perspective readback timeout");}
-            int count=0;
-            try(var map=enc.mapBuffer(read,true,false)){
-                var b=map.data();for(int i=0;i<gw*gh;i++){int p=i*4;if((b.get(p)&255)!=0x87||(b.get(p+1)&255)!=0xAC||(b.get(p+2)&255)!=0xD0)count++;}
-            }
-            if(count<64)return false;
-            // Verify separator remains clear and P2 content is present in actual composite.
-            int x=vertical?area.x()-1:composed.width/2;
-            int y=vertical?composed.height/2:composed.height-area.y();
-            try(var pixel=device.createBuffer(()->"MCT separator readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,4L)){
-                enc.copyTextureToBuffer(composed.getColorTexture(),pixel,0,()->{},0,x,y,1,1);
-                try(var fence=enc.createFence()){if(!fence.awaitCompletion(5000))throw new IllegalStateException("Divider readback timeout");}
-                try(var map=enc.mapBuffer(pixel,true,false)){
-                    var b=map.data();if((b.get(0)&255)!=0x18||(b.get(1)&255)!=0x18||(b.get(2)&255)!=0x1C)throw new IllegalStateException("Split separator overwritten");
+        GpuBuffer g=null,c=null;GpuFence fence=null;
+        try{
+            g=device.createBuffer(()->"MCT guest perspective readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,(long)gw*gh*4);
+            c=device.createBuffer(()->"MCT composite readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,(long)w*h*4);
+            enc.copyTextureToBuffer(guest.getColorTexture(),g,0,()->{},0);
+            enc.copyTextureToBuffer(composed.getColorTexture(),c,0,()->{},0);
+            fence=enc.createFence();
+            pending=new PendingReadback(g,c,fence,gw,gh,w,h,area,vertical,System.nanoTime());
+            lastReadback=System.nanoTime();
+        }catch(RuntimeException|Error e){if(fence!=null)fence.close();if(g!=null)g.close();if(c!=null)c.close();throw e;}
+    }
+    private static int rgb(ByteBuffer b,int offset){
+        return ((b.get(offset)&255)<<16)|((b.get(offset+1)&255)<<8)|(b.get(offset+2)&255);
+    }
+    private void pollReadback(){
+        var r=pending;if(r==null)return;
+        // Do not block the pre-present render hook: Mesa and hardware can finish after submission/present.
+        if(!r.fence().awaitCompletion(0)){
+            if(System.nanoTime()-r.started()>10_000_000_000L)throw new IllegalStateException("Asynchronous perspective readback timeout");
+            return;
+        }
+        pending=null;
+        try(r){
+            var enc=RenderSystem.getDevice().createCommandEncoder();
+            try(var gm=enc.mapBuffer(r.guest(),true,false);var cm=enc.mapBuffer(r.composed(),true,false)){
+                var g=gm.data();var c=cm.data();
+                int count=0;
+                for(int i=0;i<r.gw()*r.gh();i++)if(rgb(g,i*4)!=(SKY&0xFFFFFF))count++;
+                if(count<64)return;
+                var a=r.area();int bottom=r.h()-a.y()-a.height();
+                int dividerX=r.vertical()?a.x()-1:r.w()/2;
+                int dividerY=r.vertical()?r.h()/2:r.h()-a.y();
+                if(rgb(c,(dividerY*r.w()+dividerX)*4)!=(BORDER&0xFFFFFF))throw new IllegalStateException("Split separator overwritten");
+                // Compare sampled guest pixels against the actual composite P2 region.
+                // Nearest filtering can select either adjacent texel at an exact edge; accept +/- one texel.
+                int matches=0,terrainMatches=0,total=0;
+                for(int j=0;j<24;j++)for(int i=0;i<24;i++){
+                    int x=Math.min(a.width()-1,(int)((i+.5)*a.width()/24)),y=Math.min(a.height()-1,(int)((j+.5)*a.height()/24));
+                    int gx=Math.min(r.gw()-1,(int)((x+.5)*r.gw()/a.width())),gy=Math.min(r.gh()-1,(int)((y+.5)*r.gh()/a.height()));
+                    int actual=rgb(c,((bottom+y)*r.w()+a.x()+x)*4);boolean match=false;
+                    for(int dy=-1;dy<=1&&!match;dy++)for(int dx=-1;dx<=1;dx++){
+                        int sx=Math.max(0,Math.min(r.gw()-1,gx+dx)),sy=Math.max(0,Math.min(r.gh()-1,gy+dy));
+                        if(rgb(g,(sy*r.gw()+sx)*4)==actual){match=true;break;}
+                    }
+                    total++;if(match){matches++;if(actual!=(SKY&0xFFFFFF))terrainMatches++;}
                 }
+                if(matches*100<total*95)throw new IllegalStateException("Composite P2 mismatch: "+matches+"/"+total);
+                if(terrainMatches<1)return;
+                if(r.vertical())verticalVerified++;else horizontalVerified++;
+                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Live perspective split {}: {} terrain pixels, composite samples {}/{}, divider verified",r.vertical()?"VERTICAL":"HORIZONTAL",count,matches,total);
             }
-            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Live perspective split {}: {} terrain pixels, separator verified",vertical?"VERTICAL":"HORIZONTAL",count);
-            return true;
         }
     }
     @Override public void close(){
-        if(closed)return;closed=true;meshes.forEach(SectionMesh::close);meshes.clear();
+        if(closed)return;closed=true;
+        if(pending!=null){try{pending.close();}finally{pending=null;}}
+        meshes.forEach(SectionMesh::close);meshes.clear();
         if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
     }
 }

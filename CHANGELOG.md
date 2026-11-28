@@ -89,3 +89,8 @@
 - RenderPass.setViewport is unavailable in Minecraft 26.1.2. Replace it with three pre-positioned clip-space quads for P1, P2 and fullscreen presentation; regenerate GPU vertex buffer on layout/size changes only.
 - Smoke now switches from vertical only after verified vertical readback, rather than after eight frames; clamp extreme pitch for stable lookAt.
 - dev.14 Windows compile failed at setViewport; dev.14.1 Windows and runtime pending. No verified live split yet.
+
+## v0.3.0-sc.dev.14.2 — Asynchronous CI split readback
+- dev.14.1 Windows passed 1853 assertions; runtime attempt 1 asset download timeout, attempt 2 reached real guest and top-down GPU draw but failed synchronous perspective readback in pre-present hook.
+- Queue guest and composite pixel copies before present, poll fence without waiting on later frames; bound wall-clock wait to 10 seconds, own/release buffers and fence. Only CI. Require guest terrain pixels, correct separator and >=95% sampled composite P2 color match with at least one terrain sample, both orientations. No relaxed pass or hidden errors.
+- dev.14.2 Windows and runtime pending.
