@@ -10,10 +10,12 @@ import org.lwjgl.system.MemoryStack;
 final class GuestPadInput {
     private int id=-1;
     private boolean armed;
-    void reset(){id=-1;armed=false;}
-    void suspend(){armed=false;}
+    private int previousActions,edges;
+    int takeEdges(){int value=edges;edges=0;return value;}
+    void reset(){id=-1;suspend();}
+    void suspend(){armed=false;edges=0;previousActions=0;}
     void cycle(){
-        int old=id;id=-1;armed=false;
+        int old=id;id=-1;suspend();
         for(int i=1;i<=16;i++){
             int n=Math.floorMod(old+i,16);
             if(GLFW.glfwJoystickIsGamepad(n)){id=n;return;}
@@ -29,7 +31,9 @@ final class GuestPadInput {
             var input=GuestMovement.Input.pad(p.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X),p.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y),
                 p.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_X),p.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_Y),
                 p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_A)==GLFW.GLFW_PRESS);
-            if(!armed){if(input.neutral())armed=true;return null;}
+            int actions=(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_LEFT_BUMPER)==GLFW.GLFW_PRESS?1:0)|(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER)==GLFW.GLFW_PRESS?2:0)|(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_DOWN)==GLFW.GLFW_PRESS?4:0)|(p.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER)>.35f?8:0)|(p.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_TRIGGER)>.35f?16:0);
+            if(!armed){if(input.neutral()&&actions==0){armed=true;previousActions=0;}return null;}
+            edges=actions&~previousActions;previousActions=actions;
             return input;
         }
     }

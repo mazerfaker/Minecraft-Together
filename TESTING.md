@@ -168,3 +168,6 @@ CI-only deferred readback: enqueue guest and full composite copies, poll fence a
 
 ## sc.dev.15
 Retain all GPU/composite/delta gates. Add pure movement regression test and real server-side P2 movement/turn verification via synthetic axes, not direct server mutation. P1 horizontal displacement <=0.10 and yaw <=1 degree; P2 >=0.5 blocks, >=4 degree yaw delta, predicted pose within 0.35 horizontal blocks. Test device physical handling separately: P1 keyboard/mouse, P2 left stick/right stick/A, F8 cycle device, release controls after screen/focus/disconnect; no virtual cursor. Do not claim full vanilla physics or physical input tested by CI.
+
+## sc.dev.16
+Require previous movement and both split gates, exclude HUD pixels from terrain count, verify selected border. Disposable CI fixture seeds 3 cobblestone in slot 3 of guest; select via normal packet path and drop one; require actual server selected slot and inventory 3 -> 2, guest hotbar packet state and P1 slot/count unchanged. No real gamepad, block use, mining or entity attack validation yet.

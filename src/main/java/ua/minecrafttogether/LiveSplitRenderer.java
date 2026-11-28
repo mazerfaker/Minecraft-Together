@@ -21,6 +21,7 @@ import org.lwjgl.system.MemoryStack;
  */
 final class LiveSplitRenderer implements AutoCloseable {
     private final NativeGuestWorld world;
+    private final GuestHudRenderer hud=new GuestHudRenderer();
     private final List<SectionMesh> meshes=new ArrayList<>();
     private final Map<VertexFormat,RenderPipeline> terrainPipelines=new HashMap<>();
     private TextureTarget guestTarget,composite;
@@ -34,7 +35,7 @@ final class LiveSplitRenderer implements AutoCloseable {
     private boolean closed;
     private PendingReadback pending;
     private long lastReadback;
-    private record PendingReadback(GpuBuffer guest,GpuBuffer composed,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect area,boolean vertical,long started) implements AutoCloseable {
+    private record PendingReadback(GpuBuffer guest,GpuBuffer composed,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect area,boolean vertical,int selected,long started) implements AutoCloseable {
         @Override public void close(){try{fence.close();}finally{try{guest.close();}finally{composed.close();}}}
     }
     private static final int SKY=0xFF87ACD0, BORDER=0xFF18181C;
@@ -149,6 +150,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         targets(w,h,Math.max(1,(int)(p2.width()*scale)),Math.max(1,(int)(p2.height()*scale)));
         updateQuads(p1,p2,screen);
         drawGuest(c,view);
+        var hotbar=world.session().hotbar();hud.draw(guestTarget,hotbar);
         var encoder=RenderSystem.getDevice().createCommandEncoder();
         // Never sample a texture attached to the current pass.
         try(var pass=encoder.createRenderPass(()->"MCT split composition",composite.getColorTextureView(),OptionalInt.of(BORDER))){
@@ -156,7 +158,7 @@ final class LiveSplitRenderer implements AutoCloseable {
             tile(pass,guestTarget.getColorTextureView(),6);
         }
         if(smoke&&frames>=3&&pending==null&&(vertical?verticalVerified==0:horizontalVerified==0)&&System.nanoTime()-lastReadback>=500_000_000L){
-            queueReadback(composite,p2,guestTarget,vertical);
+            queueReadback(composite,p2,guestTarget,vertical,hotbar==null?-1:hotbar.selected());
         }
         try(var pass=encoder.createRenderPass(()->"MCT split present",main.getColorTextureView(),OptionalInt.empty())){
             tile(pass,composite.getColorTextureView(),12);
@@ -164,7 +166,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         frames++;
     }
     /** Queue copies before present, then poll their fence on a later frame. CI only. */
-    private void queueReadback(TextureTarget composed,ViewportManager.Rect area,TextureTarget guest,boolean vertical){
+    private void queueReadback(TextureTarget composed,ViewportManager.Rect area,TextureTarget guest,boolean vertical,int selected){
         int gw=guest.width,gh=guest.height,w=composed.width,h=composed.height;
         if((long)w*h>4_194_304L)throw new IllegalStateException("Smoke readback size limit");
         var device=RenderSystem.getDevice();var enc=device.createCommandEncoder();
@@ -175,7 +177,7 @@ final class LiveSplitRenderer implements AutoCloseable {
             enc.copyTextureToBuffer(guest.getColorTexture(),g,0,()->{},0);
             enc.copyTextureToBuffer(composed.getColorTexture(),c,0,()->{},0);
             fence=enc.createFence();
-            pending=new PendingReadback(g,c,fence,gw,gh,w,h,area,vertical,System.nanoTime());
+            pending=new PendingReadback(g,c,fence,gw,gh,w,h,area,vertical,selected,System.nanoTime());
             lastReadback=System.nanoTime();
         }catch(RuntimeException|Error e){if(fence!=null)fence.close();if(g!=null)g.close();if(c!=null)c.close();throw e;}
     }
@@ -195,7 +197,8 @@ final class LiveSplitRenderer implements AutoCloseable {
             try(var gm=enc.mapBuffer(r.guest(),true,false);var cm=enc.mapBuffer(r.composed(),true,false)){
                 var g=gm.data();var c=cm.data();
                 int count=0;
-                for(int i=0;i<r.gw()*r.gh();i++)if(rgb(g,i*4)!=(SKY&0xFFFFFF))count++;
+                for(int i=0;i<r.gw()*r.gh();i++)if(!GuestHudRenderer.hudArea(i%r.gw(),r.gh()-1-i/r.gw(),r.gw(),r.gh())&&rgb(g,i*4)!=(SKY&0xFFFFFF))count++;
+                if(r.selected()>=0&&r.gw()>=96&&r.gh()>=64){int hx=GuestHudRenderer.borderSampleX(r.gw(),r.gh(),r.selected()),hy=r.gh()-1-GuestHudRenderer.borderSampleY(r.gw(),r.gh());if(rgb(g,(hy*r.gw()+hx)*4)!=GuestHudRenderer.selectedColor())throw new IllegalStateException("Guest HUD selection missing");}
                 if(count<64)return;
                 var a=r.area();int bottom=r.h()-a.y()-a.height();
                 int dividerX=r.vertical()?a.x()-1:r.w()/2;
@@ -212,7 +215,7 @@ final class LiveSplitRenderer implements AutoCloseable {
                         int sx=Math.max(0,Math.min(r.gw()-1,gx+dx)),sy=Math.max(0,Math.min(r.gh()-1,gy+dy));
                         if(rgb(g,(sy*r.gw()+sx)*4)==actual){match=true;break;}
                     }
-                    total++;if(match){matches++;if(actual!=(SKY&0xFFFFFF))terrainMatches++;}
+                    total++;if(match){matches++;if(actual!=(SKY&0xFFFFFF)&&!GuestHudRenderer.hudArea(gx,r.gh()-1-gy,r.gw(),r.gh()))terrainMatches++;}
                 }
                 if(matches*100<total*95)throw new IllegalStateException("Composite P2 mismatch: "+matches+"/"+total);
                 if(terrainMatches<1)return;
@@ -225,6 +228,6 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(closed)return;closed=true;
         if(pending!=null){try{pending.close();}finally{pending=null;}}
         meshes.forEach(SectionMesh::close);meshes.clear();
-        if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
+        hud.close();if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
     }
 }

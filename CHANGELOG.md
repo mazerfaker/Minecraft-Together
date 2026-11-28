@@ -99,3 +99,7 @@
 - Confirm sc.dev.14.2 actual GPU split verification in both layouts.
 - Add selected P2 GLFW pad, deadzones, neutral gate, F8 device cycle, walking/looking/jump with guest native block collision checks; real vanilla movement packets, prediction/reconciliation, safe single-slot handoff.
 - Add movement regression tests and server-side motion isolation smoke gate; no direct P2 server mutation. CI pending. P1 keyboard/mouse only for this milestone.
+
+## v0.3.0-sc.dev.16 — Guest HUD and item action foundation
+- Separate hotbar count snapshots, health/food bars, crosshair and selected slot GPU HUD. Actual guest slot selection, drop, swing and initial block/air use packets; unsupported menu closes only for P2.
+- Mandatory CI actual slot/drop test, host unchanged; prior split and movement checks retained. Build/runtime pending.

@@ -173,6 +173,15 @@ final class NativeGuestWorld implements AutoCloseable {
             return meshes;
         }catch(RuntimeException|Error e){meshes.forEach(LiveSplitRenderer.SectionMesh::close);throw e;}
     }
+    GuestActions.Request useAction(GuestLiveSession.View view){
+        if(closed||view==null)return null;
+        var pose=view.state().pose();var eye=pose.position().add(0,1.62,0);
+        double yaw=Math.toRadians(pose.yRot()),pitch=Math.toRadians(pose.xRot());
+        var direction=new net.minecraft.world.phys.Vec3(-Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
+        for(double t=0;t<=4.5;t+=.25){var b=BlockPos.containing(eye.add(direction.scale(t)));if(!loaded(new ChunkPos(b.getX()>>4,b.getZ()>>4)))return null;}
+        var hit=level.clip(new net.minecraft.world.level.ClipContext(eye,eye.add(direction.scale(4.5)),net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.NONE,net.minecraft.world.phys.shapes.CollisionContext.empty()));
+        return hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK?GuestActions.Request.use(hit):GuestActions.Request.simple(GuestActions.Kind.USE_AIR);
+    }
     GuestMovement.Step planMove(GuestLiveSession.View view,GuestMovement.Input input){
         if(closed||view==null||input==null||!client.isSameThread())return null;
         return GuestMovement.step(view.state().pose(),input,box->{

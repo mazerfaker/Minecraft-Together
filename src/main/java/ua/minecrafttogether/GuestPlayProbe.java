@@ -28,6 +28,18 @@ final class GuestPlayProbe {
     private GuestChunkWorld world;
     private ClientboundLoginPacket nativeLogin;
     private boolean nativeSeedCaptured;
+    private int actionSequence;
+    private void act(GuestActions.Request request){
+        var pose=state.snapshot().pose();if(!request.valid(pose))return;
+        var hand=net.minecraft.world.InteractionHand.MAIN_HAND;
+        switch(request.kind()){
+            case SELECT -> {guest.send(new ServerboundSetCarriedItemPacket(request.slot()));state.slot(request.slot());}
+            case DROP -> guest.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.DROP_ITEM,net.minecraft.core.BlockPos.ZERO,net.minecraft.core.Direction.DOWN));
+            case SWING -> guest.send(new ServerboundSwingPacket(hand));
+            case USE_BLOCK -> {guest.send(new ServerboundUseItemOnPacket(hand,request.hit(),++actionSequence));guest.send(new ServerboundSwingPacket(hand));}
+            case USE_AIR -> guest.send(new ServerboundUseItemPacket(hand,++actionSequence,pose.yRot(),pose.xRot()));
+        }
+    }
     private GuestTerrainPreview.Capture capture;
     @FunctionalInterface interface AdmissionCheck { boolean verify(int entityId) throws Exception; }
     private final GuestLiveSession live;
@@ -74,6 +86,13 @@ final class GuestPlayProbe {
             return state.slot(p.slot());
         }else if(packet instanceof ClientboundSetPlayerInventoryPacket p){
             return state.inventory(p.slot(),p.contents());
+        }else if(packet instanceof ClientboundContainerSetContentPacket p){
+            if(p.containerId()==0)for(int i=36;i<=44&&i<p.items().size();i++)if(!state.menuHotbar(i,p.items().get(i)))return false;
+        }else if(packet instanceof ClientboundContainerSetSlotPacket p){
+            if(p.getContainerId()==0&&!state.menuHotbar(p.getSlot(),p.getItem()))return false;
+        }else if(packet instanceof ClientboundOpenScreenPacket p){
+            // Container UI not implemented yet; close only the guest menu, never P1's.
+            guest.send(new ServerboundContainerClosePacket(p.getContainerId()));
         }else if(packet instanceof ClientboundLevelChunkWithLightPacket p){
             if(world==null||!world.load(p)||!state.chunk(p.getX(),p.getZ()))return false;
             if(nativeLogin==null)return false;
@@ -126,7 +145,7 @@ final class GuestPlayProbe {
         guest.send(ServerboundFinishConfigurationPacket.INSTANCE);
         guest.setupOutboundProtocol(GameProtocols.SERVERBOUND_TEMPLATE.bind(decorator,()->false));
         long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
-        long nextFrame=0,nextCheck=0,nextMove=0;
+        long nextFrame=0,nextCheck=0,nextMove=0,nextAction=0;
         GuestPlayState.Snapshot last=null;
         try{
             while(active()){
@@ -150,6 +169,10 @@ final class GuestPlayProbe {
                         nextMove=now+TimeUnit.MILLISECONDS.toNanos(50);
                     }
                 }
+                if(last!=null&&now>=nextAction&&active()){
+                    var action=live.takeAction();if(action!=null){act(action);nextAction=now+TimeUnit.MILLISECONDS.toNanos(100);}
+                }
+                if(state.ready())live.publishHotbar(state.hotbar());
                 // Publish predicted pose and any server correction promptly; expensive preview stays throttled.
                 if(last!=null&&active()&&state.ready()&&!state.snapshot().pose().equals(last.pose())){
                     var snapshot=state.snapshot();var pose=snapshot.pose();var pos=pose.position();

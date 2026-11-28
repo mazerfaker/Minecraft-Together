@@ -14,6 +14,16 @@ final class GuestLiveSession {
     private long sequence;
     private GuestNativeSeed nativeSeed;
     private GuestMovement.Step motion;
+    private GuestActions.Hotbar hotbar;
+    private GuestActions.Request action;
+    private long actionAt;
+    synchronized void publishHotbar(GuestActions.Hotbar value){if(phase==Phase.LIVE||phase==Phase.CONNECTING)hotbar=value;}
+    synchronized GuestActions.Hotbar hotbar(){return phase==Phase.LIVE?hotbar:null;}
+    synchronized boolean offerAction(GuestActions.Request value){
+        if(phase!=Phase.LIVE||view==null||action!=null||value==null||!value.valid(view.state().pose()))return false;
+        action=value;actionAt=System.nanoTime();return true;
+    }
+    synchronized GuestActions.Request takeAction(){var value=action;action=null;return phase==Phase.LIVE&&System.nanoTime()-actionAt<=250_000_000L?value:null;}
     private long motionAt;
     synchronized boolean offerMotion(GuestMovement.Step step){
         if(phase!=Phase.LIVE||view==null||step==null||!step.valid()||motion!=null||!view.state().pose().equals(step.base()))return false;
@@ -23,7 +33,7 @@ final class GuestLiveSession {
         var step=motion;motion=null;
         return phase==Phase.LIVE&&System.nanoTime()-motionAt<=250_000_000L?step:null;
     }
-    synchronized void clearMotion(){motion=null;}
+    synchronized void clearMotion(){motion=null;action=null;}
     private final NativeTerrainBridge bridge=new NativeTerrainBridge();
     NativeTerrainBridge bridge(){return bridge;}
     synchronized void nativeSeed(GuestNativeSeed seed){if(phase==Phase.CONNECTING&&nativeSeed==null)nativeSeed=seed;}
@@ -41,6 +51,6 @@ final class GuestLiveSession {
         view=new View(++sequence,state,frame);return true;
     }
     synchronized View view(){return phase==Phase.LIVE?view:null;}
-    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;bridge.close();}}
-    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
+    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;action=null;hotbar=null;bridge.close();}}
+    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;action=null;hotbar=null;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
 }

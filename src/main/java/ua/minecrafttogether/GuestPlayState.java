@@ -42,6 +42,12 @@ final class GuestPlayState {
         if(stack.isEmpty())inventory.remove(index);else inventory.put(index,stack.copy());
         return true;
     }
+    boolean menuHotbar(int index,ItemStack stack){return index>=36&&index<=44?inventory(index-36,stack):true;}
+    GuestActions.Hotbar hotbar(){
+        var counts=new ArrayList<Integer>(9);
+        for(int i=0;i<9;i++){var stack=inventory.get(i);counts.add(stack==null?0:Math.min(999,stack.getCount()));}
+        return new GuestActions.Hotbar(slot,counts,health,food);
+    }
     boolean chunk(int x,int z){
         if(entityId<0)return false;
         var c=new Chunk(x,z);

@@ -41,3 +41,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.14.2 verified both split layouts: 576/576 composite samples each.
 - sc.dev.15 independent P2 gamepad motion foundation, real packet/server isolation test pending. Next gameplay interactions, richer vanilla movement/physics, device role swap/two pads, HUD/inventory and render quality.
+
+- sc.dev.15 real independent movement verified. sc.dev.16 P2 HUD, slot/drop and initial use/swing; CI pending. Next block mining/entity combat, full inventory, native entity rendering, device swaps/two pads and performance.
