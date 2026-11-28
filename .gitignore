@@ -4,8 +4,4 @@ run/
 .idea/
 *.iml
 *.log
-
-/forge/.gradle/
-/forge/build/
-/forge/run/
 /dist-forge/

@@ -1,1 +1,1 @@
-dev.5: CI passed 429 assertions (run 46125327693). dev.6: CI pending; real input and game runtime untested.
+Historical dev.5: 429 pure Java checks passed. dev.6 Forge run 46125608524 failed Gradle step; dev.7 Forge CI pending. Actual gameplay untested.

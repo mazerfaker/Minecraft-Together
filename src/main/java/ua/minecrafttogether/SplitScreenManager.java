@@ -1,5 +1,5 @@
 package ua.minecrafttogether;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.system.MemoryStack;
 import java.util.ArrayList;
@@ -50,12 +50,12 @@ final class SplitScreenManager {
         try { monitorIndex(next,p.player(),p.monitor1(),p.monitor2(),all.size()); return true; }
         catch (IllegalArgumentException e) { return false; }
     }
-    boolean cycle(MinecraftClient c, LocalProfile p) {
+    boolean cycle(Minecraft c, LocalProfile p) {
         Layout next=layout.next();
         if(next==Layout.DUAL_MONITOR && !available(displays(),p,next)) next=Layout.SINGLE;
         return apply(c,p,next);
     }
-    boolean apply(MinecraftClient c, LocalProfile p, Layout next) {
+    boolean apply(Minecraft c, LocalProfile p, Layout next) {
         if (next==Layout.SINGLE) { restore(c); return true; }
         if (c.getWindow().isFullscreen()) return false;
         var all=displays();
@@ -64,7 +64,7 @@ final class SplitScreenManager {
         Rect target;
         try { target=calculate(next==Layout.DUAL_MONITOR?display.bounds():display.workarea(),next,p.player(),p.gap()); }
         catch (IllegalArgumentException e) { return false; }
-        long window=c.getWindow().getHandle();
+        long window=c.getWindow().getWindow();
         try (MemoryStack s=MemoryStack.stackPush()) {
             var x=s.mallocInt(1); var y=s.mallocInt(1); var w=s.mallocInt(1); var h=s.mallocInt(1);
             if (!active()) {
@@ -76,7 +76,7 @@ final class SplitScreenManager {
             GLFW.glfwRestoreWindow(window);
             GLFW.glfwSetWindowAttrib(window,GLFW.GLFW_DECORATED,GLFW.GLFW_FALSE);
             c.options.pauseOnLostFocus=false;
-            c.getWindow().setWindowedSize(target.width(),target.height());
+            c.getWindow().setWindowed(target.width(),target.height());
             GLFW.glfwSetWindowPos(window,target.x(),target.y());
             monitor=display.handle();
             partner=next==Layout.DUAL_MONITOR?all.get(monitorIndex(next,3-p.player(),p.monitor1(),p.monitor2(),all.size())).handle():0;
@@ -85,7 +85,7 @@ final class SplitScreenManager {
         }
     }
     /** Never dereference cached monitor handles after unplug. Restore if either selected screen disappears. */
-    boolean checkDisplays(MinecraftClient c) {
+    boolean checkDisplays(Minecraft c) {
         if (!active()) return true;
         var handles=GLFW.glfwGetMonitors();
         boolean a=false,b=partner==0;
@@ -95,9 +95,9 @@ final class SplitScreenManager {
         if (a&&b) return true;
         restore(c); return false;
     }
-    void restore(MinecraftClient c) {
+    void restore(Minecraft c) {
         if (!active()) return;
-        long window=c.getWindow().getHandle();
+        long window=c.getWindow().getWindow();
         GLFW.glfwSetWindowAttrib(window,GLFW.GLFW_DECORATED,decorated);
         if (!c.getWindow().isFullscreen()) {
             var all=displays();
@@ -106,7 +106,7 @@ final class SplitScreenManager {
                 var r=all.getFirst().workarea();
                 target=new Rect(r.x(),r.y(),Math.min(original.width(),r.width()),Math.min(original.height(),r.height()));
             }
-            c.getWindow().setWindowedSize(target.width(),target.height());
+            c.getWindow().setWindowed(target.width(),target.height());
             GLFW.glfwSetWindowPos(window,target.x(),target.y());
         }
         c.options.pauseOnLostFocus=originalPause;

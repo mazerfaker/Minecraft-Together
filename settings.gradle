@@ -1,4 +1,2 @@
-pluginManagement {
-    repositories { maven { url = 'https://maven.fabricmc.net/' }; gradlePluginPortal(); mavenCentral() }
-}
-rootProject.name = 'Minecraft-Together'
+pluginManagement { repositories { gradlePluginPortal(); maven { url = 'https://maven.minecraftforge.net/' } } }
+rootProject.name = 'minecraft-together-forge'

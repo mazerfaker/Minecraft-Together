@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.0-dev.7 — Forge only
+- Consolidated ForgeGradle, Mojang mappings, client adapters, common modules, assets and regression tests into the root project.
+- Removed the previous loader's metadata, dependencies, duplicate sources and CI workflow from the active tree. Historical commits preserved.
+- Sole Windows Forge workflow verifies the runtime JAR, runs prototypeTest, and packages JAR/source/patch/checksums.
+- First experimental Forge build failed; dev.7 verification pending. No gameplay claims.
+
 ## v0.1.0-dev.6 — Input Join + Forge target
 - Added two-device registration screen (ENTER/START), distinct keyboard/mouse or controller assignments, reset/swap, connected-device checks, explicit launch confirmation.
 - Pass runtime device ownership through the local session ticket; request keyboard window focus once on join; reset on departure. Full keyboard/gamepad isolation and gameplay actions remain pending.

@@ -1,4 +1,6 @@
-# Test evidence — v0.1.0-dev.6
+# Test evidence — v0.1.0-dev.7 (Forge only)
+
+First dev.6 Forge Gradle step failed (run 46125608524); logs pending at migration time. No verified Forge JAR yet. New root Forge build includes the same prototypeTest regression suite as the prior architecture.
 
 Confirmed dev.5 CI: 429 assertions, JAR verified, run 46125327693.
 
@@ -18,18 +20,18 @@ Java 21 `javac` and `java` against the dependency-free geometry/profile classes 
 
 Reproduce (from root, shell):
 ```
-javac -d /tmp/mct-test src/main/java/ua/minecrafttogether/ViewportManager.java src/main/java/ua/minecrafttogether/LocalProfile.java src/main/java/ua/minecrafttogether/ControllerAxes.java src/main/java/ua/minecrafttogether/SessionTicket.java src/main/java/ua/minecrafttogether/LocalSessionManager.java src/main/java/ua/minecrafttogether/DisplaySettings.java src/main/java/ua/minecrafttogether/DisplayProtocol.java src/test/java/ua/minecrafttogether/PrototypeTest.java
+javac -d /tmp/mct-test src/main/java/ua/minecrafttogether/ViewportManager.java src/main/java/ua/minecrafttogether/LocalProfile.java src/main/java/ua/minecrafttogether/ControllerAxes.java src/main/java/ua/minecrafttogether/SessionTicket.java src/main/java/ua/minecrafttogether/LocalSessionManager.java src/main/java/ua/minecrafttogether/DisplaySettings.java src/main/java/ua/minecrafttogether/DisplayProtocol.java src/main/java/ua/minecrafttogether/InputAssignment.java src/test/java/ua/minecrafttogether/PrototypeTest.java
 java -cp /tmp/mct-test ua.minecrafttogether.PrototypeTest
 ```
 Or `gradle prototypeTest` after dependencies are available.
 
 ## Not executed / blockers
-No local Gradle/Fabric build environment, Windows GPU/controller gameplay runtime, or TLauncher validation. Public repository explicitly approved by owner; dev.2 JAR uploaded by CI. No Gradle wrapper yet. Minecraft mappings/API checked in documentation only.
+No local Forge build environment, Windows GPU/controller gameplay runtime, or TLauncher validation. Public repository explicitly approved by owner; dev.2 JAR uploaded by CI. No Gradle wrapper yet. Minecraft mappings/API checked in documentation only.
 
 ## Windows acceptance matrix (all pending)
 | ID | Scenario | Pass condition |
 |---|---|---|
-| B01 | CI clean build (dev.2 and dev.3 passed; dev.4 passed; dev.5 pending) | remapped jar and pure tests success; uploaded artifacts |
+| B01 | CI clean build (dev.2 and dev.3 passed; dev.4 passed; dev.5 passed on previous loader; dev.7 Forge pending) | remapped jar and pure tests success; uploaded artifacts |
 | R01 | Two authorized clients, LAN | two separate player identities on same server |
 | R02 | 1080p horizontal/vertical, odd resolution, 125% scaling | correct layout; independent rendering and HUD; no clipping |
 | R03 | Gamepad P2 while P1 has focus | simultaneous movement and rotation; no stuck input |
@@ -43,7 +45,7 @@ No local Gradle/Fabric build environment, Windows GPU/controller gameplay runtim
 
 | R10 | Dual Monitor, extended desktop, mixed resolution / 100% and 125% scaling, secondary on left and above | both independently rendered windows occupy selected display without overlap or clipping |
 | R11 | Dual Monitor swap, only one monitor, unplug and reconnect | correct assignment, unavailable mode skipped/reported, normal window restored on unplug, F7 reapplies |
-| R12 | TLauncher Fabric 1.21.1 with authorized profiles | same build loads, two independent sessions connect, no launcher-specific auth modifications |
+| R12 | TLauncher Forge 1.21.1 with authorized profiles | same build loads, two independent sessions connect, no launcher-specific auth modifications |
 | P02 | two full-HD displays | record both FPS and frame times; compare to single-monitor split |
 
 ## dev.4 session tests (CI pending)
@@ -53,6 +55,6 @@ Pure Java checks: ticket creation/read/nonce rejection, state transitions, clean
 CI pure Java: display settings, swap/selection, save/reload preserving unknown properties, revision messages, acknowledgements, wrong nonce, cleanup. Windows: F10 menu from title/game; dual monitors right/left, different DPI; F8 switches both windows in managed session; unplug and exclusive fullscreen rejection restore both; guest manual fallback remains independent. No claim of actual gameplay.
 
 ## dev.6 acceptance (pending)
-Test keyboard+pad, pad+keyboard, two pads; duplicate START rejection; controller disconnect before launch; session nonce; reset/swap; input ownership and focus in both windows. Forge build and launch separate from Fabric; no runtime claims.
+Test keyboard+pad, pad+keyboard, two pads; duplicate START rejection; controller disconnect before launch; session nonce; reset/swap; input ownership and focus in both windows. Forge build and launch required; no runtime claims.
 
-Forge acceptance: separate Windows Forge workflow; reobfuscated JAR metadata/classes, load with Forge 52.1.0; same real-session and input acceptance matrix. No Forge runtime claim.
+Forge acceptance: single Windows Forge workflow; reobfuscated JAR metadata/classes, load with Forge 52.1.0; same real-session and input acceptance matrix. No Forge runtime claim.

@@ -1,17 +1,30 @@
-plugins { id 'fabric-loom' version '1.7.4'; id 'maven-publish' }
-version = project.mod_version
-group = project.maven_group
-base { archivesName = project.archives_base_name }
-repositories { mavenCentral() }
-dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
 }
-processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand version: project.version } }
-java { toolchain.languageVersion = JavaLanguageVersion.of(21); withSourcesJar() }
-tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
+version = project.mod_version
+group = 'ua.minecrafttogether'
+base { archivesName = 'minecraft-together-forge' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+minecraft {
+    mappings channel: 'official', version: project.minecraft_version
+    runs {
+        client {
+            workingDirectory project.file('run')
+            mods { minecraft_together { source sourceSets.main } }
+        }
+    }
+}
+repositories { mavenCentral() }
+dependencies { minecraft "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}" }
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/mods.toml') { expand version: project.version }
+}
+tasks.withType(JavaCompile).configureEach { options.release=21; options.encoding='UTF-8' }
+tasks.named('jar').configure { finalizedBy 'reobfJar' }
+
+// Keep dependency-free regression tests in the Forge build.
 tasks.register('prototypeTest', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
