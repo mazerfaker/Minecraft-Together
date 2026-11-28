@@ -1,6 +1,6 @@
 package ua.minecrafttogether;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -37,10 +37,10 @@ final class DisplaySettingsScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("gui.cancel"),b->onClose()).bounds(x,y+115,w,20).build());
     }
     private void refresh(){clearWidgets();init();}
-    @Override public void render(GuiGraphics context,int mouseX,int mouseY,float delta){
-        super.render(context,mouseX,mouseY,delta);
-        context.drawCenteredString(font,title,width/2,Math.max(5,(height-142)/2-13),0xFFFFFF);
-        if(error) context.drawCenteredString(font,tr("display_save_failed"),width/2,height-10,0xFF5555);
+    @Override public void extractRenderState(GuiGraphicsExtractor context,int mouseX,int mouseY,float delta){
+        super.extractRenderState(context,mouseX,mouseY,delta);
+        context.centeredText(font,title,width/2,Math.max(5,(height-142)/2-13),0xFFFFFFFF);
+        if(error) context.centeredText(font,tr("display_save_failed"),width/2,height-10,0xFFFF5555);
     }
     @Override public boolean isPauseScreen(){return false;}
     @Override public void onClose(){if(minecraft!=null)minecraft.setScreen(parent);}

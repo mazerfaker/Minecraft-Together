@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.0-dev.8 — Minecraft 26.1.2 / Forge 64.1.6
+- New sole target, Java 25, Gradle 9.5.0 and ForgeGradle 7.0.29.
+- Updated event registration and screen rendering/input APIs for 26.1.2; retained co-op features and tests.
+- Scheduled removal of five obsolete distribution artifacts via scoped CI cleanup. Historical commits retained. New compile and gameplay validation pending.
+
 ## v0.1.0-dev.7 — Forge only
 - Consolidated ForgeGradle, Mojang mappings, client adapters, common modules, assets and regression tests into the root project.
 - Removed the previous loader's metadata, dependencies, duplicate sources and CI workflow from the active tree. Historical commits preserved.

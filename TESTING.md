@@ -1,4 +1,6 @@
-# Test evidence — v0.1.0-dev.7 (Forge only)
+# Test evidence — v0.1.0-dev.8 (Forge 64.1.6 / Minecraft 26.1.2)
+
+New platform CI pending; older runs are historical only, not evidence for 26.1.2.
 
 First dev.6 Forge Gradle step failed (run 46125608524); logs show missing reobfJar; Forge 1.21.1 uses official names at runtime, so dev.7 disables reobfuscation and removes the invalid task dependency. No verified Forge JAR yet. New root Forge build includes the same prototypeTest regression suite as the prior architecture.
 
@@ -45,7 +47,7 @@ No local Forge build environment, Windows GPU/controller gameplay runtime, or TL
 
 | R10 | Dual Monitor, extended desktop, mixed resolution / 100% and 125% scaling, secondary on left and above | both independently rendered windows occupy selected display without overlap or clipping |
 | R11 | Dual Monitor swap, only one monitor, unplug and reconnect | correct assignment, unavailable mode skipped/reported, normal window restored on unplug, F7 reapplies |
-| R12 | TLauncher Forge 1.21.1 with authorized profiles | same build loads, two independent sessions connect, no launcher-specific auth modifications |
+| R12 | TLauncher Forge 26.1.2 with authorized profiles | same build loads, two independent sessions connect, no launcher-specific auth modifications |
 | P02 | two full-HD displays | record both FPS and frame times; compare to single-monitor split |
 
 ## dev.4 session tests (CI pending)
@@ -57,4 +59,4 @@ CI pure Java: display settings, swap/selection, save/reload preserving unknown p
 ## dev.6 acceptance (pending)
 Test keyboard+pad, pad+keyboard, two pads; duplicate START rejection; controller disconnect before launch; session nonce; reset/swap; input ownership and focus in both windows. Forge build and launch required; no runtime claims.
 
-Forge acceptance: single Windows Forge workflow; runtime JAR metadata/classes, load with Forge 52.1.0; same real-session and input acceptance matrix. No Forge runtime claim.
+Forge acceptance: single Windows Forge workflow; runtime JAR metadata/classes, load with Forge 64.1.6; same real-session and input acceptance matrix. No Forge runtime claim.

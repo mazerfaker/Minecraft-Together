@@ -1,6 +1,6 @@
 package ua.minecrafttogether;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -50,13 +50,14 @@ final class JoinDevicesScreen extends Screen {
         }
         armed=true;update();
     }
-    @Override public boolean keyPressed(int keyCode,int scanCode,int modifiers){
+    @Override public boolean keyPressed(net.minecraft.client.input.KeyEvent event){
+        int keyCode=event.key();
         if(keyCode==GLFW.GLFW_KEY_ENTER||keyCode==GLFW.GLFW_KEY_KP_ENTER){
             if(valid&& (devices.first()==InputAssignment.KEYBOARD||devices.second()==InputAssignment.KEYBOARD))confirm();
             else {devices=devices.join(InputAssignment.KEYBOARD);update();}
             return true;
         }
-        return super.keyPressed(keyCode,scanCode,modifiers);
+        return super.keyPressed(event);
     }
     private Component name(int id){
         if(id==InputAssignment.EMPTY)return tr("join_wait");
@@ -64,17 +65,17 @@ final class JoinDevicesScreen extends Screen {
         String name=GLFW.glfwGetGamepadName(id);
         return name==null?tr("join_missing"):Component.literal(name+" #"+(id+1));
     }
-    @Override public void render(GuiGraphics context,int mouseX,int mouseY,float delta){
-        super.render(context,mouseX,mouseY,delta);
+    @Override public void extractRenderState(GuiGraphicsExtractor context,int mouseX,int mouseY,float delta){
+        super.extractRenderState(context,mouseX,mouseY,delta);
         int y=Math.max(4,Math.min(height/2-65,height-166)),half=width/2;
-        context.drawCenteredString(font,title,half,y,0xFFFFFF);
-        context.drawCenteredString(font,tr("join_hint"),half,y+14,0xDDDDDD);
+        context.centeredText(font,title,half,y,0xFFFFFFFF);
+        context.centeredText(font,tr("join_hint"),half,y+14,0xFFDDDDDD);
         for(int i=0;i<2;i++){
-            int id=i==0?devices.first():devices.second(),cx=(i==0?width/4:3*width/4),color=id==InputAssignment.EMPTY?0xAAAAAA:available(id)?0xAAFF88:0xFF5555;
-            context.drawCenteredString(font,tr("join_player",i+1),cx,y+32,0xFFFFFF);
+            int id=i==0?devices.first():devices.second(),cx=(i==0?width/4:3*width/4),color=id==InputAssignment.EMPTY?0xFFAAAAAA:available(id)?0xFFAAFF88:0xFFFF5555;
+            context.centeredText(font,tr("join_player",i+1),cx,y+32,0xFFFFFFFF);
             String label=font.plainSubstrByWidth(name(id).getString(),Math.max(30,half-8));
-            context.drawCenteredString(font,Component.literal(label),cx,y+45,color);
-            context.drawCenteredString(font,tr(id==InputAssignment.EMPTY?"join_wait":available(id)?"join_ready":"join_missing"),cx,y+57,color);
+            context.centeredText(font,Component.literal(label),cx,y+45,color);
+            context.centeredText(font,tr(id==InputAssignment.EMPTY?"join_wait":available(id)?"join_ready":"join_missing"),cx,y+57,color);
         }
     }
     @Override public boolean isPauseScreen(){return false;}

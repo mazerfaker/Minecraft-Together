@@ -1,1 +1,1 @@
-dev.6 Forge run 46125608524 failed: Task 'reobfJar' not found. dev.7 disables reobfuscation for official runtime mappings; new CI pending. Actual gameplay untested.
+dev.8: Minecraft 26.1.2 / Forge 64.1.6 / Java 25 / FG7 migration, CI pending. Old results are historical only; real gameplay untested.

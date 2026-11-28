@@ -32,9 +32,9 @@ public final class TogetherClient {
             try { guest=SessionTicket.read(System.getenv(SessionTicket.DIR_ENV),System.getenv(SessionTicket.NONCE_ENV)); sessionController=guest.readInputs().forPlayer(2); }
             catch(Exception e) { guest=null; sessionController=InputAssignment.EMPTY; LoggerFactory.getLogger("Minecraft Together").warn("Launch session invalid or expired; use manual join"); }
         }
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ClientTickEvent.Pre event) -> { var c=Minecraft.getInstance(); controller.tick(c,sessionController==InputAssignment.EMPTY?profile:profile.withController(sessionController),split.active()||guestJoined||sessions.joined()); });
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.TickEvent.ClientTickEvent.Post event)->tick(Minecraft.getInstance()));
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingIn event)-> { var c=Minecraft.getInstance();
+        net.minecraftforge.event.TickEvent.ClientTickEvent.Pre.BUS.addListener(event -> { var c=Minecraft.getInstance(); controller.tick(c,sessionController==InputAssignment.EMPTY?profile:profile.withController(sessionController),split.active()||guestJoined||sessions.joined()); });
+        net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(event ->tick(Minecraft.getInstance()));
+        net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingIn.BUS.addListener(event -> { var c=Minecraft.getInstance();
             if(localJoin && c.getCurrentServer()!=null && ("127.0.0.1:"+joinPort).equals(c.getCurrentServer().ip)) {
                 boolean managed=guest!=null && attempted && guest.port()==joinPort;
                 c.execute(()->{
@@ -44,14 +44,14 @@ public final class TogetherClient {
             }
             localJoin=false;
         });
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event)-> { var c=Minecraft.getInstance();
+        net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut.BUS.addListener(event -> { var c=Minecraft.getInstance();
             localJoin=false;
             c.execute(()->{
                 if(guestJoined) { report(SessionTicket.State.LEFT); guestJoined=false; }
                 sessions.close(); sessionController=InputAssignment.EMPTY; controller.release(c); split.restore(c);
             });
         });
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.GameShuttingDownEvent event)->{
+        net.minecraftforge.event.GameShuttingDownEvent.BUS.addListener(event ->{
             if(guestJoined) report(SessionTicket.State.LEFT);
             sessions.close();
         });

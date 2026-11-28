@@ -1,31 +1,33 @@
 plugins {
     id 'java'
-    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+    id 'net.minecraftforge.gradle' version '7.0.29'
 }
 version = project.mod_version
 group = 'ua.minecrafttogether'
-base { archivesName = 'minecraft-together-forge' }
-java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+base { archivesName = 'minecraft-together-forge-26.1.2' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(25) }
 minecraft {
-    // Forge 1.21.1 uses official names at runtime.
-    reobf = false
     mappings channel: 'official', version: project.minecraft_version
     runs {
-        client {
-            workingDirectory project.file('run')
-            mods { minecraft_together { source sourceSets.main } }
+        register('client') {
+            workingDir = file('run')
         }
     }
 }
-repositories { mavenCentral() }
-dependencies { minecraft "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}" }
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}")
+}
 processResources {
     inputs.property 'version', project.version
     filesMatching('META-INF/mods.toml') { expand version: project.version }
 }
-tasks.withType(JavaCompile).configureEach { options.release=21; options.encoding='UTF-8' }
-
-// Keep dependency-free regression tests in the Forge build.
+tasks.withType(JavaCompile).configureEach { options.release=25; options.encoding='UTF-8' }
 tasks.register('prototypeTest', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath

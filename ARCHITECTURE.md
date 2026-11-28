@@ -1,6 +1,6 @@
 # Architecture / ADR-001
 ## Chosen experimental route
-Minecraft 1.21.1 official Mojang mappings expose singleton Minecraft, one world, player, GameRenderer and connection per client. Creating a second camera alone is insufficient for an independent client session. A one-process solution needs per-player world/network/interaction/screen/input/render state, scoped singleton access, render resource lifecycle, dimension changes and explicit packet dispatch. No evidence yet that these changes are safe for 1.21.1. Investigate separately; do not ship as a fake camera.
+Minecraft 26.1.2 official Mojang mappings expose singleton Minecraft, one world, player, GameRenderer and connection per client. Creating a second camera alone is insufficient for an independent client session. A one-process solution needs per-player world/network/interaction/screen/input/render state, scoped singleton access, render resource lifecycle, dimension changes and explicit packet dispatch. No evidence yet that these changes are safe for 1.21.1. Investigate separately; do not ship as a fake camera.
 
 The dev.1 route retains two real vanilla client sessions against the first client's integrated LAN server. Each process owns its OpenGL context, client world, renderer, camera, HUD and network connection. The OS places two GLFW windows; this is not actual single-window composition. Minecraft's normal persistence owns gameplay state. LocalProfile only stores mod settings, never credentials. No game files or tokens are redistributed.
 
@@ -38,3 +38,6 @@ InputAssignment supports exactly two distinct devices; keyboard/mouse is ID -1, 
 
 ## ADR-006 — Forge-only (dev.7)
 Owner chose Forge exclusively. Root build uses ForgeGradle, official mappings and Java 21. The previous loader-specific duplicates and workflow are removed, reusable Java logic and tests remain. Only Forge metadata and one Forge artifact pipeline are active. Historical commits are retained; no runtime validation yet.
+
+## ADR-007 — Minecraft 26.1.2 migration
+Pin Forge 64.1.6, Java 25, Gradle 9.5.0 and ForgeGradle 7.0.29; use FG7 minecraft.dependency and per-event BUS listeners. Screens use extraction-based rendering and KeyEvent. Preserve gameplay modules and tests; runtime compilation and gameplay remain pending. Historical commits retained, retired distributable artifacts scheduled for removal by narrowly scoped CI job.
