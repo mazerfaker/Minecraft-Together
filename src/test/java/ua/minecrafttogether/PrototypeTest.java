@@ -209,6 +209,30 @@ public final class PrototypeTest {
         check(guard.sample(0,"guid-a",true)==DeviceGuard.State.ACTIVE);
         check(guard.sample(1,"guid-b",true)==DeviceGuard.State.ACTIVE);
         guard.reset();check(guard.sample(1,null,false)==DeviceGuard.State.DISCONNECTED);
+        check(PerformancePreset.OFF.capFps(144)==144);
+        check(PerformancePreset.BALANCED.capFps(144)==60);
+        check(PerformancePreset.BALANCED.capFps(30)==30);
+        check(PerformancePreset.LIGHT.capChunks(16)==6);
+        check(PerformancePreset.MINIMUM.capChunks(2)==2);
+        check(PerformancePreset.MINIMUM.next()==PerformancePreset.OFF);
+        var perfDir=Files.createTempDirectory("mct-performance-");
+        try{
+            var file=perfDir.resolve("perf.txt");
+            check(PerformancePreset.load(file)==PerformancePreset.OFF);
+            PerformancePreset.LIGHT.save(file);check(PerformancePreset.load(file)==PerformancePreset.LIGHT);
+            Files.deleteIfExists(file);
+        }finally{Files.deleteIfExists(perfDir);}
+        var frame=new FrameStats(4);
+        check(frame.snapshot().count()==0);
+        frame.mark(1_000_000_000L);frame.mark(1_020_000_000L);frame.mark(1_040_000_000L);
+        check(frame.snapshot().count()==2);
+        check(Math.abs(frame.snapshot().fps()-50)<.0001);
+        check(Math.abs(frame.snapshot().p95Ms()-20)<.0001);
+        frame.mark(1_070_000_000L);frame.mark(1_080_000_000L);frame.mark(1_100_000_000L);
+        check(frame.snapshot().count()==4);
+        check(frame.snapshot().maxMs()==30);
+        frame.mark(4_000_000_000L);check(frame.snapshot().count()==0);
+        frame.reset();check(frame.snapshot().count()==0);
         System.out.println("PASS: "+checks+" assertions (geometry/settings/controller-axis math and local session file protocol)");
     }
 }

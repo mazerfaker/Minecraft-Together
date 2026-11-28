@@ -54,5 +54,15 @@
   "minecraft_together.pad_disconnected": "Геймпад відключено. Підключіть призначений пристрій.",
   "minecraft_together.pad_neutral": "Відпустіть кнопки та стіки для продовження.",
   "minecraft_together.pad_reconnected": "Геймпад підключено. Керування відновлено.",
-  "minecraft_together.pad_mismatch": "Інша модель геймпада. Перепідключіть кооператив."
+  "minecraft_together.pad_mismatch": "Інша модель геймпада. Перепідключіть кооператив.",
+  "minecraft_together.perf_title": "Продуктивність кооперативу",
+  "minecraft_together.perf_preset": "Профіль: %s",
+  "minecraft_together.perf_off": "Без змін",
+  "minecraft_together.perf_balanced": "Збалансований",
+  "minecraft_together.perf_light": "Легкий",
+  "minecraft_together.perf_minimum": "Мінімальний",
+  "minecraft_together.perf_no_samples": "Поки немає вимірів кадрів",
+  "minecraft_together.perf_heap": "Пам'ять JVM: %s",
+  "minecraft_together.perf_original": "Без змін графіки",
+  "minecraft_together.perf_caps": "До %s FPS / %s чанків"
 }

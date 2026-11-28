@@ -1,7 +1,7 @@
-# Minecraft Together — v0.1.0-dev.11
+# Minecraft Together — v0.1.0-dev.12
 Незалежний експериментальний мод Forge для Minecraft Java Edition 26.1.2. Не є офіційним продуктом Mojang/Microsoft.
 
-**Статус:** часткова реалізація Technical Prototype; не ігровий реліз. dev.5 пройшов 429 перевірок попередньої архітектури; перша збірка Forge dev.6 не пройшла етап Gradle через відсутню задачу reobfJar; конфігурацію виправлено. dev.8 — ціль Minecraft 26.1.2 / Forge 64.1.6; dev.8 повністю пройшов Windows CI (442 перевірки, run 46127433459); dev.9 пройшов CI (461 перевірка, run 46127728645); dev.10.1 CI passed (474 assertions, run 46130087823); dev.11 CI pending. Старі збірки не підтримуються. Windows runtime не перевірено. Не встановлюйте у важливий світ без резервної копії.
+**Статус:** часткова реалізація Technical Prototype; не ігровий реліз. dev.5 пройшов 429 перевірок попередньої архітектури; перша збірка Forge dev.6 не пройшла етап Gradle через відсутню задачу reobfJar; конфігурацію виправлено. dev.8 — ціль Minecraft 26.1.2 / Forge 64.1.6; dev.8 повністю пройшов Windows CI (442 перевірки, run 46127433459); dev.9 пройшов CI (461 перевірка, run 46127728645); dev.10.1 CI passed (474 assertions, run 46130087823); dev.11 CI passed (493 assertions, run 46130624433); dev.12 CI pending. Старі збірки не підтримуються. Windows runtime не перевірено. Не встановлюйте у важливий світ без резервної копії.
 
 ## Що реалізовано у вихідному коді
 - Два окремі клієнти з нативним LAN-протоколом Minecraft; мод не створює NPC, не підмінює ідентичність та не змінює автентифікацію.
@@ -63,3 +63,6 @@ F6 or START in a singleplayer world opens device registration even before LAN pu
 
 ## Єдина платформа
 Forge 64.1.6, Minecraft Java 26.1.2, Java 25, офіційні імена Minecraft, ForgeGradle 7.0.29. Усі клієнтські й спільні модулі в src/main/java; тестові — src/test/java. Один workflow Windows Forge, один runtime JAR. Старі версії збережені в історії Git. Результати старих збірок не є доказом працездатності Forge.
+
+## Runtime & Performance (dev.12)
+F12 opens local frame-event FPS, mean/p95 frame interval and JVM used/max heap plus opt-in presets. Original (default), Balanced (60 FPS / 10 chunks), Light (45 / 6), Minimum (30 / 4). Caps only reduce existing limits, apply during split/managed co-op, restore on exit if values were not changed by the player. Vanilla may save capped settings while active; after a crash restore original settings manually. Samples measure render-event intervals, not GPU time or input latency. No external telemetry, JVM allocation changes, or simulation-distance changes. Set Java heap manually in the launcher; on a 16 GiB PC try 3–4 GiB per client initially and monitor total system memory, adjusting for packs and OS. Real FPS, latency, memory and TLauncher compatibility require local tests. Use separate authorized profiles and game folders, a disposable world and the verified JAR. Before starting: P1/P2 windowed, F6 register devices, consent to LAN, choose manual, P2 F9. Check F10 display selection, F4 pad tuning, F12 performance. No virtual cursor.

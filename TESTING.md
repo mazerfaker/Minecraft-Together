@@ -87,3 +87,9 @@ Run 46130087823: 474 assertions passed, Forge JAR verified, artifact 15256584445
 
 ## dev.11 acceptance (pending)
 Per-instance tuning defaults/ranges/persistence; device guard disconnected/mismatched/neutral/active transitions. On Windows test USB/Bluetooth reconnect same GLFW slot, held controls, same-model duplicates, changed slot, settings F4/Back, join cards at small GUI sizes, controller-only consent/manual launch, two-client FPS and frame time. No virtual cursor. No measured performance or TLauncher claim.
+
+## Confirmed dev.11 CI
+Run 46130624433: full success, 493 assertions, verified artifact 15257955097. Runtime untested.
+
+## dev.12 Windows test protocol (pending)
+On two distinct authorized profiles with separate game directories and identical Forge/JAR: test manual F9 and configured launcher, cancelled/failed connection and rejoin, host exit, guest exit, both input assignments, dual monitor and split layouts. Compare original/balanced/light/minimum for 60 seconds of the same world and camera path after chunk warmup, record per-client frame interval mean/p95, FPS, heap and OS total RAM/GPU using Task Manager. Verify caps never raise current values, normal session exit restores unchanged caps, no changes to simulation distance or JVM allocation. Test resource packs/mod compatibility separately. No fabricated benchmarks. FrameStats ring and preset persistence are pure automated tests; actual game sessions need Windows hardware.

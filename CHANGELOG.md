@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.0-dev.12 — Runtime & Performance
+- Optional per-client co-op FPS/render distance caps, default off, restore unchanged options on normal session exit.
+- Local F12 frame-event intervals, FPS, p95 and JVM heap screen; bounded sampling.
+- Preserve pending guest join intent across preliminary logout events; guard deferred login callback against stale ticket.
+- Added pure preset and frame stats checks, documented reproducible Windows test protocol. dev.11 CI passed 493 assertions. dev.12 CI/runtime pending.
+
 ## v0.1.0-dev.11 — Co-op Polish
 - Device cards/glyphs, pad confirmation and swap, controller-only button navigation in launch setup.
 - Per-client sensitivity/dead zone/invert settings with persistence and reset.

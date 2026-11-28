@@ -54,5 +54,15 @@
   "minecraft_together.pad_disconnected": "Controller disconnected. Reconnect the assigned device.",
   "minecraft_together.pad_neutral": "Release all buttons and center sticks to continue.",
   "minecraft_together.pad_reconnected": "Controller connected. Input restored.",
-  "minecraft_together.pad_mismatch": "Different controller model in assigned slot. Rejoin co-op."
+  "minecraft_together.pad_mismatch": "Different controller model in assigned slot. Rejoin co-op.",
+  "minecraft_together.perf_title": "Co-op performance",
+  "minecraft_together.perf_preset": "Preset: %s",
+  "minecraft_together.perf_off": "Original",
+  "minecraft_together.perf_balanced": "Balanced",
+  "minecraft_together.perf_light": "Light",
+  "minecraft_together.perf_minimum": "Minimum",
+  "minecraft_together.perf_no_samples": "No frame samples yet",
+  "minecraft_together.perf_heap": "JVM heap: %s",
+  "minecraft_together.perf_original": "No graphics changes",
+  "minecraft_together.perf_caps": "Up to %s FPS / %s chunks"
 }

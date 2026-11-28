@@ -53,3 +53,6 @@ Owner requested removal of per-gamepad virtual cursors. SlotNavigation selects d
 
 ## ADR-011 — Co-op polish
 ControllerSettings is stored per config directory independently of ownership. DeviceGuard keeps the assigned index and observed model GUID until release and requires neutral input after interruption. Identical model GUIDs are not serial numbers; no automatic reassignment across slots. Settings screen uses existing focus navigation; join/launch setup uses native button actions. No pointer emulation. Performance optimization is allocation/polling reduction, not a benchmark.
+
+## ADR-012 — Runtime measurement
+Opt-in performance presets cap client options without changing simulation or allocation. A bounded render-event interval ring is sampled on render event and aggregated once per second. F12 displays interval metrics and JVM heap, not measured GPU time or hardware latency. Normal session exit restores values if still equal to applied caps. No telemetry. Preserve pending guest state across preliminary logout, capture exact join ticket for deferred callback.
