@@ -1,1 +1,3 @@
 sc.dev.2 run 46134386130: 14 profile + 14 lifecycle + 509 historical + 79 historical IPC assertions; BUILD SUCCESSFUL in 33s; verified JAR artifact 15259395487. sc.dev.3 CI pending; Minecraft runtime probe and actual P2 gameplay untested.
+
+sc.dev.3 run 46134968979 completed successfully. sc.dev.3.1 pack.mcmeta fix pending CI and in-game confirmation.

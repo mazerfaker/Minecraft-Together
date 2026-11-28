@@ -117,3 +117,6 @@ Mandatory LocalSeatTest verifies request lifecycle, duplicate requests, stale wo
 
 ## sc.dev.3
 LocalTransportTest uses real vanilla packet codecs for move/health/held slot, validates payload copy, world and seat isolation, wrong direction, sequence, bounded queue, invalid data, cleanup, independent detached view and 64 messages across two threads in one JVM. Runtime: in disposable closed singleplayer save P2, run context and packets probe; check local [MCT-SC] log and result. P2 is not added to world. CI does not run actual Minecraft.
+
+## sc.dev.3.1 resource metadata regression
+Forge warning from user screenshot on alpha.1: failed to load a valid ResourcePackInfo. CI now requires root pack.mcmeta in runtime JAR and parses its format range and description. Runtime acceptance: remove old mod JAR, install only current Single Client JAR, launch Minecraft 26.1.2 Forge 64.1.6, check no broken resource warning and verify English/Ukrainian labels. Actual Minecraft startup not run in CI.

@@ -1,4 +1,9 @@
 # Changelog
+
+## v0.3.0-sc.dev.3.1 — Resource metadata hotfix
+- Add missing root pack.mcmeta with modern resource/data format range for Minecraft 26.1.2.
+- Verify actual packaged JSON in Windows CI.
+- User reported warning on historical alpha.1; current branch receives fix. No P2 gameplay changes. Runtime verification pending.
 ## v0.3.0-sc.dev.3 — Local Player Context foundation
 - Bounded in-memory two-direction mailbox, seat/world/sequence checks and real vanilla codec round-trip for movement, health and held-slot.
 - Detached P2 view snapshot, independent state and two-thread exchange tests. Existing runtime probe expanded, no world admission or actual gameplay.

@@ -25,13 +25,28 @@ jobs:
           if ($jars.Count -ne 1) { throw "Expected one Forge JAR" }
           $entries = @(& jar tf $jars[0].FullName)
           if ($LASTEXITCODE -ne 0) { throw "Cannot read Forge JAR" }
-          foreach ($entry in @('META-INF/mods.toml','ua/minecrafttogether/ForgeEntrypoint.class','ua/minecrafttogether/SingleClientBootstrap.class','ua/minecrafttogether/LocalGuestProfile.class','ua/minecrafttogether/LocalGuestScreen.class','ua/minecrafttogether/LocalSeatLifecycle.class','ua/minecrafttogether/LocalPlayerProbe.class','ua/minecrafttogether/SeatMailbox.class','ua/minecrafttogether/SeatPacketCodec.class','ua/minecrafttogether/LocalPlayerContext.class','assets/minecraft_together/lang/en_us.json','assets/minecraft_together/lang/uk_ua.json')) {
+          foreach ($entry in @('META-INF/mods.toml','pack.mcmeta','ua/minecrafttogether/ForgeEntrypoint.class','ua/minecrafttogether/SingleClientBootstrap.class','ua/minecrafttogether/LocalGuestProfile.class','ua/minecrafttogether/LocalGuestScreen.class','ua/minecrafttogether/LocalSeatLifecycle.class','ua/minecrafttogether/LocalPlayerProbe.class','ua/minecrafttogether/SeatMailbox.class','ua/minecrafttogether/SeatPacketCodec.class','ua/minecrafttogether/LocalPlayerContext.class','assets/minecraft_together/lang/en_us.json','assets/minecraft_together/lang/uk_ua.json')) {
             if ($entries -notcontains $entry) { throw "Missing JAR entry: $entry" }
           }
           foreach ($legacy in @('TogetherClient','CoopLaunchScreen','LocalSessionManager','LauncherSettings','SessionTicket','SplitScreenManager')) {
             if ($entries -contains "ua/minecrafttogether/$legacy.class") { throw "Legacy dual-client class packaged: $legacy" }
           }
           if ($entries -contains "fabric.mod.json") { throw "Unexpected legacy loader metadata" }
+          # Validate the actual packaged metadata, not just the source file.
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($jars[0].FullName)
+          try {
+            $entry = $archive.GetEntry('pack.mcmeta')
+            if ($null -eq $entry) { throw "Missing root pack.mcmeta" }
+            $reader = [System.IO.StreamReader]::new($entry.Open())
+            try { $meta = $reader.ReadToEnd() | ConvertFrom-Json -ErrorAction Stop }
+            finally { $reader.Dispose() }
+            if ([string]::IsNullOrWhiteSpace($meta.pack.description) -or
+                ($meta.pack.min_format -join ',') -ne '84,0' -or
+                ($meta.pack.max_format -join ',') -ne '101,1') {
+              throw "Invalid Minecraft 26.1.2 resource/data pack metadata"
+            }
+            Write-Host "Root pack.mcmeta verified: resource 84.0 / data 101.1"
+          } finally { $archive.Dispose() }
           Write-Host "Forge runtime JAR verified: $($jars[0].Name)"
       - name: Package
         shell: pwsh
