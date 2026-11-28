@@ -141,3 +141,6 @@ GuestLiveSessionTest covers readiness, wrong entity, immutable frame reference, 
 
 ## sc.dev.10 real runtime gate
 On single-client push, `Minecraft integrated runtime smoke` launches one actual Forge dev client under virtual display/software GL. Only CI with token marker and fresh empty saves directory enables automation. Required evidence: MCT_RUNTIME_SMOKE_PASS after live guest >=12s, advancing frames, successful native target clear/resize/destroy and verified removal. Compile success alone does not satisfy this gate. Missing PASS, launch timeout, graphics error, failed login/admission or cleanup fail job; inspect uploaded runtime logs. NativeRenderProbe does not draw terrain or create a ClientLevel. Windows build independently packages JAR; runtime workflow failures are tracked separately.
+
+### sc.dev.10.1 launcher correction
+Runtime run 46143513252 stopped at Gradle task creation because Java 8 was missing. Install Java 8 for the launcher task and Java 25 as default in CI. Both Java versions are checked before the game launch. Existing runtime PASS gate remains mandatory.

@@ -55,3 +55,7 @@
 - New automated isolated-world runtime workflow verifies guest stays connected, frames progress, GPU probe and cleanup; requires explicit success marker.
 - Send vanilla player-loaded notification only after decoded terrain/verified membership; add actionable configuration and PLAY packet failure logs; stop while connecting cancels protocol.
 - sc.dev.9 CI verified; sc.dev.10 build and runtime pending. Native world renderer and independent ClientLevel still outstanding.
+
+## v0.3.0-sc.dev.10.1 — Runtime launcher toolchain hotfix
+- Install both Temurin JDK 8 and 25 in Linux runtime workflow. ForgeGradle SlimeLauncherExec requires Java 8; Minecraft compile/runtime target remains 25. Verify installed toolchains before launching; mask smoke token.
+- dev.10 Windows build passed 1853 assertions; runtime failed before launch, no in-game proof. Hotfix CI pending.

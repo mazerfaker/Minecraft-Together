@@ -16,7 +16,15 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: |
+            8
+            25
+      - name: Verify launcher and game Java toolchains
+        shell: bash
+        run: |
+          "$JAVA_HOME_8_X64/bin/java" -version
+          "$JAVA_HOME_25_X64/bin/java" -version
+          java -version
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '9.5.0'
@@ -30,6 +38,7 @@ jobs:
           test ! -e run/saves
           mkdir -p run
           token="$(cat /proc/sys/kernel/random/uuid)"
+          echo "::add-mask::$token"
           printf '%s\n' "$token" > run/.mct-runtime-smoke
           printf 'MCT_RUNTIME_SMOKE_TOKEN=%s\n' "$token" >> "$GITHUB_ENV"
           printf 'pauseOnLostFocus:false\nrenderDistance:4\nsimulationDistance:4\nmaxFps:30\nenableVsync:false\n' > run/options.txt
