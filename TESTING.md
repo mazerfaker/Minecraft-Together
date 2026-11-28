@@ -180,3 +180,6 @@ Retain actual select/drop and P1 isolation gates. Observe server count even when
 
 ## sc.dev.17
 Retain all previous CI gates. In the disposable world, prepare dirt in P2 sightline and a stationary cow after mining. Hold the same combat intent used by RT, require real server block removal and native guest air state, then server mob health loss. No direct damage or destroy mutation outside fixture setup. Physical controller, entity graphics, crack overlay, reach variations and abort regression require additional validation.
+
+## sc.dev.17.1
+Endpoint policy tests cover pending activation/missing addresses and explicit rejection of host aliases, mismatched remote addresses and non-memory peers. Runtime must still verify observed server-side peer, complete login, and pass every mining/combat/inventory/render gate. No retry of gameplay actions or relaxed admission.

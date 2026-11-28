@@ -106,9 +106,35 @@ final class LocalConnectionProbe {
         Connection opened=Connection.connectToLocalServer(target.address());
         guest=opened;
         if(cancelled)return Result.CANCELLED;
-        if(opened==host||!opened.isMemoryConnection()||!opened.isConnected()||opened.channel()==null)return Result.INVALID_ENDPOINT;
-        SocketAddress peer=opened.channel().localAddress();
-        if(!target.address().equals(opened.channel().remoteAddress())||!target.isNewPeer(peer))return Result.INVALID_ENDPOINT;
+        // The local connect future can complete before channelActive/address
+        // publication is observable on this worker. Do not admit an incomplete
+        // endpoint, but distinguish a transient setup state from a wrong peer.
+        var logger=org.slf4j.LoggerFactory.getLogger("Minecraft Together");
+        long readyDeadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);
+        SocketAddress readyPeer=null;
+        LocalEndpointPolicy.Readiness readiness=LocalEndpointPolicy.Readiness.PENDING;
+        while(!cancelled&&System.nanoTime()<readyDeadline){
+            if(!hostEndpointStillValid()||server.isPublished())return Result.HOST_CHANGED;
+            var channel=opened.channel();
+            if(opened==host){logger.warn("[MCT-SC] Guest endpoint rejected: host alias");return Result.INVALID_ENDPOINT;}
+            if(channel!=null){
+                readiness=target.readiness(true,opened.isMemoryConnection(),opened.isConnected()&&channel.isActive(),channel.remoteAddress(),channel.localAddress());
+                if(readiness==LocalEndpointPolicy.Readiness.REJECTED||!channel.isOpen()){
+                    logger.warn("[MCT-SC] Guest endpoint rejected: state={}, memory={}, active={}, open={}, remoteMatches={}, distinctPeer={}",readiness,opened.isMemoryConnection(),channel.isActive(),channel.isOpen(),target.address().equals(channel.remoteAddress()),target.isNewPeer(channel.localAddress()));
+                    return Result.INVALID_ENDPOINT;
+                }
+                if(readiness==LocalEndpointPolicy.Readiness.READY){readyPeer=channel.localAddress();break;}
+            }
+            Thread.sleep(20);
+        }
+        if(cancelled)return Result.CANCELLED;
+        if(readyPeer==null){
+            var channel=opened.channel();
+            logger.warn("[MCT-SC] Guest endpoint readiness timed out: channelPresent={}, state={}, connected={}",channel!=null,readiness,opened.isConnected());
+            return Result.INVALID_ENDPOINT;
+        }
+        final SocketAddress peer=readyPeer;
+        logger.info("[MCT-SC] Guest local endpoint ready; distinct active memory peer verified");
         long end=System.nanoTime()+3_000_000_000L;
         boolean observed=false;
         while(!cancelled&&System.nanoTime()<end){

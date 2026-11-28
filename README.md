@@ -54,3 +54,6 @@ sc.dev.16.1 confirmed server selection and drop dispatch but not guest count upd
 
 ## sc.dev.17 — P2 mining and combat foundation
 RT held samples the admitted guest's actual local-server aim, respects block occlusion and bounded reach (4.5 block, 3 mob), sends standard mining and attack packets. Release/focus loss cancels mining; server decides damage and block removal. This is an integrated-server-only experimental implementation; no remote multiplayer, mob rendering, PvP, crack overlay, full inventory, or physical pad validation. Runtime gate seeds a disposable dirt block and cow, then requires server block removal, native guest update and mob health loss. Build/runtime pending.
+
+## sc.dev.17.1 — Endpoint readiness
+sc.dev.17 compiled but runtime stopped before guest login with INVALID_ENDPOINT. This hotfix handles transient channel startup with a bounded readiness check and logs exact validation failures. Only the existing closed local memory endpoint is allowed. Build/runtime pending.

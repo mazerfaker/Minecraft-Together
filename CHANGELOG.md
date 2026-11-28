@@ -112,3 +112,6 @@
 
 ## v0.3.0-sc.dev.17 — Mining and combat foundation
 - Verified dev.16.2 both CI gates. RT hold drives guest-only vanilla start/stop/abort mining and mob attack packets. Local server read-only aim and destroy-rate sample; no direct gameplay mutation. CI creates disposable dirt/cow fixtures, requires actual block removal + guest block delta and mob health loss. No entity rendering or crack overlay yet; CI pending.
+
+## v0.3.0-sc.dev.17.1 — Local endpoint readiness hotfix
+- Distinguish pending asynchronous channel activation/address publication from rejected endpoints, bounded three-second readiness check; preserve exact target, distinct peer, memory-only transport and host checks. Add diagnostics and 12 endpoint readiness assertions. CI pending.
