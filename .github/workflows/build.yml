@@ -1,0 +1,31 @@
+name: Windows prototype build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+      - run: gradle --no-daemon clean build
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/libs/*.jar dist/
+          git archive --format=zip --output=dist/minecraft-together-source.zip HEAD
+          git diff-tree --root --no-commit-id -r -p --binary --output=dist/minecraft-together.patch HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-together-prototype
+          path: dist/
+          if-no-files-found: error

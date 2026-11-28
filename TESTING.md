@@ -1,0 +1,33 @@
+# Test evidence — v0.1.0-dev.2
+## Executed locally
+Java 21 `javac` and `java` against the dependency-free geometry/profile classes and PrototypeTest. 378 assertions passed: resolutions, odd dimensions, negative monitor origins, divider gaps, no overlap, layout cycling, invalid player/port/controller and config persistence. Additional tests cover distinct monitor assignment, missing/duplicate displays, dual layout geometry and profile parsing. These are not Minecraft integration tests.
+
+Reproduce (from root, shell):
+```
+javac -d /tmp/mct-test src/main/java/ua/minecrafttogether/ViewportManager.java src/main/java/ua/minecrafttogether/LocalProfile.java src/test/java/ua/minecrafttogether/PrototypeTest.java
+java -cp /tmp/mct-test ua.minecrafttogether.PrototypeTest
+```
+Or `gradle prototypeTest` after dependencies are available.
+
+## Not executed / blockers
+Gradle absent in environment, network DNS to Fabric Maven unavailable. No actual Fabric build or JAR, no Windows or GPU/controller runtime. GitHub repository exists but is public despite original private requirement; source not uploaded. CI definition provided but no run. No Gradle wrapper yet. Minecraft mappings/API checked in documentation only.
+
+## Windows acceptance matrix (all pending)
+| ID | Scenario | Pass condition |
+|---|---|---|
+| B01 | CI clean build | remapped jar and pure tests success; uploaded artifacts |
+| R01 | Two authorized clients, LAN | two separate player identities on same server |
+| R02 | 1080p horizontal/vertical, odd resolution, 125% scaling | correct layout; independent rendering and HUD; no clipping |
+| R03 | Gamepad P2 while P1 has focus | simultaneous movement and rotation; no stuck input |
+| R04 | Disconnect controller/open menu | released movement; no camera drift |
+| R05 | Independent inventories, coordinates and dimensions | no cross-session state leaks |
+| R06 | Reconnect/save | inventory, identity and position persist in disposable world |
+| R07 | P2 leave / host close | no orphan connections, windows restored; host manual restoration expected in dev.1 |
+| R08 | F9 wrong port | vanilla connection error; retry safely |
+| R09 | F11 and F8 | no exclusive fullscreen collision; restore geometry |
+| P01 | target PC, 1080p, render distance 6–8, simulation 5 | record both clients FPS, p95 frame time, process RSS, GPU VRAM, CPU/GPU utilization; no claims yet |
+
+| R10 | Dual Monitor, extended desktop, mixed resolution / 100% and 125% scaling, secondary on left and above | both independently rendered windows occupy selected display without overlap or clipping |
+| R11 | Dual Monitor swap, only one monitor, unplug and reconnect | correct assignment, unavailable mode skipped/reported, normal window restored on unplug, F7 reapplies |
+| R12 | TLauncher Fabric 1.21.1 with authorized profiles | same build loads, two independent sessions connect, no launcher-specific auth modifications |
+| P02 | two full-HD displays | record both FPS and frame times; compare to single-monitor split |

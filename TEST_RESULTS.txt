@@ -1,0 +1,1 @@
+PASS: 378 assertions (pure Java geometry/settings only)

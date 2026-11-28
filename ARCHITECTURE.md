@@ -1,0 +1,31 @@
+# Architecture / ADR-001
+## Chosen experimental route
+Minecraft 1.21.1 Yarn build.3 exposes singleton MinecraftClient, one world, player, GameRenderer and connection per client. Creating a second camera alone is insufficient for an independent client session. A one-process solution needs per-player world/network/interaction/screen/input/render state, scoped singleton access, render resource lifecycle, dimension changes and explicit packet dispatch. No evidence yet that these changes are safe for 1.21.1. Investigate separately; do not ship as a fake camera.
+
+The dev.1 route retains two real vanilla client sessions against the first client's integrated LAN server. Each process owns its OpenGL context, client world, renderer, camera, HUD and network connection. The OS places two GLFW windows; this is not actual single-window composition. Minecraft's normal persistence owns gameplay state. LocalProfile only stores mod settings, never credentials. No game files or tokens are redistributed.
+
+## Modules present
+- TogetherClient: lifecycle, F8/F9, loopback connect through vanilla ConnectScreen.
+- ViewportManager: pure geometry, exact nonoverlapping partition with divider gap.
+- SplitScreenManager: main-thread GLFW placement and restoration.
+- LocalProfile: per-directory config validation.
+- ControllerManager: GLFW gamepad polling, movement/rotation, release on disconnect/screens/unassigned.
+
+## Next gates
+1. Compile against actual mappings and run two legitimate sessions on Windows. Verify rendering, focus, inactive-window FPS, controller release, cursor capture, independent server state and different dimensions. A successful compile is not sufficient.
+2. Controlled second client launch using an authorized account flow and isolated game directory; loopback-only transport or verified local session security; no command-line token copying. Host/guest IPC with per-session nonce, lifecycle and coordinated layout. Do not automatically publish LAN on public networks.
+3. InputRouter: per-device ownership, analog axes, attack/use/GUI, gamepad mapping and disconnect behavior. Mixin only where documented hooks fail; no global singleton swaps without tests.
+4. Evaluate single-window composition (Windows native shared GPU surfaces or offscreen frames), input focus and frame latency. Separately benchmark a one-process spike before deciding whether to change architecture. Do not advertise two native windows as a single native window.
+5. Audio, independent render budgets, compatibility, UI only after fundamental co-op gates.
+
+## Research references
+- https://maven.fabricmc.net/docs/yarn-1.21.1%2Bbuild.3/net/minecraft/client/MinecraftClient.html
+- https://maven.fabricmc.net/docs/yarn-1.21.1%2Bbuild.3/net/minecraft/client/gui/screen/multiplayer/ConnectScreen.html
+- https://maven.fabricmc.net/docs/yarn-1.21.1%2Bbuild.3/net/minecraft/client/util/Window.html
+- https://modrinth.com/mod/hotjoin (precedent for multiple clients, not a dependency; no source copied)
+- https://www.minecraft.net/en-us/eula
+
+## ADR-002 — Dual Monitor (dev.2)
+Each client uses its selected GLFW monitor and native borderless window. Single-monitor split uses the configured first monitor work area; dual mode uses the full monitor bounds from position and video mode. Primary-first stable coordinate order, separate monitor indices, validation of two distinct displays, and restoration on monitor loss are implemented. Native DPI and taskbar behavior require Windows validation. Manual F7/F8 on each client remains; automatic coordinated layout is a later gate.
+Launcher compatibility is an explicit target, not a claim: standard Fabric entrypoint, no authentication modifications, test official launcher and TLauncher separately with authorized identities.
+Reference: https://www.glfw.org/docs/latest/monitor_guide.html

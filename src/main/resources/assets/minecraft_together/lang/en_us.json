@@ -1,0 +1,5 @@
+{
+  "minecraft_together.windowed": "Minecraft Together: exit fullscreen before splitting (F11).",
+  "minecraft_together.layout_unavailable": "Minecraft Together: layout unavailable. Check display settings or exit fullscreen (F11).",
+  "minecraft_together.display_disconnected": "Minecraft Together: display disconnected; restored window."
+}
