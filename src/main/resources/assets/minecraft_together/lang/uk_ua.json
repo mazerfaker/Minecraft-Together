@@ -85,5 +85,13 @@
   "minecraft_together.help_4": "4. Дозвольте LAN у довіреній мережі; оберіть ручний або налаштований запуск.",
   "minecraft_together.help_5": "5. Запустіть P2: Minecraft Together > Приєднатися як P2 (або F9).",
   "minecraft_together.help_6": "6. F10 — дисплеї, F4 — геймпад, F12 — продуктивність. Без курсора.",
-  "minecraft_together.help_7": "7. F6 або START під час сесії: завершення режиму або звичайний вихід."
+  "minecraft_together.help_7": "7. F6 або START під час сесії: завершення режиму або звичайний вихід.",
+  "minecraft_together.local_guest_title": "PLAYER 2 — локальний профіль",
+  "minecraft_together.local_guest_name": "Ім'я гравця (3–16 символів)",
+  "minecraft_together.local_guest_save": "Зберегти ім'я P2",
+  "minecraft_together.local_guest_pending": "Підготовка профілю — гра P2 ще недоступна.",
+  "minecraft_together.local_guest_saved": "Профіль збережено. Другий гравець ще не реалізований.",
+  "minecraft_together.local_guest_invalid": "Некоректне ім'я або збігається з P1.",
+  "minecraft_together.local_guest_failed": "Не вдалося зберегти профіль.",
+  "minecraft_together.local_guest_no_auth": "Локальний профіль — без онлайн-авторизації."
 }

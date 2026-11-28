@@ -85,5 +85,13 @@
   "minecraft_together.help_4": "4. Allow LAN on a trusted network; choose manual launch or configured launcher.",
   "minecraft_together.help_5": "5. Start P2, click Minecraft Together > Join player 2 (or F9).",
   "minecraft_together.help_6": "6. F10 display, F4 controller, F12 performance. No virtual cursor.",
-  "minecraft_together.help_7": "7. F6 or controller START opens co-op controls in session; end mode or disconnect normally."
+  "minecraft_together.help_7": "7. F6 or controller START opens co-op controls in session; end mode or disconnect normally.",
+  "minecraft_together.local_guest_title": "PLAYER 2 — local profile",
+  "minecraft_together.local_guest_name": "Player name (3–16 characters)",
+  "minecraft_together.local_guest_save": "Save P2 name",
+  "minecraft_together.local_guest_pending": "Profile setup — P2 gameplay not available yet.",
+  "minecraft_together.local_guest_saved": "Profile saved. Second player is not implemented yet.",
+  "minecraft_together.local_guest_invalid": "Invalid name or matches P1.",
+  "minecraft_together.local_guest_failed": "Could not save profile.",
+  "minecraft_together.local_guest_no_auth": "Local profile — no online authentication."
 }

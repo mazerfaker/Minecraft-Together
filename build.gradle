@@ -49,3 +49,20 @@ tasks.register('sessionProcessTest', JavaExec) {
 }
 check.dependsOn sessionProcessTest
 tasks.named('test', Test) { dependsOn tasks.named('sessionProcessTest') }
+
+tasks.register('localGuestTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ua.minecrafttogether.LocalGuestTest'
+}
+check.dependsOn localGuestTest
+tasks.named('test', Test) { dependsOn tasks.named('localGuestTest') }
+
+tasks.named('jar', Jar) {
+    // Legacy dual-client implementation stays in source history for regression testing only.
+    def legacy = ['TogetherClient','CoopLaunchScreen','CoopHubScreen','CoopHelpScreen','GuestStatusScreen','EndCoopScreen','LocalSessionManager','LauncherSettings','SessionTicket','SessionFiles','SessionDiagnostics','DisplayProtocol','SplitScreenManager','DisplaySettingsScreen','LocalProfile','ControllerManager','PhysicalInputGate','PerformanceManager','PerformanceScreen','JoinDevicesScreen','ControllerSettingsScreen']
+    legacy.each { n ->
+        exclude "ua/minecrafttogether/${n}.class"
+        exclude "ua/minecrafttogether/${n}\$*.class"
+    }
+}

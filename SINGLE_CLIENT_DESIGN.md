@@ -1,0 +1,16 @@
+# Minecraft Together — Single Client redesign
+
+Minecraft Java 26.1.2, Forge 64.1.6, Java 25. One Minecraft process, no additional launcher or JVM, no LAN workaround, no virtual cursor. Target: two independent player entities, cameras, HUDs and inputs in one integrated-server world, horizontal/vertical split; dual-monitor output later in the same process. Launcher compatibility not verified.
+
+P2 is a local guest seat, not an authenticated account. Enter a local display name, 3–16 ASCII letters/digits/underscore, different from P1. Save local random ID; no password, Microsoft login, copied tokens, online account impersonation or changes to authentication. Local ID is not an online profile UUID. The guest setup screen does not spawn a player. The launcher starts Minecraft normally.
+
+## Roadmap
+- sc.dev.1: local guest profile form and isolated bootstrap; legacy dual-client entry point disabled and launch classes excluded from JAR; profile persistence and validation tests. No playable P2.
+- sc.dev.2: research actual integrated-server local player lifecycle, packet routing, ownership, saving, cleanup; verify real second entity in disposable local world without network/LAN or account changes.
+- sc.dev.3: per-seat client connection/world/player state and packet routing; test independent movement, inventory, respawn and dimension state. No fake camera.
+- sc.dev.4: split renderer with scoped camera, render target, HUD and framebuffer, restore vanilla render state. Test one process and one window.
+- sc.dev.5: independent keyboard/gamepad and two gamepads, discrete inventory focus, device reconnect. No cursor emulation.
+- sc.dev.6: local P2 join/leave UI, independent inventory/persistence, gameplay verification, performance and dual monitor feasibility.
+- Alpha only after actual simultaneous gameplay is verified.
+
+Vanilla Java has a single client context; Forge does not provide a ready second local client abstraction. Major renderer, input and network integration is required; feasibility is not guaranteed. Preserve verified old prototype on main, but do not use its dual-client path for the new design.

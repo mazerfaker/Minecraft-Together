@@ -1,1 +1,1 @@
-dev.13 Hotfix 1: run 46131577845 passed 509 base + 79 cross-process assertions, 65 revisions, verified JAR. v0.2.0-alpha.1 candidate build pending; actual Minecraft/TLauncher tests not performed.
+Historical main alpha.1: 588 assertions passed, run 46132072829. Single-client sc.dev.1 CI pending; actual second player/rendering not implemented.

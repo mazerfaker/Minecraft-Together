@@ -108,3 +108,6 @@ Run 46131577845 (839da73): 509 prototype + 79 cross-process assertions, 65 displ
 
 ## Alpha candidate
 Mandatory existing checks retained. Real runtime acceptance in ALPHA_TEST_UK.md. New hub, pause policy, controller START and title join require Windows gameplay verification. No Alpha release claim before real two-client testing.
+
+## Single-client foundation
+Mandatory localGuestTest checks name rules, P1 collision, persistent local ID and corrupt config rejection. Historical regression suites retained but are not evidence of single-client gameplay. JAR verifies absence of legacy launcher/dual-client classes. Runtime test: open local world, START or pause menu, enter name, save, reopen and verify persistence. No second player expected yet.

@@ -5,6 +5,6 @@ import net.minecraftforge.api.distmarker.Dist;
 @Mod("minecraft_together")
 public final class ForgeEntrypoint {
     public ForgeEntrypoint(){
-        if(FMLEnvironment.dist==Dist.CLIENT)new TogetherClient().onInitializeClient();
+        if(FMLEnvironment.dist==Dist.CLIENT)new SingleClientBootstrap().init();
     }
 }
