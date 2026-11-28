@@ -104,5 +104,15 @@
   "minecraft_together.local_probe_collision": "Name or ID already in use.",
   "minecraft_together.local_probe_failed": "Probe failed. See latest.log.",
   "minecraft_together.local_probe_timeout": "Probe timed out.",
-  "minecraft_together.local_probe_transport_failed": "Local packet exchange failed."
+  "minecraft_together.local_probe_transport_failed": "Local packet exchange failed.",
+  "minecraft_together.local_connection_button": "Test P2 memory connection",
+  "minecraft_together.local_connection_idle": "Connection not tested.",
+  "minecraft_together.local_connection_require_context": "Run the P2 context test first.",
+  "minecraft_together.local_connection_checking": "Checking local channel...",
+  "minecraft_together.local_connection_verified": "Channel verified and closed. P2 not in world.",
+  "minecraft_together.local_connection_invalid": "Closed integrated server unavailable.",
+  "minecraft_together.local_connection_cancelled": "Connection test cancelled.",
+  "minecraft_together.local_connection_not_seen": "Server did not observe second channel.",
+  "minecraft_together.local_connection_close_failed": "Channel cleanup not confirmed.",
+  "minecraft_together.local_connection_failed": "Memory connection failed."
 }

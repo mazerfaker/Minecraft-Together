@@ -82,3 +82,14 @@ tasks.register('localTransportTest', JavaExec) {
 }
 check.dependsOn localTransportTest
 tasks.named('test', Test) { dependsOn tasks.named('localTransportTest') }
+
+['LocalEndpointTest','LocalChannelTest'].each { testClass ->
+    def taskName = testClass[0].toLowerCase() + testClass.substring(1)
+    tasks.register(taskName, JavaExec) {
+        dependsOn testClasses
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'ua.minecrafttogether.' + testClass
+    }
+    check.dependsOn tasks.named(taskName)
+    tasks.named('test', Test) { dependsOn tasks.named(taskName) }
+}

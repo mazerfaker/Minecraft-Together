@@ -35,7 +35,7 @@ final class LocalPlayerProbe {
             if(!isolated)return Report.error(Result.NOT_ISOLATED);
             try{
                 var food=candidate.getFoodData();
-                var view=LocalPlayerContext.probe(worldToken,guest.localId(),candidate.getX(),candidate.getY(),candidate.getZ(),candidate.getYRot(),candidate.getXRot(),candidate.getHealth(),food.getFoodLevel(),food.getSaturationLevel(),0);
+                var view=LocalPlayerContext.probe(worldToken,guest.localId(),candidate.getX(),candidate.getY(),candidate.getZ(),candidate.getYRot(),candidate.getXRot(),candidate.getHealth(),food.getFoodLevel(),food.getSaturationLevel(),candidate.getInventory().getSelectedSlot());
                 // No retained ServerPlayer reference, no registration, no tick or explicit save.
                 return new Report(Result.DETACHED_VERIFIED,view);
             }catch(RuntimeException e){

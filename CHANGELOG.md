@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.0-sc.dev.4 — Local Memory Connection foundation
+- Actual vanilla in-process connection probe to the host's existing memory endpoint, server-thread observation, isolated close and host verification.
+- Real Netty LocalChannel fixture, endpoint policy and fail-closed admission prerequisites. Selected-slot probe reads actual detached player slot.
+- Retain resource hotfix and prior tests. dev.3.1 CI passed; dev.4 CI and Minecraft runtime pending. No registered P2 or camera.
+
 ## v0.3.0-sc.dev.3.1 — Resource metadata hotfix
 - Add missing root pack.mcmeta with modern resource/data format range for Minecraft 26.1.2.
 - Verify actual packaged JSON in Windows CI.

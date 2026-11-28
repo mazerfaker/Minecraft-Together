@@ -5,3 +5,6 @@ LocalSeatLifecycle keeps generation and world token on client thread. Integrated
 
 ## sc.dev.3 packet foundation
 SeatMailbox owns two bounded FIFO queues and validates direction, world/seat and monotonic sequence. Frame payload copied at ownership boundaries. SeatPacketCodec allows three real vanilla codecs, releases Netty buffers, rejects trailing bytes. LocalPlayerContext is detached immutable snapshot output, with no Minecraft singleton mutations. Runtime probe runs on integrated server and returns view only if isolated ServerPlayer and codec round-trip pass. No retained player, no network admission, no fake movement.
+
+## sc.dev.4
+LocalEndpointPolicy admits only LocalAddress endpoints from current P1 memory connection, closed world, distinct peer. LocalConnectionProbe opens actual independent vanilla connection, observes it on integrated server thread and closes it; bounded observation time and cancel on world/profile changes; cannot register a player. A virtual thread prevents render-thread blocking. AdmissionGate enumerates and checks prerequisites. LocalChannelTest is an isolated real transport fixture using the existing packet codecs, not a Minecraft server test. No actual admission claim.

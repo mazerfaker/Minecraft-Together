@@ -120,3 +120,6 @@ LocalTransportTest uses real vanilla packet codecs for move/health/held slot, va
 
 ## sc.dev.3.1 resource metadata regression
 Forge warning from user screenshot on alpha.1: failed to load a valid ResourcePackInfo. CI now requires root pack.mcmeta in runtime JAR and parses its format range and description. Runtime acceptance: remove old mod JAR, install only current Single Client JAR, launch Minecraft 26.1.2 Forge 64.1.6, check no broken resource warning and verify English/Ukrainian labels. Actual Minecraft startup not run in CI.
+
+## sc.dev.4
+Mandatory LocalEndpointTest rejects non-local/duplicate endpoints, host changes, skipped admission prerequisites; LocalChannelTest uses two independent Netty LocalChannels, codec payload round trip and guest close with host active. In real closed disposable world: save P2, run existing context test, then Test P2 memory connection; expect separate connection observed and closed, unchanged P1, no P2 entity. Verify invalidation on world exit, profile changes and LAN publication. Do not use important saves before runtime test. No second Minecraft or external network. CI fixture is not a real integrated server test.

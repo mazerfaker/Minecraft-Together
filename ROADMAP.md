@@ -5,3 +5,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.2: Windows CI passed 28 single-client + 588 historical; real probe pending.
 - sc.dev.3: in-process mailbox, vanilla codec round-trip and detached view; CI pending. Full play connection, chunk/packet dispatch and player admission still open. Do not skip to gameplay renderer before these are verified.
+
+- sc.dev.3.1: 709 assertions, packaged metadata verified; runtime warning not yet confirmed.
+- sc.dev.4: actual vanilla local connection probe, Netty LocalChannel integration fixture and admission prerequisites. No player registration yet. Next: independent login/configuration and play listener without modifying P1 or authentication. Renderer only after full local gameplay context.
