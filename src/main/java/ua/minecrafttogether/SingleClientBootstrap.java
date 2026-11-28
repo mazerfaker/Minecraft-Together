@@ -597,13 +597,19 @@ final class SingleClientBootstrap {
                         if(!liveReady(c)||nativeWorld==null){fail(c,connectionStatus);return;}
                         var session=connectionProbe.live();
                         nativeWorld.vanillaInventory().verifyNativeScreen();
-                        session.inventoryCursor(-1);closeSplit();connectionProbe.stop();next(6,30);
+                        if(split==null)throw new IllegalStateException("Split unavailable for native inventory");
+                        split.requestInventoryReadback();next(13,30);
+                    }
+                    case 13 -> {
+                        if(!liveReady(c)||split==null){fail(c,connectionStatus);return;}
+                        if(!split.inventoryVerified())return;
+                        connectionProbe.live().inventoryCursor(-1);closeSplit();connectionProbe.stop();next(6,30);
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

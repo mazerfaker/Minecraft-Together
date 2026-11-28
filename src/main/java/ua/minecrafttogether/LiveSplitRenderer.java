@@ -32,7 +32,13 @@ final class LiveSplitRenderer implements AutoCloseable {
     private int revision=-1;
     private int builtX=Integer.MIN_VALUE,builtY,builtZ;
     private int frames,verticalVerified,horizontalVerified;
-    private boolean closed;
+    private boolean closed,inventoryRequested,inventoryVerified;
+    private InventoryReadback inventoryPending;
+    void requestInventoryReadback(){inventoryRequested=true;}
+    boolean inventoryVerified(){return inventoryVerified;}
+    private record InventoryReadback(GpuBuffer before,GpuBuffer after,GpuBuffer composed,GpuBuffer host,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect p1,ViewportManager.Rect p2,VanillaGuestInventory.Bounds bounds,long started) implements AutoCloseable {
+        @Override public void close(){try{fence.close();}finally{try{before.close();}finally{try{after.close();}finally{try{composed.close();}finally{host.close();}}}}}
+    }
     private PendingReadback pending;
     private long lastReadback;
     private record PendingReadback(GpuBuffer guest,GpuBuffer composed,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect area,boolean vertical,int selected,long started) implements AutoCloseable {
@@ -140,30 +146,88 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(closed||view==null||!c.isSameThread())return;
         var main=c.getMainRenderTarget();int w=main.width,h=main.height;
         if(w<32||h<32)return;
-        if(smoke)pollReadback();
+        if(smoke){pollReadback();pollInventoryReadback();}
         rebuild(view);if(meshes.isEmpty())return;
         var screen=new ViewportManager.Rect(0,0,w,h);
         var layout=vertical?ViewportManager.Layout.VERTICAL:ViewportManager.Layout.HORIZONTAL;
         var p1=fit(ViewportManager.calculate(screen,layout,1,2),w,h);
         var p2=ViewportManager.calculate(screen,layout,2,2);
+        var panel=world.session().inventoryPanel();
         double scale=Math.min(1,640.0/Math.max(p2.width(),p2.height()));
+        if(panel!=null)scale=Math.max(scale,Math.min(1280.0/Math.max(p2.width(),p2.height()),Math.max(180.0/p2.width(),170.0/p2.height())));
         targets(w,h,Math.max(1,(int)(p2.width()*scale)),Math.max(1,(int)(p2.height()*scale)));
         updateQuads(p1,p2,screen);
         drawGuest(c,view);
-        var hotbar=world.session().hotbar();hud.draw(guestTarget,hotbar,world.session().inventoryPanel());
+        var hotbar=world.session().hotbar();
+        GpuBuffer before=null;VanillaGuestInventory.Bounds bounds=null;
+        boolean verify=smoke&&panel!=null&&inventoryRequested&&!inventoryVerified&&inventoryPending==null;
+        try{
+        if(panel==null)hud.draw(guestTarget,hotbar,null);
+        else{
+            if(verify)before=copyPixels(guestTarget,"MCT inventory before");
+            bounds=world.vanillaInventory().renderTo(guestTarget,panel.cursor());
+        }
         var encoder=RenderSystem.getDevice().createCommandEncoder();
         // Never sample a texture attached to the current pass.
         try(var pass=encoder.createRenderPass(()->"MCT split composition",composite.getColorTextureView(),OptionalInt.of(BORDER))){
             tile(pass,main.getColorTextureView(),0);
             tile(pass,guestTarget.getColorTextureView(),6);
         }
-        if(smoke&&frames>=3&&pending==null&&(vertical?verticalVerified==0:horizontalVerified==0)&&System.nanoTime()-lastReadback>=500_000_000L){
+        if(smoke&&panel==null&&frames>=3&&pending==null&&(vertical?verticalVerified==0:horizontalVerified==0)&&System.nanoTime()-lastReadback>=500_000_000L){
             queueReadback(composite,p2,guestTarget,vertical,hotbar==null?-1:hotbar.selected());
         }
+        if(verify){queueInventoryReadback(before,main,p1,p2,bounds);before=null;}
         try(var pass=encoder.createRenderPass(()->"MCT split present",main.getColorTextureView(),OptionalInt.empty())){
             tile(pass,composite.getColorTextureView(),12);
         }
         frames++;
+        }finally{if(before!=null)before.close();}
+    }
+    private static GpuBuffer copyPixels(TextureTarget target,String label){return copyPixels((RenderTarget)target,label);}
+    private static GpuBuffer copyPixels(RenderTarget target,String label){
+        var device=RenderSystem.getDevice();var b=device.createBuffer(()->label,GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,(long)target.width*target.height*4);
+        try{device.createCommandEncoder().copyTextureToBuffer(target.getColorTexture(),b,0,()->{},0);return b;}catch(RuntimeException|Error e){b.close();throw e;}
+    }
+    private void queueInventoryReadback(GpuBuffer before,RenderTarget main,ViewportManager.Rect p1,ViewportManager.Rect p2,VanillaGuestInventory.Bounds bounds){
+        GpuBuffer after=null,composed=null,host=null;GpuFence fence=null;
+        try{
+            after=copyPixels(guestTarget,"MCT vanilla inventory after");composed=copyPixels(composite,"MCT vanilla inventory composite");host=copyPixels(main,"MCT P1 before present");
+            fence=RenderSystem.getDevice().createCommandEncoder().createFence();
+            inventoryPending=new InventoryReadback(before,after,composed,host,fence,guestTarget.width,guestTarget.height,main.width,main.height,p1,p2,bounds,System.nanoTime());
+        }catch(RuntimeException|Error e){if(fence!=null)fence.close();if(host!=null)host.close();if(composed!=null)composed.close();if(after!=null)after.close();throw e;}
+    }
+    private static int matchingSamples(ByteBuffer src,int sw,int sh,ByteBuffer composed,int cw,int ch,ViewportManager.Rect area){
+        int matches=0,bottom=ch-area.y()-area.height();
+        for(int j=0;j<16;j++)for(int i=0;i<16;i++){
+            int x=Math.min(area.width()-1,(int)((i+.5)*area.width()/16)),y=Math.min(area.height()-1,(int)((j+.5)*area.height()/16));
+            int sx=Math.min(sw-1,(int)((x+.5)*sw/area.width())),sy=Math.min(sh-1,(int)((y+.5)*sh/area.height()));
+            int actual=rgb(composed,((bottom+y)*cw+area.x()+x)*4);boolean match=false;
+            for(int dy=-1;dy<=1&&!match;dy++)for(int dx=-1;dx<=1;dx++){
+                int xx=Math.max(0,Math.min(sw-1,sx+dx)),yy=Math.max(0,Math.min(sh-1,sy+dy));if(rgb(src,(yy*sw+xx)*4)==actual){match=true;break;}
+            }
+            if(match)matches++;
+        }
+        return matches;
+    }
+    private void pollInventoryReadback(){
+        var r=inventoryPending;if(r==null)return;
+        if(!r.fence().awaitCompletion(0)){if(System.nanoTime()-r.started()>10_000_000_000L)throw new IllegalStateException("Vanilla GUI readback timeout");return;}
+        inventoryPending=null;
+        try(r){var enc=RenderSystem.getDevice().createCommandEncoder();
+            try(var bm=enc.mapBuffer(r.before(),true,false);var am=enc.mapBuffer(r.after(),true,false);var cm=enc.mapBuffer(r.composed(),true,false);var hm=enc.mapBuffer(r.host(),true,false)){
+                var a=am.data();var b=bm.data();var box=r.bounds();int changed=0,light=0;
+                for(int y=Math.max(0,box.y());y<Math.min(r.gh(),box.y()+box.height());y++)for(int x=Math.max(0,box.x());x<Math.min(r.gw(),box.x()+box.width());x++){
+                    int off=((r.gh()-1-y)*r.gw()+x)*4,actual=rgb(a,off);
+                    if(actual!=rgb(b,off))changed++;
+                    int red=actual>>16&255,green=actual>>8&255,blue=actual&255;if(red>120&&Math.abs(red-green)<12&&Math.abs(red-blue)<12)light++;
+                }
+                int p2=matchingSamples(a,r.gw(),r.gh(),cm.data(),r.w(),r.h(),r.p2());
+                int p1=matchingSamples(hm.data(),r.w(),r.h(),cm.data(),r.w(),r.h(),r.p1());
+                if(changed<500||light<100||p2<244||p1<244)throw new IllegalStateException("Vanilla inventory GPU gate: changed="+changed+", light="+light+", P2="+p2+", P1="+p1);
+                inventoryVerified=true;
+                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Vanilla InventoryScreen GPU output verified: {} changed panel pixels, {} light pixels, P2 composite {}/256, P1 preserved {}/256",changed,light,p2,p1);
+            }
+        }
     }
     /** Queue copies before present, then poll their fence on a later frame. CI only. */
     private void queueReadback(TextureTarget composed,ViewportManager.Rect area,TextureTarget guest,boolean vertical,int selected){
@@ -227,6 +291,7 @@ final class LiveSplitRenderer implements AutoCloseable {
     @Override public void close(){
         if(closed)return;closed=true;
         if(pending!=null){try{pending.close();}finally{pending=null;}}
+        if(inventoryPending!=null){try{inventoryPending.close();}finally{inventoryPending=null;}}
         meshes.forEach(SectionMesh::close);meshes.clear();
         hud.close();if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
     }

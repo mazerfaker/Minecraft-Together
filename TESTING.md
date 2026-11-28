@@ -201,3 +201,6 @@ Storage fixture uses gold ingot x4 in slot 9 and diamond x2 in slot 3, unrelated
 
 ## sc.dev.19.4
 Use complete vanilla screen extraction entry point with background, foreground and deferred elements. Require >=2 item render states and >=1 picture-in-picture state, unchanged active host screen/menu binding, and restoration of original P1 player, level and game mode. All prior gates remain mandatory. This still verifies extraction, not GPU pixels or normal controller interaction.
+
+## sc.dev.19.5
+Retain all gates. After verified server/native swap and full vanilla screen extraction, request asynchronous GPU copies before/after native GUI draw, of composite and original P1 target. Require >=500 changed pixels inside native screen bounds, >=100 light neutral pixels, and >=244/256 matching samples in each composed viewport. Require stage 13 before clean guest departure. This is GPU evidence for inventory panel and P1/P2 composition, not physical controller/vanilla click routing. No readback in normal play.

@@ -75,3 +75,6 @@ The prior storage swap advanced but showed an extra item. Test fixture now uses 
 
 ## sc.dev.19.4 — Full vanilla InventoryScreen extraction
 The earlier runtime confirmed native inventory swap but omitted the screen background when extracting GUI state. Call the ordinary Minecraft screen extraction lifecycle, including the original player preview and background. No new inventory implementation. Actual P2 GUI render target and input routing are still pending.
+
+## sc.dev.19.5 — Visible vanilla inventory prototype
+Y opens native InventoryScreen drawn by GuiRenderer in P2's existing target instead of the custom storage panel; D-pad uses native slot hover, A retains verified server swap, B/Y closes. P1 stays in gameplay. Render-thread-only version-specific target redirection (reflection on final field; experimental, replace with explicit hook/AT before release), restore render target, scale, player/level/mode and GPU globals in finally. Runtime smoke checks actual GPU panel pixels and both composited seats after native menu verification. No new crafting/armor/container click handling, physical controller, or native world/HUD claims. CI pending.

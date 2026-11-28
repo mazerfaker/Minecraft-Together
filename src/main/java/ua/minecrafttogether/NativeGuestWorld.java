@@ -207,6 +207,6 @@ final class NativeGuestWorld implements AutoCloseable {
             for(var p:loaded)level.getChunkSource().drop(p);
             loaded.clear();
             net.minecraftforge.event.ForgeEventFactory.onLevelUnload(level);
-        }finally{try{renderer.close();}finally{features.close();}}
+        }finally{try{vanillaInventory.close();}finally{try{renderer.close();}finally{features.close();}}}
     }
 }

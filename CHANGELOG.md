@@ -133,3 +133,6 @@
 
 ## v0.3.0-sc.dev.19.4 — Complete vanilla screen extraction
 - dev.19.3 verified real server swap, guest native menu and P1 independence; stage 12 extracted two item states but zero player previews. Use the actual 26.1.2 Screen.extractRenderStateWithTooltipAndSubtitles entry point, which includes InventoryScreen.extractBackground and its native player preview, rather than calling foreground extraction alone. Retain all item/preview and context isolation gates. No custom inventory visuals added. CI pending.
+
+## v0.3.0-sc.dev.19.5 — Vanilla inventory GPU output
+- Replace custom backpack draw when P2 inventory is open with actual InventoryScreen extraction + native GuiRenderer on P2 color/depth target. Reuse native slot hover for D-pad cursor. Scope exact version-specific reflective render target/GUI scale and UI lighting redirection; restore P1 globals in finally. Keep prior packet swap controls; no vanilla screen click routing yet. Add asynchronous GPU before/after, P1 and P2 composition gate; CI pending. Native HUD outside inventory unchanged.
