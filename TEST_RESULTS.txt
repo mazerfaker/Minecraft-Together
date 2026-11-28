@@ -1,1 +1,1 @@
-sc.dev.7 run 46142006172: 1240 Single Client + 588 historical assertions, BUILD SUCCESSFUL in 43s, artifact 15262095923. sc.dev.8 CI and real Minecraft admission/capture UI pending. Native split screen not implemented.
+sc.dev.8 run 46142596900: 1254 Single Client + 588 historical assertions; BUILD SUCCESSFUL in 40s; artifact 15262023112. sc.dev.9 CI and real Minecraft session test pending. Native rendering and full gameplay not implemented.

@@ -5,13 +5,13 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Explicit static diagnostic overlay; the original world is not resized or swapped. */
+/** Explicit live diagnostic overlay; the original world is not resized or swapped. */
 final class GuestPreviewScreen extends Screen {
     private final Screen parent;
-    private final GuestTerrainPreview.Capture capture;
+    private final java.util.function.Supplier<GuestLiveSession.View> source;
     private boolean vertical=true;
-    GuestPreviewScreen(Screen parent,GuestTerrainPreview.Capture capture){
-        super(Component.translatable("minecraft_together.preview_title"));this.parent=parent;this.capture=capture;
+    GuestPreviewScreen(Screen parent,java.util.function.Supplier<GuestLiveSession.View> source){
+        super(Component.translatable("minecraft_together.preview_title"));this.parent=parent;this.source=source;
     }
     private Component tr(String k){return Component.translatable("minecraft_together."+k);}
     @Override protected void init(){
@@ -21,6 +21,9 @@ final class GuestPreviewScreen extends Screen {
     }
     @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float delta){}
     @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float delta){
+        var view=source.get();
+        if(view==null){super.extractRenderState(g,x,y,delta);return;}
+        var capture=view.frame();
         int top=30;
         if(width>12&&height>top+12){
             var screen=new ViewportManager.Rect(0,top,width,height-top);
@@ -40,11 +43,12 @@ final class GuestPreviewScreen extends Screen {
                 }
             }
             g.centeredText(font,tr("preview_p2"),area.x()+area.width()/2,area.y()+3,0xFFFFFFFF);
-            g.centeredText(font,tr("preview_static"),area.x()+area.width()/2,area.y()+area.height()-11,0xFFE6D58C);
+            g.centeredText(font,tr("preview_live"),area.x()+area.width()/2,area.y()+area.height()-11,0xFFE6D58C);
         }
         g.centeredText(font,tr("preview_title"),width/2,27,0xFFFFFFFF);
         super.extractRenderState(g,x,y,delta);
     }
+    @Override public void tick(){super.tick();if(source.get()==null)onClose();}
     @Override public boolean isPauseScreen(){return false;}
     @Override public void onClose(){if(minecraft!=null)minecraft.setScreen(parent);}
 }

@@ -14,7 +14,7 @@ import net.minecraft.network.protocol.common.*;
 import net.minecraft.network.protocol.game.*;
 
 /**
- * Short-lived, explicit diagnostic PLAY listener for a disposable local world.
+ * Sustained, explicit diagnostic PLAY listener for a disposable local world.
  * Never invokes Minecraft's P1 ClientPacketListener, swaps singleton state, or sends gameplay actions.
  */
 final class GuestPlayProbe {
@@ -26,9 +26,12 @@ final class GuestPlayProbe {
     private RegistryAccess registries;
     private GuestChunkWorld world;
     private GuestTerrainPreview.Capture capture;
+    @FunctionalInterface interface AdmissionCheck { boolean verify(int entityId) throws Exception; }
+    private final GuestLiveSession live;
+    private final AdmissionCheck check;
     GuestTerrainPreview.Capture capture(){return capture;}
-    GuestPlayProbe(Connection guest,BooleanSupplier valid){this.guest=guest;this.valid=valid;}
-    private boolean active(){return !failed&&valid.getAsBoolean()&&guest.isMemoryConnection()&&guest.isConnected();}
+    GuestPlayProbe(Connection guest,BooleanSupplier valid,GuestLiveSession live,AdmissionCheck check){this.guest=guest;this.valid=valid;this.live=live;this.check=check;}
+    private boolean active(){return !failed&&live.phase()!=GuestLiveSession.Phase.STOPPING&&valid.getAsBoolean()&&guest.isMemoryConnection()&&guest.isConnected();}
     private Object dispatch(Object proxy,Method method,Object[] args)throws Throwable{
         String name=method.getName();
         switch(name){
@@ -108,20 +111,42 @@ final class GuestPlayProbe {
         guest.setupInboundProtocol(GameProtocols.CLIENTBOUND_TEMPLATE.bind(decorator),listener);
         guest.send(ServerboundFinishConfigurationPacket.INSTANCE);
         guest.setupOutboundProtocol(GameProtocols.SERVERBOUND_TEMPLATE.bind(decorator,()->false));
-        long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
+        long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
+        long nextFrame=0,nextCheck=0;
+        GuestPlayState.Snapshot last=null;
         try{
-            while(active()&&System.nanoTime()<end){
-                var p=queue.poll(50,TimeUnit.MILLISECONDS);
+            while(active()){
+                if(last==null&&System.nanoTime()>=end)return null;
+                var p=queue.poll(25,TimeUnit.MILLISECONDS);
                 if(p!=null&&!handle(p,0))return null;
-                if(state.ready()&&active()&&world!=null&&world.hasTerrainAt(state.snapshot().pose().position())){
-                    var pose=state.snapshot().pose();var pos=pose.position();
+                // Drain in bounded batches; control traffic must not starve rendering.
+                for(int i=0;i<127;i++){
+                    p=queue.poll();if(p==null)break;
+                    if(!handle(p,0))return null;
+                }
+                long now=System.nanoTime();
+                if(last!=null&&now>=nextCheck){
+                    if(!check.verify(last.entityId()))return null;
+                    nextCheck=now+TimeUnit.SECONDS.toNanos(3);
+                }
+                if(now>=nextFrame&&state.ready()&&active()&&world!=null&&world.hasTerrainAt(state.snapshot().pose().position())){
+                    var snapshot=state.snapshot();
+                    if(last==null&&!check.verify(snapshot.entityId()))return null;
+                    var pose=snapshot.pose();var pos=pose.position();
                     capture=GuestTerrainPreview.capture(world::previewColor,pos.x,pos.y+1.62,pos.z,pose.yRot(),pose.xRot());
-                    var stats=world.stats();
-                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 decoded terrain: chunks={}, sections={}, entities={}, blockUpdates={}, lightUpdates={}",stats.chunks(),stats.sections(),stats.entities(),stats.blockUpdates(),stats.lightUpdates());
-                    return state.snapshot();
+                    if(!active())break;
+                    if(last==null){
+                        if(!live.activate(snapshot,capture))break;
+                        nextCheck=now+TimeUnit.SECONDS.toNanos(3);
+                        var stats=world.stats();
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] LIVE guest admitted: entity={}, chunks={}, sections={}",snapshot.entityId(),stats.chunks(),stats.sections());
+                    }else if(!live.publish(snapshot,capture))return null;
+                    last=snapshot;
+                    // Diagnostic CPU preview only, not the vanilla renderer.
+                    nextFrame=System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(750);
                 }
             }
-            return null;
+            return live.phase()==GuestLiveSession.Phase.STOPPING?last:null;
         }finally{if(world!=null)world.clear();}
     }
 }

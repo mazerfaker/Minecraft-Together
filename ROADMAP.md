@@ -20,3 +20,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.7 CI passed 1828 checks; actual Minecraft probe pending.
 - sc.dev.8 diagnostic P2 terrain camera preview, layout toggle, immutable capture; CI/runtime pending. Full separate ClientLevel, native render targets, viewport composition and sustained playable guest remain outstanding. No claim of split screen gameplay.
+
+- sc.dev.8 CI passed 1842 assertions; real runtime not confirmed.
+- sc.dev.9 sustained guest connection, live diagnostic projection and verified cleanup; CI/runtime pending. Before extending to native renderer, verify actual guest admission/retention, then implement separate client state and render contexts; no singleton swaps. Native split screen still incomplete.

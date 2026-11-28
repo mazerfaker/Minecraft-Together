@@ -9,7 +9,7 @@ import net.minecraft.client.server.IntegratedServer;
 
 /**
  * Opens a real vanilla memory connection to the existing integrated server.
- * Explicit diagnostic mode may briefly admit a real guest through vanilla registration.
+ * Explicit diagnostic mode retains guest until requested stop or failure.
  * Never creates a port, server or process. Closes guest and checks server cleanup.
  * All server list inspection is scheduled on the owning server thread.
  */
@@ -24,16 +24,19 @@ final class LocalConnectionProbe {
     private final LocalEndpointPolicy.Target target;
     private final CompletableFuture<Result> result=new CompletableFuture<>();
     private volatile boolean cancelled;
+    private final GuestLiveSession live;
+    GuestLiveSession live(){return live;}
     private volatile Connection guest;
     private volatile GuestTerrainPreview.Capture capture;
     GuestTerrainPreview.Capture capture(){return capture;}
     LocalConnectionProbe(IntegratedServer server,Connection host,UUID hostId,LocalEndpointPolicy.Target target,LocalGuestProfile profile,boolean testPlay){
-        this.server=server;this.host=host;this.hostId=hostId;this.target=target;this.profile=profile;this.testPlay=testPlay;
+        this.server=server;this.host=host;this.hostId=hostId;this.target=target;this.profile=profile;this.testPlay=testPlay;this.live=new GuestLiveSession(target.world(),target.seat());
     }
     CompletableFuture<Result> result(){return result;}
     void start(){Thread.ofVirtual().name("MCT-local-connection-probe").start(this::run);}
+    void stop(){live.stop();}
     void cancel(){
-        cancelled=true;
+        live.stop();cancelled=true;
         Connection opened=guest;
         if(opened!=null&&opened!=host&&opened.channel()!=null)opened.channel().close();
     }
@@ -96,9 +99,9 @@ final class LocalConnectionProbe {
         }
         if(cancelled)return Result.CANCELLED;
         if(!observed)return Result.PEER_NOT_SEEN;
-        var protocol=new LocalConfigurationExchange(opened,profile,hostId,()->!cancelled&&!server.isPublished()&&hostEndpointStillValid(),server.registryAccess(),testPlay);
+        var protocol=new LocalConfigurationExchange(opened,profile,hostId,()->!cancelled&&!server.isPublished()&&hostEndpointStillValid(),server.registryAccess(),testPlay,live,(id,entity)->verifyAdmitted(id,entity,peer));
         var stage=protocol.run();
-        boolean admitted=stage==LocalConfigurationExchange.Result.PLAY_OBSERVED&&verifyAdmitted(protocol.acceptedId(),protocol.playSnapshot().entityId(),peer);
+        boolean admitted=stage==LocalConfigurationExchange.Result.PLAY_OBSERVED;
         if(!opened.channel().close().await(2,TimeUnit.SECONDS)||opened.isConnected())return Result.CLOSE_NOT_CONFIRMED;
         var after=observe(peer);
         long cleanupEnd=System.nanoTime()+TimeUnit.SECONDS.toNanos(4);
@@ -128,6 +131,7 @@ final class LocalConnectionProbe {
             if(opened!=null&&opened!=host&&opened.channel()!=null)opened.channel().close();
             guest=null;
         }
+        live.finish(finalResult==Result.PLAY_VERIFIED||finalResult==Result.CONFIGURATION_READY);
         result.complete(cancelled?Result.CANCELLED:finalResult);
     }
 }

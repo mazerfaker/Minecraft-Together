@@ -44,3 +44,8 @@
 - Bounded CPU perspective snapshot from actual decoded guest block data, separate yaw/pitch and approximate eye height.
 - Static read-only overlay with horizontal/vertical placement; only available after admission and removal verified. No global renderer swaps.
 - Camera/geometry tests; dev.7 CI confirmed. dev.8 CI and in-game preview pending; native ClientLevel and split rendering not implemented.
+
+## v0.3.0-sc.dev.9 — Sustained local guest session
+- Keep P2 PLAY connection and private terrain cache alive until explicit stop/failure instead of immediately closing after capture.
+- Verify actual server membership before publication and periodically; immutable thread-safe view updates; live diagnostic overlay.
+- Stop/cleanup, reject profile mutation during active attempt, session publication tests. No native renderer or player controls. Runtime pending.

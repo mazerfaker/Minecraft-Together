@@ -105,7 +105,7 @@
   "minecraft_together.local_probe_failed": "Probe failed. See latest.log.",
   "minecraft_together.local_probe_timeout": "Probe timed out.",
   "minecraft_together.local_probe_transport_failed": "Local packet exchange failed.",
-  "minecraft_together.local_connection_button": "Test P2 and chunks (disposable world!)",
+  "minecraft_together.local_connection_button": "Connect / disconnect P2 (test)",
   "minecraft_together.local_connection_idle": "Connection not tested.",
   "minecraft_together.local_connection_require_context": "Run the P2 context test first.",
   "minecraft_together.local_connection_checking": "Testing P2 world admission...",
@@ -121,9 +121,13 @@
   "minecraft_together.local_configuration_timeout": "Configuration timed out.",
   "minecraft_together.local_play_verified": "P2 admission and chunks verified; guest closed.",
   "minecraft_together.local_play_incomplete": "PLAY not verified. See latest.log.",
-  "minecraft_together.preview_button": "P2 camera preview (test)",
+  "minecraft_together.preview_button": "Live P2 preview (test)",
   "minecraft_together.preview_title": "P2 diagnostic preview",
   "minecraft_together.preview_layout": "Change layout",
   "minecraft_together.preview_p2": "P2 — world blocks",
-  "minecraft_together.preview_static": "Static capture, not co-op"
+  "minecraft_together.preview_static": "Static capture, not co-op",
+  "minecraft_together.local_live_active": "P2 connected — diagnostic session.",
+  "minecraft_together.local_live_stopping": "Disconnecting P2...",
+  "minecraft_together.local_live_closed": "P2 removed; P1 retained.",
+  "minecraft_together.preview_live": "Diagnostic view, not co-op"
 }

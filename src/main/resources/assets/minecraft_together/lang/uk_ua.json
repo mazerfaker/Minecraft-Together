@@ -105,7 +105,7 @@
   "minecraft_together.local_probe_failed": "Помилка тесту. Див. latest.log.",
   "minecraft_together.local_probe_timeout": "Час очікування тесту вичерпано.",
   "minecraft_together.local_probe_transport_failed": "Помилка локального обміну пакетами.",
-  "minecraft_together.local_connection_button": "Тест P2 та чанків (тестовий світ!)",
+  "minecraft_together.local_connection_button": "Підключити / відключити P2 (тест)",
   "minecraft_together.local_connection_idle": "З'єднання не перевірено.",
   "minecraft_together.local_connection_require_context": "Спочатку пройди тест контексту P2.",
   "minecraft_together.local_connection_checking": "Перевірка входу P2 у світ...",
@@ -121,9 +121,13 @@
   "minecraft_together.local_configuration_timeout": "Час очікування конфігурації вичерпано.",
   "minecraft_together.local_play_verified": "Вхід і чанки P2 перевірено; P2 відключено.",
   "minecraft_together.local_play_incomplete": "PLAY не підтверджено. Див. latest.log.",
-  "minecraft_together.preview_button": "Перегляд камери P2 (тест)",
+  "minecraft_together.preview_button": "Живий перегляд P2 (тест)",
   "minecraft_together.preview_title": "Діагностичний перегляд P2",
   "minecraft_together.preview_layout": "Змінити розташування",
   "minecraft_together.preview_p2": "P2 — блоки світу",
-  "minecraft_together.preview_static": "Статичний кадр, не кооператив"
+  "minecraft_together.preview_static": "Статичний кадр, не кооператив",
+  "minecraft_together.local_live_active": "P2 підключено — діагностична сесія.",
+  "minecraft_together.local_live_stopping": "Відключення P2...",
+  "minecraft_together.local_live_closed": "P2 відключено; P1 залишився у світі.",
+  "minecraft_together.preview_live": "Діагностичний перегляд, не кооператив"
 }

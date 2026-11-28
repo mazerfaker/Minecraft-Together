@@ -135,3 +135,6 @@ GuestWorldCacheTest verifies independent LRU caches, replacement/forget/clear, n
 
 ## sc.dev.8
 GuestTerrainPreviewTest verifies wall/floor ray direction, yaw/pitch, sky vs unknown, immutable pixel ownership, two aspect targets and geometry, oversized frame rejection. Real disposable-world test: save P2, context probe, admission/chunk probe, then open preview. Inspect that P2 view contains actual terrain colors; switch layouts, return to menu, verify P1 remains connected. This is a static diagnostic overlay, not native split rendering. No runtime test in CI.
+
+## sc.dev.9
+GuestLiveSessionTest covers readiness, wrong entity, immutable frame reference, monotonic sequence, concurrent publication, stopping/closed/failed states and separate sessions. Runtime test: disposable closed world; save name; detached context test; Connect/disconnect P2; expect LIVE guest admitted log and actual P2 in server player list, observe for at least 60 seconds and verify live preview updates, close preview and press Connect/disconnect P2 again; verify P1 remains. Try world exit and LAN publication. CI does not launch game or verify real admission. No gameplay controls or native renderer yet.

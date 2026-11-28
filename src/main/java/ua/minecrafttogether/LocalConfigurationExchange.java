@@ -27,6 +27,9 @@ final class LocalConfigurationExchange {
     private final BooleanSupplier valid;
     private final net.minecraft.core.RegistryAccess registries;
     private final boolean testPlay;
+    private final GuestLiveSession live;
+    @FunctionalInterface interface Verify { boolean verify(UUID id,int entityId) throws Exception; }
+    private final Verify verify;
     private UUID acceptedId;
     private GuestPlayState.Snapshot playSnapshot;
     private GuestTerrainPreview.Capture capture;
@@ -37,8 +40,8 @@ final class LocalConfigurationExchange {
     private final CompletableFuture<ClientboundLoginFinishedPacket> login=new CompletableFuture<>();
     private final ArrayBlockingQueue<Packet<?>> incoming=new ArrayBlockingQueue<>(256);
     private volatile boolean failed;
-    LocalConfigurationExchange(Connection guest,LocalGuestProfile profile,UUID hostId,BooleanSupplier valid,net.minecraft.core.RegistryAccess registries,boolean testPlay){
-        this.guest=guest;this.profile=profile;this.hostId=hostId;this.valid=valid;this.registries=registries;this.testPlay=testPlay;
+    LocalConfigurationExchange(Connection guest,LocalGuestProfile profile,UUID hostId,BooleanSupplier valid,net.minecraft.core.RegistryAccess registries,boolean testPlay,GuestLiveSession live,Verify verify){
+        this.guest=guest;this.profile=profile;this.hostId=hostId;this.valid=valid;this.registries=registries;this.testPlay=testPlay;this.live=live;this.verify=verify;
     }
     private void fail(){failed=true;login.completeExceptionally(new IllegalStateException("Guest protocol rejected"));}
     private boolean accepting(){return !failed&&guest.isConnected()&&guest.isMemoryConnection()&&valid.getAsBoolean();}
@@ -47,7 +50,7 @@ final class LocalConfigurationExchange {
         if(!accepting())return Result.CANCELLED;
         guest.initiateServerboundPlayConnection("localhost",0,new LoginListener());
         guest.send(new ServerboundHelloPacket(profile.name(),profile.localId()));
-        long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
+        long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
         while(!login.isDone()&&accepting()&&System.nanoTime()<end)Thread.sleep(20);
         if(!accepting())return failed?Result.REJECTED:Result.CANCELLED;
         if(!login.isDone())return Result.TIMEOUT;
@@ -87,7 +90,7 @@ final class LocalConfigurationExchange {
                 if(!testPlay)return Result.SERVER_READY;
                 if(!accepting())return Result.CANCELLED;
                 // Explicit diagnostic only; vanilla performs the actual admission.
-                var play=new GuestPlayProbe(guest,valid);
+                var play=new GuestPlayProbe(guest,valid,live,entityId->verify.verify(acceptedId,entityId));
                 playSnapshot=play.run(registries);capture=play.capture();
                 return playSnapshot==null?Result.PLAY_INCOMPLETE:Result.PLAY_OBSERVED;
             }else if(packet instanceof ClientboundUpdateTagsPacket||packet instanceof ClientboundServerLinksPacket

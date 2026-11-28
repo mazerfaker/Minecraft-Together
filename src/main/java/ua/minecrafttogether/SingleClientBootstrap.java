@@ -29,6 +29,7 @@ final class SingleClientBootstrap {
     private String connectionStatus="local_connection_idle";
     private long connectionDeadline;
     private String connectionStatus(){return connectionStatus;}
+    private boolean liveReady(Minecraft c){return connectionProbe!=null&&connectionProbe.live().view()!=null&&local(c)&&!c.getSingleplayerServer().isPublished();}
     void init(){
         file=net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("minecraft-together-local-guest.txt");
         try{guest=LocalGuestProfile.load(file);}catch(Exception e){org.slf4j.LoggerFactory.getLogger("Minecraft Together").warn("Local guest profile could not be loaded");}
@@ -62,7 +63,7 @@ final class SingleClientBootstrap {
     }
     private void probeConnection(Minecraft c){
         bindWorld(c);
-        if(connectionProbe!=null)return;
+        if(connectionProbe!=null){connectionProbe.stop();connectionStatus="local_live_stopping";return;}
         if(!local(c)||guest==null||diagnosticView==null||!admission.verified(AdmissionGate.Step.DETACHED_PLAYER)){
             connectionStatus="local_connection_require_context";return;
         }
@@ -76,14 +77,16 @@ final class SingleClientBootstrap {
             preview=null;
             connectionProbe=new LocalConnectionProbe(server,primary,c.player.getUUID(),target,guest,true);
             connectionStatus="local_connection_checking";
-            connectionDeadline=System.nanoTime()+35_000_000_000L;
+            connectionDeadline=System.nanoTime()+50_000_000_000L;
             connectionProbe.start();
         }catch(RuntimeException ex){connectionProbe=null;connectionStatus="local_connection_invalid";}
     }
     private void pollConnection(Minecraft c){
         var probe=connectionProbe;
         if(probe==null)return;
-        if(!local(c)||c.getSingleplayerServer().isPublished()||System.nanoTime()>=connectionDeadline){
+        var phase=probe.live().phase();
+        if(phase==GuestLiveSession.Phase.LIVE)connectionStatus="local_live_active";
+        if(!local(c)||c.getSingleplayerServer().isPublished()||(phase==GuestLiveSession.Phase.CONNECTING&&System.nanoTime()>=connectionDeadline)){
             probe.cancel();connectionProbe=null;connectionStatus="local_connection_cancelled";return;
         }
         if(!probe.result().isDone())return;
@@ -94,8 +97,8 @@ final class SingleClientBootstrap {
             admission.verify(AdmissionGate.Step.MEMORY_CONNECTION);
             admission.verify(AdmissionGate.Step.LOGIN_CONFIGURATION);
             admission.verify(AdmissionGate.Step.PLAY_PACKET_ROUTER);
-            preview=probe.capture();
-            connectionStatus="local_play_verified";
+            preview=null;
+            connectionStatus="local_live_closed";
         }else if(result==LocalConnectionProbe.Result.CONFIGURATION_READY){
             admission.verify(AdmissionGate.Step.MEMORY_CONNECTION);
             admission.verify(AdmissionGate.Step.LOGIN_CONFIGURATION);
@@ -118,7 +121,7 @@ final class SingleClientBootstrap {
         var server=c.getSingleplayerServer();
         if(!local(c)||server==null||guest==null){probeStatus="local_probe_save_first";return;}
         if(server.isPublished()){probeStatus="local_probe_lan";return;}
-        if(seat.phase()==LocalSeatLifecycle.Phase.CHECKING)return;
+        if(connectionProbe!=null||seat.phase()==LocalSeatLifecycle.Phase.CHECKING)return;
         final var request=seat.begin();
         final var hostId=c.player.getUUID();
         resetConnection();probeStatus="local_probe_checking";diagnosticView=null;
@@ -148,9 +151,9 @@ final class SingleClientBootstrap {
         bindWorld(c);
         String host=c.player.getName().getString();
         c.setScreen(new LocalGuestScreen(c.screen,guest==null?"Player2":guest.name(),host,value->{
-            try{var next=LocalGuestProfile.select(value,host,guest);next.save(file);guest=next;seat.reset();bindWorld(c);resetConnection();probeStatus="local_probe_idle";diagnosticView=null;return true;}
+            try{if(connectionProbe!=null)return false;var next=LocalGuestProfile.select(value,host,guest);next.save(file);guest=next;seat.reset();bindWorld(c);resetConnection();probeStatus="local_probe_idle";diagnosticView=null;return true;}
             catch(Exception ex){return false;}
-        },()->probe(c),this::status,()->probeConnection(c),this::connectionStatus,()->preview!=null&&local(c)&&!c.getSingleplayerServer().isPublished(),()->{if(preview!=null&&local(c)&&!c.getSingleplayerServer().isPublished())c.setScreen(new GuestPreviewScreen(c.screen,preview));}));
+        },()->probe(c),this::status,()->probeConnection(c),this::connectionStatus,() -> liveReady(c),()->{if(liveReady(c)){var session=connectionProbe.live();c.setScreen(new GuestPreviewScreen(c.screen,session::view));}}));
     }
     private void tick(Minecraft c){
         bindWorld(c);pollConnection(c);
