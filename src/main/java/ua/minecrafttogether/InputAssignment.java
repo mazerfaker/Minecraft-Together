@@ -18,5 +18,11 @@ public record InputAssignment(int first,int second) {
         if(!ready()||(player!=1&&player!=2))throw new IllegalArgumentException("Incomplete input assignment");
         return player==1?first:second;
     }
+    public InputAssignment retain(java.util.function.IntPredicate present){
+        InputAssignment next=empty();
+        if(first!=EMPTY&&present.test(first))next=next.join(first);
+        if(second!=EMPTY&&present.test(second))next=next.join(second);
+        return next;
+    }
     public InputAssignment swap(){return ready()?new InputAssignment(second,first):this;}
 }

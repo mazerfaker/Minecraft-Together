@@ -66,7 +66,7 @@ public final class TogetherClient {
     private boolean applyDisplay(Minecraft c,DisplaySettings s) {
         boolean ok=split.apply(c,s.forPlayer(profile),s.layout());
         if(!ok) message(c,"layout_unavailable");
-        if(!split.active()) controller.release(c);
+        if(!split.active()&&!sessions.joined()&&!guestJoined) controller.release(c);
         return ok;
     }
     private void publish(Minecraft c,DisplaySettings s) {
@@ -157,7 +157,7 @@ public final class TogetherClient {
             }catch(Exception e){sessions.close();split.restore(c);controller.release(c);message(c,"launch_failed");}
         }
         if(profile.player()==1) {
-            if(sessions.active() && (c.getSingleplayerServer()==null || c.level==null)) sessions.close();
+            if(sessions.active() && (c.getSingleplayerServer()==null || c.level==null)){sessions.close();sessionController=InputAssignment.EMPTY;controller.release(c);split.restore(c);}
             switch(sessions.poll()) {
                 case JOINED -> { applyPreferred(c); if(sessionController==InputAssignment.KEYBOARD) GLFW.glfwFocusWindow(w); message(c,"guest_joined"); }
                 case LEFT -> { sessionController=InputAssignment.EMPTY; controller.release(c); split.restore(c); message(c,"guest_left"); }

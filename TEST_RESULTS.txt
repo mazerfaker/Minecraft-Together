@@ -1,1 +1,1 @@
-dev.8 run 46127119968: compileJava and jar passed, prototypeTest 442/442 passed. Standard Gradle :test failed solely on no discovered JUnit tests. Fix makes :test depend on mandatory prototypeTest and permits empty JUnit discovery. New CI pending; no published 26.1.2 JAR yet. Gameplay untested.
+dev.8 run 46127433459: full success; 442/442, Forge JAR verified and uploaded. dev.9 input/gameplay CI pending; Windows gameplay and TLauncher unverified.

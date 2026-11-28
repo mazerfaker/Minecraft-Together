@@ -31,7 +31,8 @@ final class JoinDevicesScreen extends Screen {
     }
     private boolean available(int id){return id==InputAssignment.KEYBOARD||(id>=0&&GLFW.glfwJoystickIsGamepad(id));}
     private void update(){
-        valid=devices.ready()&&available(devices.first())&&available(devices.second());
+        devices=devices.retain(this::available);
+        valid=devices.ready();
         if(play!=null)play.active=valid;
         if(swap!=null)swap.active=devices.ready();
     }

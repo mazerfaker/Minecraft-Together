@@ -1,5 +1,5 @@
 # Roadmap
-- [ ] v0.1 Technical Prototype — dev.8 targets Minecraft 26.1.2 / Forge 64.1.6 only; compile and runtime validation pending; two-client integration test outstanding. Gate: two genuine simultaneous player sessions, independent cameras and HUD, same world, both split orientations and Dual Monitor on Windows, reliable focus and reconnect.
+- [ ] v0.1 Technical Prototype — dev.8 CI passed; dev.9 experimental input/gameplay adapters added; runtime validation pending; two-client integration test outstanding. Gate: two genuine simultaneous player sessions, independent cameras and HUD, same world, both split orientations and Dual Monitor on Windows, reliable focus and reconnect.
 - [ ] v0.2 Controller Support — input routing, both controller combinations, full actions, hotplug, remapping, dead zones, sensitivity, vibration where supported.
 - [ ] v0.3 Gameplay — verify independent inventories, screens, combat, trading, crafting, portals, distance, dimensions, death, respawn and persistence.
 - [ ] v0.4 Seamless Co-op — authenticated automated second launch including launcher-agnostic/TLauncher feasibility, START join, local profiles, coordinated layout, safe leave/rejoin, one-window feasibility.

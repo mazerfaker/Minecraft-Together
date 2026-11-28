@@ -66,3 +66,9 @@ Run 46125976962: dependency resolution and Mavenizer completed; compileJava repo
 
 ## dev.8 second compile (run 46127119968)
 compileJava, processResources, jar, compileTestJava and prototypeTest succeeded against Minecraft 26.1.2 / Forge 64.1.6. All 442 standalone assertions passed. Gradle 9.5.0 :test failed because the suite is a Java main rather than a discovered JUnit test. The fix explicitly allows empty standard test discovery while making :test depend on :prototypeTest; check also depends on prototypeTest. No assertions are skipped. Artifact packaging was skipped on the failed run; new CI pending. Minecraft gameplay remains untested.
+
+## Confirmed dev.8 release build
+Run 46127433459: 442 assertions, build successful, Forge runtime JAR verified and artifact 15255859112 published. No game runtime test.
+
+## dev.9 acceptance (pending)
+Pure checks for rising edges, held action suppression, trigger hysteresis, cursor bounds, hotbar wrap and disconnect retention. Runtime: both controller slots; keyboard+pad in either order; triggers and continuous mining/use; virtual cursor on inventory/chests/menu; disconnect and reconnect; focus changes; no keyboard or mouse cross-input; test all supported launcher configurations. Native GLFW callback chaining and virtual cursor rendering need Windows verification.

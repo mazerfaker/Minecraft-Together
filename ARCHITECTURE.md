@@ -41,3 +41,6 @@ Owner chose Forge exclusively. Root build uses ForgeGradle, official mappings an
 
 ## ADR-007 — Minecraft 26.1.2 migration
 Pin Forge 64.1.6, Java 25, Gradle 9.5.0 and ForgeGradle 7.0.29; use FG7 minecraft.dependency and per-event BUS listeners. Screens use extraction-based rendering and KeyEvent. Preserve gameplay modules and tests; runtime compilation and gameplay remain pending. Historical commits retained, retired distributable artifacts scheduled for removal by narrowly scoped CI job.
+
+## ADR-008 — Local controller gameplay
+GamepadInput performs edge/hysteresis and cursor math, ControllerManager maps gameplay to vanilla key mappings and drives Screen directly with a per-client virtual cursor. PhysicalInputGate wraps only the current GLFW window callbacks and switches to pass-through on release. No OS-global input synthesis. Callback compatibility, focus, repeat and full inventory functionality are acceptance gates, not verified features.

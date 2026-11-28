@@ -137,6 +137,26 @@ public final class PrototypeTest {
             try{inputTicket.readInputs();throw new AssertionError("Invalid input nonce accepted");}catch(java.io.IOException expected){checks++;}
         }finally{inputTicket.close();}
         check(!Files.exists(inputTicket.directory()));
+        var input=new GamepadInput();
+        check(input.update(1)==0);
+        check(input.update(1)==0);
+        check(input.update(0)==0);
+        check(input.update(1)==1);
+        check(input.update(3)==2);
+        check(input.update(3)==0);
+        input.reset();check(input.update(3)==0);
+        check(!GamepadInput.trigger(Float.NaN,true));
+        check(!GamepadInput.trigger(.20f,false));
+        check(GamepadInput.trigger(.20f,true));
+        check(GamepadInput.trigger(.4f,false));
+        check(!GamepadInput.trigger(-1f,true));
+        check(GamepadInput.wrapSlot(0,-1)==8);
+        check(GamepadInput.wrapSlot(8,1)==0);
+        check(GamepadInput.cursor(3,-1,100)==0);
+        check(GamepadInput.cursor(98,1,100)==99);
+        check(GamepadInput.cursor(50,Float.NaN,100)==50);
+        check(InputAssignment.empty().join(1).join(-1).retain(id->id!=1).equals(InputAssignment.empty().join(-1)));
+        check(InputAssignment.empty().join(1).join(2).retain(id->false).equals(InputAssignment.empty()));
         System.out.println("PASS: "+checks+" assertions (geometry/settings/controller-axis math and local session file protocol)");
     }
 }

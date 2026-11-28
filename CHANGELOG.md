@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.0-dev.9 — Input & Gameplay (experimental)
+- Added trigger attack/use, inventory, hotbar, drop, offhand and pause through vanilla key mappings.
+- Added per-client virtual cursor and basic GUI click/scroll/close; no OS input synthesis.
+- Added physical GLFW callback filter for assigned controller clients, pass-through on release, and device disconnect handling in join screen.
+- Added pure Java edge/trigger/cursor/slot and device retention tests. CI and real gameplay pending. TLauncher automation not verified.
+
 ## v0.1.0-dev.8 — Minecraft 26.1.2 / Forge 64.1.6
 - New sole target, Java 25, Gradle 9.5.0 and ForgeGradle 7.0.29.
 - Updated event registration and screen rendering/input APIs for 26.1.2; retained co-op features and tests.
