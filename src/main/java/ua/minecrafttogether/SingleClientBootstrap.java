@@ -243,7 +243,9 @@ final class SingleClientBootstrap {
         private long lastSample,moveStart;
         private int moveTicks;
         private java.util.concurrent.CompletableFuture<Integer> inventoryFixture;
-        private java.util.concurrent.CompletableFuture<Boolean> inventoryVerified;
+        private record InventorySample(int selected,int count){}
+        private java.util.concurrent.CompletableFuture<InventorySample> inventoryVerified;
+        private int lastServerCount=-1,lastServerSlot=-1;
         private int hostSlot,hostCount,inventoryStage;
         private long inventoryCheck;
         private java.util.concurrent.CompletableFuture<Boolean> actionSent;
@@ -257,11 +259,11 @@ final class SingleClientBootstrap {
                 p2.getInventory().setItem(3,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE,3));p2.inventoryMenu.broadcastChanges();inventoryFixture.complete(3);
             }catch(Exception e){inventoryFixture.completeExceptionally(e);}});
         }
-        private void verifyInventory(Minecraft c,int entity,int expected){
-            var server=c.getSingleplayerServer();var owner=c.player.getUUID();var answer=new java.util.concurrent.CompletableFuture<Boolean>();inventoryVerified=answer;inventoryCheck=System.nanoTime();
+        private void verifyInventory(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();var owner=c.player.getUUID();var answer=new java.util.concurrent.CompletableFuture<InventorySample>();inventoryVerified=answer;inventoryCheck=System.nanoTime();
             server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
                 if(p1==null||p1.getInventory().getSelectedSlot()!=hostSlot||p1.getInventory().getItem(3).getCount()!=hostCount)throw new IllegalStateException("P1 inventory changed");
-                answer.complete(p2.getInventory().getSelectedSlot()==3&&p2.getInventory().getItem(3).getCount()==expected);
+                answer.complete(new InventorySample(p2.getInventory().getSelectedSlot(),p2.getInventory().getItem(3).getCount()));
             }catch(Exception e){answer.completeExceptionally(e);}});
         }
         private void sampleMotion(Minecraft c,int entity){
@@ -388,7 +390,7 @@ final class SingleClientBootstrap {
                         if(!fixtureLogged){fixtureLogged=true;logger.info("[MCT-SC] Inventory fixture ready; awaiting guest packet count");}
                         if(System.nanoTime()-inventoryLog>=2_000_000_000L){
                             inventoryLog=System.nanoTime();
-                            logger.info("[MCT-SC] Inventory smoke phase={}, selected={}, slot3={}, actionPending={}",inventoryStage,bar.selected(),bar.count(3),actionSent!=null&&!actionSent.isDone());
+                            logger.info("[MCT-SC] Inventory smoke phase={}, guestSelected={}, guestCount={}, serverSelected={}, serverCount={}, actionPending={}",inventoryStage,bar.selected(),bar.count(3),lastServerSlot,lastServerCount,actionSent!=null&&!actionSent.isDone());
                         }
                         if(inventoryStage==0&&bar.count(3)==3){
                             if(actionSent==null)actionSent=session.offerTrackedAction(GuestActions.Request.select(3));
@@ -397,10 +399,10 @@ final class SingleClientBootstrap {
                             }
                         }
                         if(inventoryStage==1&&bar.selected()==3){
-                            if(inventoryVerified==null&&System.nanoTime()-inventoryCheck>250_000_000L)verifyInventory(c,view.state().entityId(),3);
+                            if(inventoryVerified==null&&System.nanoTime()-inventoryCheck>250_000_000L)verifyInventory(c,view.state().entityId());
                             if(inventoryVerified!=null&&inventoryVerified.isDone()){
-                                boolean ok=inventoryVerified.join();inventoryVerified=null;
-                                if(ok){inventoryStage=2;logger.info("[MCT-SC] Server confirmed guest selection; P1 unchanged");}
+                                var sample=inventoryVerified.join();inventoryVerified=null;lastServerCount=sample.count();lastServerSlot=sample.selected();
+                                if(sample.selected()==3&&sample.count()==3){inventoryStage=2;logger.info("[MCT-SC] Server confirmed guest selection; P1 unchanged");}
                             }
                         }
                         if(inventoryStage==2){
@@ -409,12 +411,19 @@ final class SingleClientBootstrap {
                                 boolean sent=actionSent.join();actionSent=null;if(sent){inventoryStage=3;logger.info("[MCT-SC] Guest drop packet dispatched");}
                             }
                         }
-                        if(inventoryStage==3&&bar.count(3)==2){
-                            if(inventoryVerified==null&&System.nanoTime()-inventoryCheck>250_000_000L)verifyInventory(c,view.state().entityId(),2);
-                            if(inventoryVerified!=null&&inventoryVerified.isDone()){boolean ok=inventoryVerified.join();inventoryVerified=null;if(ok){
-                                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 hotbar slot 3 selected and vanilla drop verified: 3 -> 2, guest inventory synchronized, P1 unchanged");
-                                closeSplit();connectionProbe.stop();next(6,30);
-                            }}
+                        if(inventoryStage==3){
+                            // Sample the actual server even when the guest HUD is stale.
+                            if(inventoryVerified==null&&System.nanoTime()-inventoryCheck>250_000_000L)verifyInventory(c,view.state().entityId());
+                            if(inventoryVerified!=null&&inventoryVerified.isDone()){
+                                var sample=inventoryVerified.join();inventoryVerified=null;
+                                if(sample.count()!=lastServerCount||sample.selected()!=lastServerSlot)logger.info("[MCT-SC] Server inventory after drop: selected={}, count={}",sample.selected(),sample.count());
+                                lastServerCount=sample.count();lastServerSlot=sample.selected();
+                                if(sample.selected()!=3||sample.count()<2||sample.count()>3)throw new IllegalStateException("Unexpected server inventory after single drop");
+                                if(sample.count()==2&&bar.selected()==3&&bar.count(3)==2){
+                                    logger.info("[MCT-SC] P2 hotbar slot 3 selected and vanilla drop verified: 3 -> 2, guest inventory synchronized, P1 unchanged");
+                                    closeSplit();connectionProbe.stop();next(6,30);
+                                }
+                            }
                         }
                     }
                     case 6 -> {

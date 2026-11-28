@@ -106,3 +106,6 @@
 
 ## v0.3.0-sc.dev.16.1 — Action delivery stabilization
 - Distinguish queued, expired/cancelled and dispatched guest commands; preserve bounded queue and cancellation on focus/menu/session loss. Smoke retries only undispatched actions, never a dispatched drop. Add fixture, select, drop and packet count diagnostics; retain real server/host isolation assertions. CI pending.
+
+## v0.3.0-sc.dev.16.2 — Authoritative guest hotbar reconciliation
+- Send actual guest-only hotbar changes via standard ClientboundSetPlayerInventoryPacket after verified local admission; periodic full reconciliation, no prediction or server inventory mutation. Smoke independently samples server count after one vanilla drop even when HUD is stale; keeps P1 isolation and 3 -> 2 gate. CI pending.

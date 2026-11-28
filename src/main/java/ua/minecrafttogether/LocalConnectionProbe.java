@@ -28,6 +28,21 @@ final class LocalConnectionProbe {
     GuestLiveSession live(){return live;}
     private volatile Connection guest;
     private volatile GuestTerrainPreview.Capture capture;
+    // Server-thread-only snapshots; each seat owns its own cache.
+    private final net.minecraft.world.item.ItemStack[] sentHotbar=new net.minecraft.world.item.ItemStack[9];
+    private long lastFullHotbar;
+    private void syncGuestHotbar(net.minecraft.server.level.ServerPlayer player){
+        long now=System.nanoTime();boolean full=now-lastFullHotbar>=3_000_000_000L||lastFullHotbar==0;
+        for(int slot=0;slot<sentHotbar.length;slot++){
+            var actual=player.getInventory().getItem(slot);
+            if(full||sentHotbar[slot]==null||!net.minecraft.world.item.ItemStack.matches(sentHotbar[slot],actual)){
+                var copy=actual.copy();
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket(slot,copy));
+                sentHotbar[slot]=copy.copy();
+            }
+        }
+        if(full)lastFullHotbar=now;
+    }
     GuestTerrainPreview.Capture capture(){return capture;}
     LocalConnectionProbe(IntegratedServer server,Connection host,UUID hostId,LocalEndpointPolicy.Target target,LocalGuestProfile profile,boolean testPlay){
         this.server=server;this.host=host;this.hostId=hostId;this.target=target;this.profile=profile;this.testPlay=testPlay;this.live=new GuestLiveSession(target.world(),target.seat());
@@ -65,11 +80,16 @@ final class LocalConnectionProbe {
             try{
                 var list=server.getPlayerList();
                 var p1=list.getPlayer(hostId);var p2=id==null?null:list.getPlayer(id);
-                answer.complete(!server.isPublished()&&host.isConnected()&&p1!=null&&p2!=null&&p1!=p2
+                boolean admitted=!cancelled&&!server.isPublished()&&host.isConnected()&&p1!=null&&p2!=null&&p1!=p2
                     &&list.getPlayers().size()==2&&p2.getId()==entityId&&p2.connection!=null
                     &&p2.connection.getConnection().isMemoryConnection()
                     &&peer.equals(p2.connection.getConnection().getRemoteAddress())
-                    &&p2.getInventory()!=p1.getInventory());
+                    &&p2.getInventory()!=p1.getInventory();
+                // Vanilla may suppress a slot echo after a predicted client-side action.
+                // Our guest does not mutate its inventory predictively, so send the
+                // actual server stack through the standard guest-only PLAY packet.
+                if(admitted&&live.phase()!=GuestLiveSession.Phase.STOPPING)syncGuestHotbar(p2);
+                answer.complete(admitted);
             }catch(RuntimeException ex){answer.completeExceptionally(ex);}
         });
         return answer.get(2,TimeUnit.SECONDS);

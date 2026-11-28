@@ -48,3 +48,6 @@ sc.dev.14.2 passed both gates: 1853 assertions; real split vertical 25069 and ho
 
 ## sc.dev.16 — P2 hotbar, HUD and initial actions
 Verified sc.dev.15 both gates: 1865 assertions, real P2 displacement 0.598538 blocks and yaw +14.700001 degrees, P1 unchanged. dev.16 adds separate immutable hotbar counts, health/food bars and crosshair in P2 target, LB/RB select, D-pad down drop one item, RT swing only, LT block/air use via guest raycast. Guest worker sends real vanilla packets and closes unsupported guest container screens; no fake inventory mutation in ordinary play. CI seeds three cobblestone in guest slot 3 in disposable world, verifies real slot selection and drop (3 -> 2), packet-synchronized counts and host inventory isolation; retains split terrain gates excluding HUD pixels. No actual item icon sprites, full inventory UI, block mining or entity attacks; LT use and physical gamepad still need separate gameplay testing. Build/runtime pending.
+
+## sc.dev.16.2 — Authoritative P2 hotbar
+sc.dev.16.1 confirmed server selection and drop dispatch but not guest count update. This hotfix reconciles actual guest hotbar stacks over the existing memory connection, scoped to the admitted guest only; CI independently checks server and guest inventory. Full inventory, item icons and combat still pending. Build/runtime pending.

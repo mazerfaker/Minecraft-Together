@@ -174,3 +174,6 @@ Require previous movement and both split gates, exclude HUD pixels from terrain 
 
 ## sc.dev.16.1
 Retain all sc.dev.16 gates. Track action dispatch separately from queue admission. Expired/cancelled actions may be retried by CI; dispatched drops must never be retried without authoritative confirmation. Record fixture readiness, selected slot, observed count, dispatch and server confirmation. No synthetic client inventory decrement or relaxed P1 isolation assertions.
+
+## sc.dev.16.2
+Retain actual select/drop and P1 isolation gates. Observe server count even when guest HUD count is stale. Ordinary local guest receives changed hotbar stacks and periodic full reconciliation from the verified server thread through standard inventory packets; no inventory writes on reconciliation. Require server and packet-projected guest count both 2 after one drop, selected slot 3, clean guest removal. Physical pad remains untested.
