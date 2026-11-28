@@ -150,7 +150,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         targets(w,h,Math.max(1,(int)(p2.width()*scale)),Math.max(1,(int)(p2.height()*scale)));
         updateQuads(p1,p2,screen);
         drawGuest(c,view);
-        var hotbar=world.session().hotbar();hud.draw(guestTarget,hotbar);
+        var hotbar=world.session().hotbar();hud.draw(guestTarget,hotbar,world.session().inventoryPanel());
         var encoder=RenderSystem.getDevice().createCommandEncoder();
         // Never sample a texture attached to the current pass.
         try(var pass=encoder.createRenderPass(()->"MCT split composition",composite.getColorTextureView(),OptionalInt.of(BORDER))){

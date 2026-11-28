@@ -183,3 +183,6 @@ Retain all previous CI gates. In the disposable world, prepare dirt in P2 sightl
 
 ## sc.dev.17.1
 Endpoint policy tests cover pending activation/missing addresses and explicit rejection of host aliases, mismatched remote addresses and non-memory peers. Runtime must still verify observed server-side peer, complete login, and pass every mining/combat/inventory/render gate. No retry of gameplay actions or relaxed admission.
+
+## sc.dev.18
+Retain mining/mob attack and all prior gates. Seed P2 storage slot 9 with dirt x4 and hotbar slot 3 with cobblestone x2; send one tracked vanilla storage swap, require real server item identities and counts exchanged and guest counts synchronized, P1 slot/count unchanged. CI does not yet verify physical controller input or inventory overlay pixels separately.

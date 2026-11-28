@@ -21,6 +21,13 @@ final class GuestLiveSession {
     synchronized void publishCombat(GuestCombat.Target value){if(combatHeld())combatTarget=value;}
     synchronized GuestCombat.Target combatTarget(){return combatHeld()?combatTarget:null;}
     private GuestActions.Hotbar hotbar;
+    private GuestInventory.Snapshot inventory;
+    private int inventoryCursor=-1;
+    synchronized void publishInventory(GuestInventory.Snapshot value){if(phase==Phase.LIVE||phase==Phase.CONNECTING)inventory=value;}
+    synchronized GuestInventory.Snapshot inventory(){return phase==Phase.LIVE?inventory:null;}
+    synchronized void inventoryCursor(int slot){inventoryCursor=phase==Phase.LIVE&&slot>=9&&slot<36?slot:-1;}
+    synchronized GuestInventory.Panel inventoryPanel(){return phase==Phase.LIVE&&inventory!=null&&inventoryCursor>=9?new GuestInventory.Panel(inventory,inventoryCursor):null;}
+    synchronized void suspendLocomotion(){motion=null;holdCombat(false);}
     record PendingAction(GuestActions.Request request,long queuedAt,java.util.concurrent.CompletableFuture<Boolean> sent){}
     private PendingAction action;
     synchronized void publishHotbar(GuestActions.Hotbar value){if(phase==Phase.LIVE||phase==Phase.CONNECTING)hotbar=value;}
@@ -66,6 +73,6 @@ final class GuestLiveSession {
         view=new View(++sequence,state,frame);return true;
     }
     synchronized View view(){return phase==Phase.LIVE?view:null;}
-    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;bridge.close();}}
-    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
+    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;inventory=null;inventoryCursor=-1;bridge.close();}}
+    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;inventory=null;inventoryCursor=-1;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
 }

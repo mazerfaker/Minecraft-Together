@@ -11,6 +11,11 @@ public final class GuestActionsTest{
         var bar=new GuestActions.Hotbar(3,data,20,20);data.set(3,0);
         if(bar.count(3)!=3||bar.selected()!=3)throw new AssertionError("snapshot");
         if(!GuestActions.Request.simple(GuestActions.Kind.DROP).valid(pose)||GuestActions.Request.simple(GuestActions.Kind.USE_BLOCK).valid(pose))throw new AssertionError("action");
-        System.out.println("PASS: 14 guest action and hotbar assertions");
+        if(!GuestActions.Request.swapStorage(9).valid(pose)||!GuestActions.Request.swapStorage(35).valid(pose)||GuestActions.Request.swapStorage(8).valid(pose)||GuestActions.Request.swapStorage(36).valid(pose))throw new AssertionError("storage bounds");
+        if(GuestInventory.navigate(9,-1,0)!=17||GuestInventory.navigate(9,0,-1)!=27||GuestInventory.navigate(35,1,1)!=9)throw new AssertionError("storage navigation");
+        if(GuestInventory.inventoryIndex(9)!=9||GuestInventory.inventoryIndex(36)!=0||GuestInventory.inventoryIndex(44)!=8||GuestInventory.inventoryIndex(45)!=-1)throw new AssertionError("slot mapping");
+        var storage=new ArrayList<Integer>(Collections.nCopies(36,0));storage.set(9,4);var snap=new GuestInventory.Snapshot(storage);storage.set(9,0);
+        if(snap.count(9)!=4)throw new AssertionError("storage snapshot");
+        System.out.println("PASS: 26 guest action, hotbar and storage assertions");
     }
 }

@@ -7,3 +7,5 @@ sc.dev.16.1 Windows 46153525006 success; runtime 46153525007 failed stage 8, pha
 sc.dev.16.2 Windows 46154940863 SUCCESS; runtime 46154940857 PASS: both splits 576/576, P2 movement 0.7979900590721731 and yaw 14.700001, server drop 3 -> 2 and guest HUD synchronized, P1 unchanged, clean removal. sc.dev.17 CI pending.
 
 sc.dev.17 Windows 46155974906 SUCCESS; runtime 46155974850 failed stage 4 INVALID_ENDPOINT before login/configuration or combat gates. Exact endpoint condition was not logged. sc.dev.17.1 bounded readiness fix and detailed diagnostics pending CI.
+
+sc.dev.17.1 Windows 46156889380 SUCCESS; runtime 46156889406 PASS: local endpoint ready, split 576/576 each, P2 motion 0.5985381182773241 / yaw 14.700001, hotbar drop 3 -> 2, real server block removed and P2 native air, server cow health decreased, clean departure. sc.dev.18 pending CI.

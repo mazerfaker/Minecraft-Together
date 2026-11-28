@@ -29,7 +29,7 @@ final class LocalConnectionProbe {
     private volatile Connection guest;
     private volatile GuestTerrainPreview.Capture capture;
     // Server-thread-only snapshots; each seat owns its own cache.
-    private final net.minecraft.world.item.ItemStack[] sentHotbar=new net.minecraft.world.item.ItemStack[9];
+    private final net.minecraft.world.item.ItemStack[] sentHotbar=new net.minecraft.world.item.ItemStack[36];
     private long lastFullHotbar;
     private void syncGuestHotbar(net.minecraft.server.level.ServerPlayer player){
         long now=System.nanoTime();boolean full=now-lastFullHotbar>=3_000_000_000L||lastFullHotbar==0;

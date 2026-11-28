@@ -45,3 +45,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.15 real independent movement verified. sc.dev.16 P2 HUD, slot/drop and initial use/swing; CI pending. Next block mining/entity combat, full inventory, native entity rendering, device swaps/two pads and performance.
 
 - sc.dev.16.2 verified both gates, slot/drop 3 -> 2 and clean removal. sc.dev.17 initial mining and mob attack packets + runtime gates, pending CI. Full entity visuals, full inventory, controls and polish remain.
+
+- sc.dev.17.1 both gates passed, actual mining and mob damage. sc.dev.18 storage panel and swaps pending CI; richer inventory, entity rendering, physical controllers and optimization remain.

@@ -115,3 +115,6 @@
 
 ## v0.3.0-sc.dev.17.1 — Local endpoint readiness hotfix
 - Distinguish pending asynchronous channel activation/address publication from rejected endpoints, bounded three-second readiness check; preserve exact target, distinct peer, memory-only transport and host checks. Add diagnostics and 12 endpoint readiness assertions. CI pending.
+
+## v0.3.0-sc.dev.18 — Guest storage and controls
+- dev.17.1 verified both gates including actual mining and mob damage. Add 36-slot authoritative guest inventory projection, P2-only backpack overlay (Y/B), D-pad navigation, A swaps selected storage slot with active hotbar; LB/RB changes hotbar target. Vanilla container swap packet, no speculative writes. Add server item-type/count + P2 count + P1 isolation gate. CI pending.

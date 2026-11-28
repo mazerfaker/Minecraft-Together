@@ -57,3 +57,6 @@ RT held samples the admitted guest's actual local-server aim, respects block occ
 
 ## sc.dev.17.1 — Endpoint readiness
 sc.dev.17 compiled but runtime stopped before guest login with INVALID_ENDPOINT. This hotfix handles transient channel startup with a bounded readiness check and logs exact validation failures. Only the existing closed local memory endpoint is allowed. Build/runtime pending.
+
+## sc.dev.18 — P2 storage prototype
+Y opens/closes P2 backpack, B closes; D-pad navigates 27 storage cells, LB/RB chooses active hotbar, A swaps selected storage cell and hotbar using vanilla container SWAP packet. P2 movement/combat suspended while panel open. P1 keyboard/mouse unaffected. Counts only, no item icons, crafting, armor, offhand, chest UI or full cursor dragging yet. Runtime tests synthetic storage swap after verified mining/combat; physical gamepad pending.

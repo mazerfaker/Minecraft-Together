@@ -34,7 +34,9 @@ final class SingleClientBootstrap {
     private LiveSplitRenderer split;
     private boolean splitEnabled,splitVertical=true,layoutPressed,splitPressed,devicePressed;
     private final GuestPadInput pad=new GuestPadInput();
-    private void suspendMotion(){pad.suspend();if(connectionProbe!=null)connectionProbe.live().clearMotion();}
+    private int storageCursor=-1;
+    private void closeStorage(){storageCursor=-1;if(connectionProbe!=null)connectionProbe.live().inventoryCursor(-1);}
+    private void suspendMotion(){closeStorage();pad.suspend();if(connectionProbe!=null)connectionProbe.live().clearMotion();}
     private void closeSplit(){suspendMotion();if(split!=null){try{split.close();}finally{split=null;}}splitEnabled=false;}
     private void closeNative(){closeSplit();if(nativeWorld!=null){try{nativeWorld.close();}finally{nativeWorld=null;}}}
     private boolean smokeChecked;
@@ -183,7 +185,7 @@ final class SingleClientBootstrap {
             closeNative();connectionProbe.stop();
         }
     }
-    private void suspendPending(){if(connectionProbe!=null)connectionProbe.live().clearMotion();}
+    private void suspendPending(){closeStorage();if(connectionProbe!=null)connectionProbe.live().clearMotion();}
     private void renderSplit(Minecraft c){
         if(!splitEnabled||nativeWorld==null||!liveReady(c)||c.screen!=null)return;
         try{
@@ -207,11 +209,26 @@ final class SingleClientBootstrap {
         devicePressed=choose;
         if(splitEnabled&&nativeWorld!=null&&liveReady(c)&&GLFW.glfwGetWindowAttrib(c.getWindow().handle(),GLFW.GLFW_FOCUSED)==GLFW.GLFW_TRUE){
             var input=pad.poll();
-            if(input!=null){var session=connectionProbe.live();var view=session.view();var step=nativeWorld.planMove(view,input);if(step!=null)session.offerMotion(step);
-                int edges=pad.takeEdges();session.holdCombat(pad.attackHeld());var bar=session.hotbar();GuestActions.Request action=null;
-                if(bar!=null&&(edges&3)!=0)action=GuestActions.Request.select(Math.floorMod(bar.selected()+((edges&1)!=0?-1:1),9));
-                else if((edges&4)!=0)action=GuestActions.Request.simple(GuestActions.Kind.DROP);
-                else if((edges&16)!=0)action=nativeWorld.useAction(view);
+            if(input!=null){
+                var session=connectionProbe.live();var view=session.view();int edges=pad.takeEdges();
+                var bar=session.hotbar();GuestActions.Request action=null;
+                if((edges&32)!=0){if(storageCursor>=9)closeStorage();else if(session.inventory()!=null){storageCursor=9;session.clearMotion();session.inventoryCursor(storageCursor);}edges=0;}
+                if(storageCursor>=9){
+                    session.suspendLocomotion();
+                    if((edges&64)!=0){closeStorage();edges=0;pad.suspend();}
+                    else{
+                        int dx=((edges&256)!=0?1:0)-((edges&128)!=0?1:0),dy=((edges&4)!=0?1:0)-((edges&512)!=0?1:0);
+                        storageCursor=GuestInventory.navigate(storageCursor,dx,dy);session.inventoryCursor(storageCursor);
+                        if((edges&1024)!=0)action=GuestActions.Request.swapStorage(storageCursor);
+                        else if(bar!=null&&(edges&3)!=0)action=GuestActions.Request.select(Math.floorMod(bar.selected()+((edges&1)!=0?-1:1),9));
+                    }
+                }else if((edges&32)==0){
+                    var step=nativeWorld.planMove(view,input);if(step!=null)session.offerMotion(step);
+                    session.holdCombat(pad.attackHeld());
+                    if(bar!=null&&(edges&3)!=0)action=GuestActions.Request.select(Math.floorMod(bar.selected()+((edges&1)!=0?-1:1),9));
+                    else if((edges&4)!=0)action=GuestActions.Request.simple(GuestActions.Kind.DROP);
+                    else if((edges&16)!=0)action=nativeWorld.useAction(view);
+                }
                 if(action!=null)session.offerAction(action);
             }
             else suspendPending();
@@ -258,6 +275,11 @@ final class SingleClientBootstrap {
         private net.minecraft.world.entity.Mob testMob;
         private float testMobHealth;
         private long combatCheck;
+        private java.util.concurrent.CompletableFuture<Integer> storageFixture;
+        private java.util.concurrent.CompletableFuture<Boolean> storageObserved;
+        private int storagePhase,hostStorage;
+        private java.util.concurrent.CompletableFuture<Boolean> storageSent;
+        private long storageCheck;
         private void prepareInventory(Minecraft c,int entity){
             var server=c.getSingleplayerServer();var owner=c.player.getUUID();inventoryFixture=new java.util.concurrent.CompletableFuture<>();
             server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
@@ -298,6 +320,17 @@ final class SingleClientBootstrap {
                 if(!level.addFreshEntity(mob))throw new IllegalStateException("Cow admission failed");
                 combatFixture.complete(mob);
             }catch(Exception e){combatFixture.completeExceptionally(e);}});
+        }
+        private void prepareStorage(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();var owner=c.player.getUUID();storageFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{
+                var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                if(p1==null||p1==p2||server.isPublished())throw new IllegalStateException("Storage fixture unavailable");
+                hostStorage=p1.getInventory().getItem(9).getCount();
+                p2.getInventory().setItem(9,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT,4));
+                p2.getInventory().setItem(3,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE,2));
+                p2.inventoryMenu.broadcastChanges();storageFixture.complete(4);
+            }catch(Exception e){storageFixture.completeExceptionally(e);}});
         }
         private void sampleMotion(Minecraft c,int entity){
             var server=c.getSingleplayerServer();var hostId=c.player.getUUID();
@@ -495,7 +528,36 @@ final class SingleClientBootstrap {
                             if(hurt){
                                 session.holdCombat(false);
                                 org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 vanilla mob attack verified: server cow health decreased");
-                                closeSplit();connectionProbe.stop();next(6,30);
+                                prepareStorage(c,session.view().state().entityId());next(11,40);
+                            }
+                        }
+                    }
+                    case 11 -> {
+                        if(!liveReady(c)){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();var inv=session.inventory();var bar=session.hotbar();
+                        if(!storageFixture.isDone()||inv==null||bar==null)return;
+                        storageFixture.join();session.inventoryCursor(9);
+                        if(storagePhase==0&&inv.count(9)==4&&bar.count(3)==2&&bar.selected()==3){
+                            if(storageSent==null)storageSent=session.offerTrackedAction(GuestActions.Request.swapStorage(9));
+                            if(storageSent!=null&&storageSent.isDone()){boolean sent=storageSent.join();storageSent=null;if(sent){storagePhase=1;org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest storage swap dispatched");}}
+                        }
+                        if(storagePhase==1){
+                            if(storageObserved==null&&System.nanoTime()-storageCheck>250_000_000L){
+                                storageCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();storageObserved=answer;
+                                var server=c.getSingleplayerServer();var owner=c.player.getUUID();int entity=session.view().state().entityId();
+                                server.execute(()->{try{
+                                    var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                                    if(p1==null||p1.getInventory().getItem(9).getCount()!=hostStorage||p1.getInventory().getSelectedSlot()!=hostSlot||p1.getInventory().getItem(3).getCount()!=hostCount)throw new IllegalStateException("P1 inventory changed during swap");
+                                    var a=p2.getInventory().getItem(9);var b=p2.getInventory().getItem(3);
+                                    answer.complete(a.is(net.minecraft.world.item.Items.COBBLESTONE)&&a.getCount()==2&&b.is(net.minecraft.world.item.Items.DIRT)&&b.getCount()==4);
+                                }catch(Exception e){answer.completeExceptionally(e);}});
+                            }
+                            if(storageObserved!=null&&storageObserved.isDone()){
+                                boolean ok=storageObserved.join();storageObserved=null;
+                                if(ok&&inv.count(9)==2&&bar.count(3)==4&&session.inventoryPanel()!=null){
+                                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 real storage/hotbar swap verified: server item types and guest counts synchronized, P1 unchanged");
+                                    session.inventoryCursor(-1);closeSplit();connectionProbe.stop();next(6,30);
+                                }
                             }
                         }
                     }
@@ -503,7 +565,7 @@ final class SingleClientBootstrap {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

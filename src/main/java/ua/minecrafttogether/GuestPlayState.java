@@ -42,7 +42,8 @@ final class GuestPlayState {
         if(stack.isEmpty())inventory.remove(index);else inventory.put(index,stack.copy());
         return true;
     }
-    boolean menuHotbar(int index,ItemStack stack){return index>=36&&index<=44?inventory(index-36,stack):true;}
+    boolean menuHotbar(int index,ItemStack stack){int mapped=GuestInventory.inventoryIndex(index);return mapped<0||inventory(mapped,stack);}
+    GuestInventory.Snapshot inventoryView(){var counts=new ArrayList<Integer>(36);for(int i=0;i<36;i++){var stack=inventory.get(i);counts.add(stack==null?0:Math.min(999,stack.getCount()));}return new GuestInventory.Snapshot(counts);}
     GuestActions.Hotbar hotbar(){
         var counts=new ArrayList<Integer>(9);
         for(int i=0;i<9;i++){var stack=inventory.get(i);counts.add(stack==null?0:Math.min(999,stack.getCount()));}
