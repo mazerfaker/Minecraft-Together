@@ -34,6 +34,8 @@ final class NativeGuestWorld implements AutoCloseable {
     private boolean closed;
     private int gpuPixels;
     int gpuPixels(){return gpuPixels;}
+    int revision(){return imports+blockUpdates+lightUpdates+unloads;}
+    private int unloads;
     NativeGuestWorld(Minecraft c,GuestLiveSession session,GuestNativeSeed seed,LocalGuestProfile profile)throws Exception{
         if(!c.isSameThread())throw new IllegalStateException("Wrong thread");
         client=c;this.session=session;
@@ -63,7 +65,7 @@ final class NativeGuestWorld implements AutoCloseable {
         int x=((int)Math.floor(pos.x))>>4,z=((int)Math.floor(pos.z))>>4;
         if(x!=centerX||z!=centerZ){
             centerX=x;centerZ=z;cache.updateViewCenter(x,z);
-            for(var it=loaded.iterator();it.hasNext();){var p=it.next();if(Math.abs((long)p.x()-x)>5||Math.abs((long)p.z()-z)>5){cache.drop(p);it.remove();}}
+            for(var it=loaded.iterator();it.hasNext();){var p=it.next();if(Math.abs((long)p.x()-x)>5||Math.abs((long)p.z()-z)>5){cache.drop(p);it.remove();unloads++;}}
         }
         int chunks=0;
         for(int i=0;i<256&&chunks<6;i++){
@@ -83,7 +85,7 @@ final class NativeGuestWorld implements AutoCloseable {
                     light(c.light());
                 }finally{buf.release();}
             }else if(event instanceof NativeTerrainBridge.Forget drop){
-                var p=new ChunkPos(drop.x(),drop.z());cache.drop(p);loaded.remove(p);
+                var p=new ChunkPos(drop.x(),drop.z());cache.drop(p);loaded.remove(p);unloads++;
             }else if(event instanceof NativeTerrainBridge.Block b){
                 var p=b.pos();var chunk=cache.getChunk(p.getX()>>4,p.getZ()>>4,ChunkStatus.FULL,false);
                 if(chunk!=null&&!level.isOutsideBuildHeight(p)){
@@ -140,6 +142,36 @@ final class NativeGuestWorld implements AutoCloseable {
             }
         }
         return 0;
+    }
+    List<LiveSplitRenderer.SectionMesh> buildVisibleMeshes(int x,int y,int z){
+        var sections=new ArrayList<SectionPos>();
+        for(var p:loaded){
+            if(Math.abs((long)p.x()-x)>2||Math.abs((long)p.z()-z)>2)continue;
+            var chunk=level.getChunkSource().getChunk(p.x(),p.z(),ChunkStatus.FULL,false);
+            if(chunk==null)continue;
+            for(int i=0;i<chunk.getSectionsCount();i++){
+                int sy=level.getMinSectionY()+i;
+                if(Math.abs((long)sy-y)<=2&&!chunk.getSection(i).hasOnlyAir())sections.add(SectionPos.of(p.x(),sy,p.z()));
+            }
+        }
+        sections.sort(Comparator.comparingLong(s->(long)(s.x()-x)*(s.x()-x)+(long)(s.y()-y)*(s.y()-y)+(long)(s.z()-z)*(s.z()-z)));
+        var meshes=new ArrayList<LiveSplitRenderer.SectionMesh>();
+        var model=client.getModelManager();
+        var compiler=new SectionCompiler(true,true,model.getBlockStateModelSet(),model.getFluidStateModelSet(),client.getBlockColors(),client.getBlockEntityRenderDispatcher());
+        var regions=new RenderRegionCache();
+        try(var pack=new SectionBufferBuilderPack()){
+            for(var section:sections.subList(0,Math.min(20,sections.size()))){
+                var region=regions.createRegion(level,section.asLong());if(region==null)continue;
+                var results=compiler.compile(section,region,VertexSorting.DISTANCE_TO_ORIGIN,pack);
+                try{
+                    for(var entry:results.renderedLayers.entrySet()){
+                        if(entry.getKey()==ChunkSectionLayer.TRANSLUCENT)continue;
+                        var m=LiveSplitRenderer.upload(section,entry.getValue());if(m!=null)meshes.add(m);
+                    }
+                }finally{results.release();pack.clearAll();}
+            }
+            return meshes;
+        }catch(RuntimeException|Error e){meshes.forEach(LiveSplitRenderer.SectionMesh::close);throw e;}
     }
     BlockPos testSample(){
         if(loaded.isEmpty())return null;

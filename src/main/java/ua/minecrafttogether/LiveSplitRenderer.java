@@ -1,0 +1,178 @@
+package ua.minecrafttogether;
+
+import java.nio.*;
+import java.util.*;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.pipeline.*;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.blaze3d.vertex.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.resources.Identifier;
+import net.minecraft.core.SectionPos;
+import org.joml.Matrix4f;
+import org.lwjgl.system.MemoryStack;
+
+/** Experimental post-world compositor. Main frame is fitted, not independently reprojected.
+ * P2 renders nearby real vanilla solid/cutout section meshes using its own perspective.
+ * No world singleton swaps, no synchronous readback during normal play.
+ */
+final class LiveSplitRenderer implements AutoCloseable {
+    private final NativeGuestWorld world;
+    private final List<SectionMesh> meshes=new ArrayList<>();
+    private final Map<VertexFormat,RenderPipeline> terrainPipelines=new HashMap<>();
+    private TextureTarget guestTarget,composite;
+    private GpuBuffer quad;
+    private RenderPipeline blit;
+    private long lastBuild=Long.MIN_VALUE;
+    private int revision=-1;
+    private int builtX=Integer.MIN_VALUE,builtY,builtZ;
+    private int frames,verticalVerified,horizontalVerified;
+    private boolean closed;
+    private static final int SKY=0xFF87ACD0, BORDER=0xFF18181C;
+    LiveSplitRenderer(NativeGuestWorld world){this.world=world;}
+    int frames(){return frames;}
+    boolean verifiedBoth(){return verticalVerified>0&&horizontalVerified>0;}
+    record SectionMesh(SectionPos section,VertexFormat format,GpuBuffer vertex,GpuBuffer index,GpuBuffer uniform,int indices) implements AutoCloseable {
+        @Override public void close(){try{vertex.close();}finally{try{index.close();}finally{uniform.close();}}}
+    }
+    static SectionMesh upload(SectionPos section,MeshData mesh){
+        var state=mesh.drawState();int n=state.vertexCount(),count=state.indexCount();
+        if(n<4||n%4!=0||count!=n/4*6||n>262144)return null;
+        var device=RenderSystem.getDevice();
+        var index=ByteBuffer.allocateDirect(count*4).order(ByteOrder.nativeOrder());
+        for(int i=0;i<n;i+=4)index.putInt(i).putInt(i+1).putInt(i+2).putInt(i+2).putInt(i+3).putInt(i);
+        index.flip();
+        GpuBuffer v=null,b=null,u=null;
+        try{
+            v=device.createBuffer(()->"MCT P2 mesh",GpuBuffer.USAGE_VERTEX,mesh.vertexBuffer().duplicate());
+            b=device.createBuffer(()->"MCT P2 indices",GpuBuffer.USAGE_INDEX,index);
+            u=device.createBuffer(()->"MCT P2 MVP",GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_COPY_DST,64L);
+            return new SectionMesh(section,state.format(),v,b,u,count);
+        }catch(RuntimeException|Error e){if(u!=null)u.close();if(b!=null)b.close();if(v!=null)v.close();throw e;}
+    }
+    private void rebuild(GuestLiveSession.View view){
+        var pos=view.state().pose().position();
+        int x=((int)Math.floor(pos.x))>>4,y=((int)Math.floor(pos.y))>>4,z=((int)Math.floor(pos.z))>>4;
+        int rev=world.revision();long now=System.nanoTime();
+        if(!meshes.isEmpty()&&rev==revision&&x==builtX&&y==builtY&&z==builtZ)return;
+        if(lastBuild!=Long.MIN_VALUE&&now-lastBuild<1_000_000_000L)return;
+        lastBuild=now;
+        var fresh=world.buildVisibleMeshes(x,y,z);
+        if(fresh.isEmpty())return;
+        meshes.forEach(SectionMesh::close);meshes.clear();meshes.addAll(fresh);
+        revision=rev;builtX=x;builtY=y;builtZ=z;
+    }
+    private void targets(int w,int h,int gw,int gh){
+        if(composite==null)composite=new TextureTarget("MCT split composite",w,h,false);
+        else if(composite.width!=w||composite.height!=h)composite.resize(w,h);
+        if(guestTarget==null)guestTarget=new TextureTarget("MCT live guest view",gw,gh,true);
+        else if(guestTarget.width!=gw||guestTarget.height!=gh)guestTarget.resize(gw,gh);
+        if(quad==null){
+            var b=ByteBuffer.allocateDirect(6*20).order(ByteOrder.nativeOrder());
+            for(float v:new float[]{-1,-1,0,0,0, 1,-1,0,1,0, 1,1,0,1,1, -1,-1,0,0,0, 1,1,0,1,1, -1,1,0,0,1})b.putFloat(v);
+            b.flip();
+            quad=RenderSystem.getDevice().createBuffer(()->"MCT split quad",GpuBuffer.USAGE_VERTEX,b);
+            var id=Identifier.fromNamespaceAndPath("minecraft_together","core/split_composite");
+            blit=RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("minecraft_together","pipeline/split_composite"))
+                .withVertexShader(id).withFragmentShader(id).withVertexFormat(DefaultVertexFormat.POSITION_TEX,VertexFormat.Mode.TRIANGLES)
+                .withSampler("Sampler0").withCull(false).withDepthStencilState(Optional.empty()).build();
+        }
+    }
+    private void drawGuest(Minecraft c,GuestLiveSession.View view){
+        var device=RenderSystem.getDevice();var encoder=device.createCommandEncoder();
+        var atlas=c.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
+        var camera=view.frame();
+        double yaw=Math.toRadians(camera.yaw()),pitch=Math.toRadians(camera.pitch());
+        float dx=(float)(-Math.sin(yaw)*Math.cos(pitch)),dy=(float)-Math.sin(pitch),dz=(float)(Math.cos(yaw)*Math.cos(pitch));
+        // Use section-relative eye positions to preserve precision far from spawn.
+        try(var stack=MemoryStack.stackPush()){
+            var bytes=stack.malloc(64);
+            for(var m:meshes){
+                float x=(float)(camera.x()-m.section().x()*16.0),y=(float)(camera.y()-m.section().y()*16.0),z=(float)(camera.z()-m.section().z()*16.0);
+                var matrix=new Matrix4f().setPerspective((float)Math.toRadians(70),(float)guestTarget.width/guestTarget.height,.05f,96f,device.isZZeroToOne())
+                    .lookAt(x,y,z,x+dx,y+dy,z+dz,0,1,0);
+                if(!matrix.isFinite())throw new IllegalStateException("Guest camera matrix");
+                matrix.get(bytes);bytes.position(0).limit(64);
+                encoder.writeToBuffer(m.uniform().slice(),bytes);
+            }
+        }
+        try(var pass=encoder.createRenderPass(()->"MCT live P2 terrain",guestTarget.getColorTextureView(),OptionalInt.of(SKY),guestTarget.getDepthTextureView(),OptionalDouble.of(1))){
+            for(var m:meshes){
+                pass.setPipeline(terrainPipelines.computeIfAbsent(m.format(),NativeTerrainDrawProbe::pipeline));
+                pass.setUniform("GuestView",m.uniform());
+                pass.bindTexture("Sampler0",atlas.getTextureView(),atlas.getSampler());
+                pass.setVertexBuffer(0,m.vertex());pass.setIndexBuffer(m.index(),VertexFormat.IndexType.INT);
+                pass.drawIndexed(0,0,m.indices(),1);
+            }
+        }
+    }
+    private static ViewportManager.Rect fit(ViewportManager.Rect r,int w,int h){
+        double s=Math.min((double)r.width()/w,(double)r.height()/h);
+        int a=Math.max(1,(int)(w*s)),b=Math.max(1,(int)(h*s));
+        return new ViewportManager.Rect(r.x()+(r.width()-a)/2,r.y()+(r.height()-b)/2,a,b);
+    }
+    private void tile(com.mojang.blaze3d.systems.RenderPass pass,com.mojang.blaze3d.textures.GpuTextureView source,ViewportManager.Rect r,int height){
+        pass.setPipeline(blit);pass.setViewport(r.x(),height-r.y()-r.height(),r.width(),r.height());
+        pass.bindTexture("Sampler0",source,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+        pass.setVertexBuffer(0,quad);pass.draw(0,6);
+    }
+    void render(Minecraft c,GuestLiveSession.View view,boolean vertical,boolean smoke){
+        if(closed||view==null||!c.isSameThread())return;
+        var main=c.getMainRenderTarget();int w=main.width,h=main.height;
+        if(w<32||h<32)return;
+        rebuild(view);if(meshes.isEmpty())return;
+        var screen=new ViewportManager.Rect(0,0,w,h);
+        var layout=vertical?ViewportManager.Layout.VERTICAL:ViewportManager.Layout.HORIZONTAL;
+        var p1=fit(ViewportManager.calculate(screen,layout,1,2),w,h);
+        var p2=ViewportManager.calculate(screen,layout,2,2);
+        double scale=Math.min(1,640.0/Math.max(p2.width(),p2.height()));
+        targets(w,h,Math.max(1,(int)(p2.width()*scale)),Math.max(1,(int)(p2.height()*scale)));
+        drawGuest(c,view);
+        var encoder=RenderSystem.getDevice().createCommandEncoder();
+        // Never sample a texture attached to the current pass.
+        try(var pass=encoder.createRenderPass(()->"MCT split composition",composite.getColorTextureView(),OptionalInt.of(BORDER))){
+            tile(pass,main.getColorTextureView(),p1,h);
+            tile(pass,guestTarget.getColorTextureView(),p2,h);
+        }
+        if(smoke&&frames>=3&&(vertical?verticalVerified==0:horizontalVerified==0)){
+            if(verifyPixels(composite,p2,guestTarget,vertical)){
+                if(vertical)verticalVerified++;else horizontalVerified++;
+            }
+        }
+        try(var pass=encoder.createRenderPass(()->"MCT split present",main.getColorTextureView(),OptionalInt.empty())){
+            tile(pass,composite.getColorTextureView(),screen,h);
+        }
+        frames++;
+    }
+    private static boolean verifyPixels(TextureTarget composed,ViewportManager.Rect area,TextureTarget guest,boolean vertical){
+        var device=RenderSystem.getDevice();var enc=device.createCommandEncoder();
+        int gw=guest.width,gh=guest.height;
+        try(var read=device.createBuffer(()->"MCT guest perspective readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,(long)gw*gh*4)){
+            enc.copyTextureToBuffer(guest.getColorTexture(),read,0,()->{},0);
+            try(var fence=enc.createFence()){if(!fence.awaitCompletion(5000))throw new IllegalStateException("Perspective readback timeout");}
+            int count=0;
+            try(var map=enc.mapBuffer(read,true,false)){
+                var b=map.data();for(int i=0;i<gw*gh;i++){int p=i*4;if((b.get(p)&255)!=0x87||(b.get(p+1)&255)!=0xAC||(b.get(p+2)&255)!=0xD0)count++;}
+            }
+            if(count<64)return false;
+            // Verify separator remains clear and P2 content is present in actual composite.
+            int x=vertical?area.x()-1:composed.width/2;
+            int y=vertical?composed.height/2:composed.height-area.y();
+            try(var pixel=device.createBuffer(()->"MCT separator readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,4L)){
+                enc.copyTextureToBuffer(composed.getColorTexture(),pixel,0,()->{},0,x,y,1,1);
+                try(var fence=enc.createFence()){if(!fence.awaitCompletion(5000))throw new IllegalStateException("Divider readback timeout");}
+                try(var map=enc.mapBuffer(pixel,true,false)){
+                    var b=map.data();if((b.get(0)&255)!=0x18||(b.get(1)&255)!=0x18||(b.get(2)&255)!=0x1C)throw new IllegalStateException("Split separator overwritten");
+                }
+            }
+            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Live perspective split {}: {} terrain pixels, separator verified",vertical?"VERTICAL":"HORIZONTAL",count);
+            return true;
+        }
+    }
+    @Override public void close(){
+        if(closed)return;closed=true;meshes.forEach(SectionMesh::close);meshes.clear();
+        if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
+    }
+}

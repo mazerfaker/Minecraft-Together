@@ -31,7 +31,10 @@ final class SingleClientBootstrap {
     private RuntimeSmoke smoke;
     private NativeGuestWorld nativeWorld;
     private String nativeError;
-    private void closeNative(){if(nativeWorld!=null){try{nativeWorld.close();}finally{nativeWorld=null;}}}
+    private LiveSplitRenderer split;
+    private boolean splitEnabled,splitVertical=true,layoutPressed,splitPressed;
+    private void closeSplit(){if(split!=null){try{split.close();}finally{split=null;}}splitEnabled=false;}
+    private void closeNative(){closeSplit();if(nativeWorld!=null){try{nativeWorld.close();}finally{nativeWorld=null;}}}
     private boolean smokeChecked;
     private String connectionStatus(){return connectionStatus;}
     private boolean liveReady(Minecraft c){return connectionProbe!=null&&connectionProbe.live().view()!=null&&local(c)&&!c.getSingleplayerServer().isPublished();}
@@ -46,6 +49,7 @@ final class SingleClientBootstrap {
             }
         });
         TickEvent.ClientTickEvent.Post.BUS.addListener(e->tick(Minecraft.getInstance()));
+        TickEvent.RenderTickEvent.Post.BUS.addListener(e->renderSplit(Minecraft.getInstance()));
         net.minecraftforge.event.GameShuttingDownEvent.BUS.addListener(e->resetConnection());
     }
     private boolean local(Minecraft c){return c.player!=null&&c.level!=null&&c.getSingleplayerServer()!=null;}
@@ -159,7 +163,7 @@ final class SingleClientBootstrap {
         c.setScreen(new LocalGuestScreen(c.screen,guest==null?"Player2":guest.name(),host,value->{
             try{if(connectionProbe!=null)return false;var next=LocalGuestProfile.select(value,host,guest);next.save(file);guest=next;seat.reset();bindWorld(c);resetConnection();probeStatus="local_probe_idle";diagnosticView=null;return true;}
             catch(Exception ex){return false;}
-        },()->probe(c),this::status,()->probeConnection(c),this::connectionStatus,() -> liveReady(c),()->{if(liveReady(c)){var session=connectionProbe.live();c.setScreen(new GuestPreviewScreen(c.screen,session::view));}}));
+        },()->probe(c),this::status,()->probeConnection(c),this::connectionStatus,() -> liveReady(c),()->{if(liveReady(c)){splitEnabled=true;splitVertical=true;c.setScreen(null);}}));
     }
     private void updateNative(Minecraft c){
         if(!liveReady(c)){closeNative();return;}
@@ -177,12 +181,24 @@ final class SingleClientBootstrap {
             closeNative();connectionProbe.stop();
         }
     }
+    private void renderSplit(Minecraft c){
+        if(!splitEnabled||nativeWorld==null||!liveReady(c)||c.screen!=null)return;
+        try{
+            if(split==null)split=new LiveSplitRenderer(nativeWorld);
+            split.render(c,connectionProbe.live().view(),splitVertical,smoke!=null);
+        }catch(RuntimeException|LinkageError e){nativeError=e.toString();org.slf4j.LoggerFactory.getLogger("Minecraft Together").error("[MCT-SC] Split compositor failed",e);closeSplit();}
+    }
     private void tick(Minecraft c){
         bindWorld(c);pollConnection(c);updateNative(c);
         if(!smokeChecked){smokeChecked=true;smoke=createSmoke(c);}
         if(smoke!=null){smoke.tick(c);return;}
         if(seat.phase()==LocalSeatLifecycle.Phase.CHECKING&&System.nanoTime()>=deadline){seat.reset();seat.bind(worldToken,guest);probeStatus="local_probe_timeout";diagnosticView=null;resetConnection();}
         if(!local(c)||c.screen!=null){armed=false;return;}
+        boolean toggle=GLFW.glfwGetKey(c.getWindow().handle(),GLFW.GLFW_KEY_F6)==GLFW.GLFW_PRESS;
+        boolean layout=GLFW.glfwGetKey(c.getWindow().handle(),GLFW.GLFW_KEY_F7)==GLFW.GLFW_PRESS;
+        if(toggle&&!splitPressed&&liveReady(c)){if(splitEnabled)closeSplit();else splitEnabled=true;}
+        if(layout&&!layoutPressed&&splitEnabled)splitVertical=!splitVertical;
+        splitPressed=toggle;layoutPressed=layout;
         int mask=0;
         try(var stack=MemoryStack.stackPush()){
             var state=GLFWGamepadState.malloc(stack);
@@ -273,16 +289,17 @@ final class SingleClientBootstrap {
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native terrain mesh: {} vertices, {} imported chunks, {} light updates",vertices,nativeWorld.imports(),nativeWorld.lightUpdates());
                         }
                         if(serverChange.isDone()&&!serverChange.join()){fail(c,"Server block change rejected");return;}
-                        if(serverChange.isDone()&&nativeWorld.blockUpdates()>deltaBaseline&&nativeWorld.blockAt(changed).equals(expectedChange)&&System.nanoTime()-liveSince>=java.util.concurrent.TimeUnit.SECONDS.toNanos(12)&&view.sequence()>=firstSequence+3){
+                        if(changed!=null){splitEnabled=true;if(split!=null&&split.frames()>=8)splitVertical=false;}
+                        if(serverChange.isDone()&&nativeWorld.blockUpdates()>deltaBaseline&&nativeWorld.blockAt(changed).equals(expectedChange)&&System.nanoTime()-liveSince>=java.util.concurrent.TimeUnit.SECONDS.toNanos(12)&&view.sequence()>=firstSequence+3&&split!=null&&split.verifiedBoth()){
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real server block delta reached persistent native guest world");
-                            connectionProbe.stop();next(6,30);
+                            closeSplit();connectionProbe.stop();next(6,30);
                         }
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback and server block delta, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts and server block delta, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

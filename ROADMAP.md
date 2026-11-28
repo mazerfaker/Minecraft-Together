@@ -35,3 +35,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.12 Windows CI passed 1853 assertions; runtime still running at sc.dev.13 commit.
 - sc.dev.13 experimental textured offscreen draw/readback, runtime gate retained; native full renderer/compositor and independent control still pending.
+
+- sc.dev.13.1 both CI gates verified; actual textured GPU terrain rasterization (2566 pixels).
+- sc.dev.14 experimental live P2 perspective and two-layout pre-present compositor; CI pending. P1 still fitted full frame, no P2 input/entities/HUD/full shading. Next independent controls and native camera/projection quality, then inventory/HUD and performance.

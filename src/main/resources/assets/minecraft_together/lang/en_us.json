@@ -121,7 +121,7 @@
   "minecraft_together.local_configuration_timeout": "Configuration timed out.",
   "minecraft_together.local_play_verified": "P2 admission and chunks verified; guest closed.",
   "minecraft_together.local_play_incomplete": "PLAY not verified. See latest.log.",
-  "minecraft_together.preview_button": "Live P2 preview (test)",
+  "minecraft_together.preview_button": "Split Screen (test) — F6 / F7",
   "minecraft_together.preview_title": "P2 diagnostic preview",
   "minecraft_together.preview_layout": "Change layout",
   "minecraft_together.preview_p2": "P2 — world blocks",

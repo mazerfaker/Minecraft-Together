@@ -20,7 +20,7 @@ import org.lwjgl.system.MemoryStack;
  */
 final class NativeTerrainDrawProbe {
     private static final int SIZE=128;
-    private static RenderPipeline pipeline(VertexFormat format){
+    static RenderPipeline pipeline(VertexFormat format){
         return RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("minecraft_together","pipeline/guest_terrain_probe"))
             .withVertexShader(Identifier.fromNamespaceAndPath("minecraft_together","core/guest_terrain_probe"))

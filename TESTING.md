@@ -156,3 +156,6 @@ Mandatory smoke requires the previous terrain streaming/delta criteria plus actu
 
 ### sc.dev.13.1
 Correct namespace for pipeline and shaders using Identifier.fromNamespaceAndPath. Prior runtime reached native world and chunk isolation but failed before draw; do not count this as a GPU pass. Retain >=64 drawn and clear pixels and all previous smoke gates.
+
+## sc.dev.14
+Runtime must additionally render real guest perspective terrain with live pose and private targets in both vertical and horizontal layouts at Forge pre-present Post render tick, non-sky guest pixels >=64 and divider readback exact; previous top-down GPU probe and server delta/cleanup tests retained. CI readback only; regular gameplay never maps GPU pixels. For manual disposable world: save profile, detached test, connect P2, click Split Screen (test), F7 change layout, F6 disable/enable; P1 frame fit/letterbox, P2 limited geometry, no P2 controls. No full native renderer or independent HUD.

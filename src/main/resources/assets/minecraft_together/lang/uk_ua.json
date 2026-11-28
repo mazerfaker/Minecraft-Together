@@ -121,7 +121,7 @@
   "minecraft_together.local_configuration_timeout": "Час очікування конфігурації вичерпано.",
   "minecraft_together.local_play_verified": "Вхід і чанки P2 перевірено; P2 відключено.",
   "minecraft_together.local_play_incomplete": "PLAY не підтверджено. Див. latest.log.",
-  "minecraft_together.preview_button": "Живий перегляд P2 (тест)",
+  "minecraft_together.preview_button": "Split Screen (тест) — F6 / F7",
   "minecraft_together.preview_title": "Діагностичний перегляд P2",
   "minecraft_together.preview_layout": "Змінити розташування",
   "minecraft_together.preview_p2": "P2 — блоки світу",

@@ -78,3 +78,9 @@
 - Use explicit Identifier namespace/path for custom pipeline and vertex/fragment shader; String overload prepends minecraft namespace and caused IdentifierException before drawing in sc.dev.13 runtime.
 - Correct CI simulation distance to valid minimum 5.
 - Keep strict readback and server delta smoke requirements. dev.13 Windows CI passed 1853 assertions; real draw was blocked by identifier error; hotfix pending.
+
+## v0.3.0-sc.dev.14 — Live perspective split prototype
+- Verified previous actual GPU terrain rasterization.
+- New bounded cached P2 GPU mesh renderer, actual perspective pose, private color/depth target and two-pass compositor before presentation.
+- F6 toggle and F7 layout; both orientations mandatory CI pixel checks; resource cleanup on exit.
+- P1 fit, limited P2 terrain only, no controls/full renderer. CI pending.
