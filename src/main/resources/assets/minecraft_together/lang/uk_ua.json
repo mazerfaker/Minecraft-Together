@@ -1,5 +1,12 @@
 {
   "minecraft_together.windowed": "Minecraft Together: вийдіть із повноекранного режиму (F11).",
   "minecraft_together.layout_unavailable": "Minecraft Together: режим недоступний. Перевірте монітори або вийдіть із повноекранного режиму (F11).",
-  "minecraft_together.display_disconnected": "Minecraft Together: монітор від’єднано, вікно відновлено."
+  "minecraft_together.display_disconnected": "Minecraft Together: монітор від’єднано, вікно відновлено.",
+  "minecraft_together.session_active": "Локальна кооперативна сесія вже активна.",
+  "minecraft_together.open_lan_first": "Відкрийте цей світ для LAN перед запуском другого гравця.",
+  "minecraft_together.launch_started": "Запуск другого гравця через налаштований лаунчер.",
+  "minecraft_together.launch_failed": "Не вдалося запустити або підключити P2. Перевірте minecraft-together-launch.txt та журнал.",
+  "minecraft_together.guest_joined": "Другий гравець приєднався до локальної сесії.",
+  "minecraft_together.guest_left": "Другий гравець залишив локальну сесію.",
+  "minecraft_together.launch_timeout": "Другий гравець не приєднався протягом трьох хвилин."
 }

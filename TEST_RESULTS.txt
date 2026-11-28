@@ -1,1 +1,1 @@
-dev.2: Windows CI run 46124133137 passed, 378 pure Java assertions. dev.3: CI pending; gameplay untested.
+dev.3: Windows CI run 46124502886 passed, 396 assertions, runtime JAR verified. dev.4: CI pending; gameplay untested.

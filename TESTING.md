@@ -1,16 +1,19 @@
-# Test evidence — v0.1.0-dev.3
+# Test evidence — v0.1.0-dev.4
+
+## Confirmed dev.3 CI
+Run https://github.com/mazerfaker/Minecraft-Together/actions/runs/46124502886 passed: 396 assertions, remapJar, runtime JAR entry checks, checksums and artifact upload. No gameplay tests.
 
 ## Confirmed dev.2 CI
-Windows build run https://github.com/mazerfaker/Minecraft-Together/actions/runs/46124133137 completed successfully: compileJava, remapJar, 378 pure Java assertions, packaging and artifact upload. No Minecraft gameplay test. Node 20 action warnings addressed by dev.3; new CI pending.
+Windows build run https://github.com/mazerfaker/Minecraft-Together/actions/runs/46124133137 completed successfully: compileJava, remapJar, 378 pure Java assertions, packaging and artifact upload. No Minecraft gameplay test. Node 20 action warnings addressed by dev.3; dev.3 CI passed.
 
-## dev.3 changes awaiting CI
+## dev.3 checks completed in CI
 Regression checks for right-side monitor coordinates and invalid controller axis values. CI verifies runtime JAR entries and packages SHA256SUMS.txt.
 ## Executed locally
 Java 21 `javac` and `java` against the dependency-free geometry/profile classes and PrototypeTest. 378 assertions passed: resolutions, odd dimensions, negative monitor origins, divider gaps, no overlap, layout cycling, invalid player/port/controller and config persistence. Additional tests cover distinct monitor assignment, missing/duplicate displays, dual layout geometry and profile parsing. These are not Minecraft integration tests.
 
 Reproduce (from root, shell):
 ```
-javac -d /tmp/mct-test src/main/java/ua/minecrafttogether/ViewportManager.java src/main/java/ua/minecrafttogether/LocalProfile.java src/main/java/ua/minecrafttogether/ControllerAxes.java src/test/java/ua/minecrafttogether/PrototypeTest.java
+javac -d /tmp/mct-test src/main/java/ua/minecrafttogether/ViewportManager.java src/main/java/ua/minecrafttogether/LocalProfile.java src/main/java/ua/minecrafttogether/ControllerAxes.java src/main/java/ua/minecrafttogether/SessionTicket.java src/main/java/ua/minecrafttogether/LocalSessionManager.java src/test/java/ua/minecrafttogether/PrototypeTest.java
 java -cp /tmp/mct-test ua.minecrafttogether.PrototypeTest
 ```
 Or `gradle prototypeTest` after dependencies are available.
@@ -21,7 +24,7 @@ No local Gradle/Fabric build environment, Windows GPU/controller gameplay runtim
 ## Windows acceptance matrix (all pending)
 | ID | Scenario | Pass condition |
 |---|---|---|
-| B01 | CI clean build (dev.2 passed; dev.3 pending) | remapped jar and pure tests success; uploaded artifacts |
+| B01 | CI clean build (dev.2 and dev.3 passed; dev.4 pending) | remapped jar and pure tests success; uploaded artifacts |
 | R01 | Two authorized clients, LAN | two separate player identities on same server |
 | R02 | 1080p horizontal/vertical, odd resolution, 125% scaling | correct layout; independent rendering and HUD; no clipping |
 | R03 | Gamepad P2 while P1 has focus | simultaneous movement and rotation; no stuck input |
@@ -37,3 +40,6 @@ No local Gradle/Fabric build environment, Windows GPU/controller gameplay runtim
 | R11 | Dual Monitor swap, only one monitor, unplug and reconnect | correct assignment, unavailable mode skipped/reported, normal window restored on unplug, F7 reapplies |
 | R12 | TLauncher Fabric 1.21.1 with authorized profiles | same build loads, two independent sessions connect, no launcher-specific auth modifications |
 | P02 | two full-HD displays | record both FPS and frame times; compare to single-monitor split |
+
+## dev.4 session tests (CI pending)
+Pure Java checks: ticket creation/read/nonce rejection, state transitions, cleanup, invalid configuration and launcher arguments. Manual Windows acceptance: F6 with closed LAN rejected; configured P2 launcher invoked once; child JVM inherits session environment; actual LAN port used; host applies preferred layout on P2 join, restores on leave/crash; timeout if launcher does not propagate environment; no auth token copied. Test with TLauncher separately and verify F9 fallback. No automatic LAN publication.

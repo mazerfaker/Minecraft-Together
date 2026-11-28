@@ -55,6 +55,32 @@ public final class PrototypeTest {
         invalid(()->ControllerAxes.deadZone(0,1));
         invalid(()->ControllerAxes.deadZone(0,-.1f));
         invalid(()->ControllerAxes.deadZone(0,Float.NaN));
-        System.out.println("PASS: "+checks+" assertions (pure Java geometry/settings/controller-axis math only)");
+        SessionTicket ticket=SessionTicket.create(25565);
+        try {
+            check(ticket.state()==SessionTicket.State.WAITING);
+            check(ticket.canJoin());
+            check(SessionTicket.read(ticket.directory().toString(),ticket.nonce()).equals(ticket));
+            try { SessionTicket.read(ticket.directory().toString(),"wrong"); throw new AssertionError("Expected rejected nonce"); }
+            catch(IllegalArgumentException expected) { checks++; }
+            ticket.report(SessionTicket.State.JOINED);
+            check(ticket.state()==SessionTicket.State.JOINED);
+            ticket.report(SessionTicket.State.LEFT);
+            check(ticket.state()==SessionTicket.State.LEFT);
+            invalid(()->new SessionTicket(ticket.directory(),ticket.nonce(),ticket.hostPid(),0,ticket.issuedAt()));
+            invalid(()->new SessionTicket(ticket.directory(),"invalid",ticket.hostPid(),25565,ticket.issuedAt()));
+            Path cmd=Files.createTempFile("mct-command-",".txt");
+            try {
+                Path executable=Path.of(System.getProperty("java.home"),"bin",System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("win")?"java.exe":"java").toAbsolutePath();
+                Files.writeString(cmd,executable+"\n-version\n");
+                check(LocalSessionManager.readCommand(cmd).equals(java.util.List.of(executable.toString(),"-version")));
+                Files.writeString(cmd,executable+"\n--accessToken\n");
+                try { LocalSessionManager.readCommand(cmd); throw new AssertionError("Credential option accepted"); } catch(IllegalArgumentException expected) { checks++; }
+                Files.writeString(cmd,"relative.exe\n");
+                try { LocalSessionManager.readCommand(cmd); throw new AssertionError("Relative executable accepted"); } catch(IllegalArgumentException expected) { checks++; }
+            } finally { Files.deleteIfExists(cmd); }
+        } finally { ticket.close(); }
+        check(!Files.exists(ticket.directory()));
+        check(!ticket.canJoin());
+        System.out.println("PASS: "+checks+" assertions (geometry/settings/controller-axis math and local session file protocol)");
     }
 }

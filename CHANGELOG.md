@@ -1,10 +1,15 @@
 # Changelog
 
+## v0.1.0-dev.4 — Session Manager (experimental)
+- Added explicit F6 launcher invocation with validated local command configuration, no shell or credential copying.
+- Added per-launch nonce, local session ticket, actual LAN port, automatic P2 connection if launcher preserves the environment, host join/leave coordination, timeout and cleanup.
+- Retained F9 manual fallback, all display modes and prior checks. New launcher/protocol tests pending CI. Manual LAN publication remains necessary; TLauncher not validated.
+
 ## v0.1.0-dev.3 — Build Stability
 - Updated CI actions to Node 24 compatible versions; disabled checkout credential persistence.
 - Added runtime JAR content verification and SHA-256 checksums for distribution files.
 - Added controller axis sanitization (non-finite values, clamping), explicit right-side monitor test and expanded regression tests.
-- dev.3 CI and gameplay validation pending; dev.2 CI passed 378 assertions.
+- dev.3 Windows CI passed 396 assertions; runtime JAR content verified; gameplay untested.
 
 ## v0.1.0-dev.2 — Dual Monitor
 - Added third co-op layout, full monitor bounds per player, configurable display indices and F7 preferred layout.

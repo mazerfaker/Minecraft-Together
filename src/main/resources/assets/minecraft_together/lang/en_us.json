@@ -1,5 +1,12 @@
 {
   "minecraft_together.windowed": "Minecraft Together: exit fullscreen before splitting (F11).",
   "minecraft_together.layout_unavailable": "Minecraft Together: layout unavailable. Check display settings or exit fullscreen (F11).",
-  "minecraft_together.display_disconnected": "Minecraft Together: display disconnected; restored window."
+  "minecraft_together.display_disconnected": "Minecraft Together: display disconnected; restored window.",
+  "minecraft_together.session_active": "A local co-op session is already active.",
+  "minecraft_together.open_lan_first": "Open this world to LAN before launching player 2.",
+  "minecraft_together.launch_started": "Launching player 2 using the configured launcher.",
+  "minecraft_together.launch_failed": "Could not start or coordinate player 2. Check minecraft-together-launch.txt and the log.",
+  "minecraft_together.guest_joined": "Player 2 joined the managed local session.",
+  "minecraft_together.guest_left": "Player 2 left the local session.",
+  "minecraft_together.launch_timeout": "Player 2 did not join within three minutes."
 }
