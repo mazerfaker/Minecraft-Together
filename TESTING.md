@@ -198,3 +198,6 @@ The storage fixture preconditions apply to enqueue only. Consume any outstanding
 
 ## sc.dev.19.3
 Storage fixture uses gold ingot x4 in slot 9 and diamond x2 in slot 3, unrelated to drops generated earlier in the test. Require exact native pre-swap identities and counts, dispatch once, then exact authoritative server identities/counts and guest-native menu contents, and unchanged P1 slots. Natural pickups remain enabled. Stage 12 vanilla InventoryScreen extraction remains required; no changes to ordinary gameplay.
+
+## sc.dev.19.4
+Use complete vanilla screen extraction entry point with background, foreground and deferred elements. Require >=2 item render states and >=1 picture-in-picture state, unchanged active host screen/menu binding, and restoration of original P1 player, level and game mode. All prior gates remain mandatory. This still verifies extraction, not GPU pixels or normal controller interaction.

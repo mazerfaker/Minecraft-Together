@@ -130,3 +130,6 @@
 
 ## v0.3.0-sc.dev.19.3 — Isolate storage smoke fixture
 - dev.19.2 confirmed dispatch and phase progression, but guest hotbar count became 5 instead of 4. Prior mining/drop can produce the same fixture items; use diamond x2 and gold ingot x4 instead of cobblestone/dirt, retain natural pickups. Require native menu identity and counts before enqueue and exact swapped server/native stacks afterward. Log actual server stack identities/counts on change. CI pending; GUI extraction stage remains mandatory.
+
+## v0.3.0-sc.dev.19.4 — Complete vanilla screen extraction
+- dev.19.3 verified real server swap, guest native menu and P1 independence; stage 12 extracted two item states but zero player previews. Use the actual 26.1.2 Screen.extractRenderStateWithTooltipAndSubtitles entry point, which includes InventoryScreen.extractBackground and its native player preview, rather than calling foreground extraction alone. Retain all item/preview and context isolation gates. No custom inventory visuals added. CI pending.

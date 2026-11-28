@@ -64,9 +64,13 @@ final class VanillaGuestInventory {
             screen.init(320,240);
             if(client.screen!=screen1)throw new IllegalStateException("Vanilla inventory tried to install a global screen");
             var graphics=new GuiGraphicsExtractor(client,state,-100,-100);
-            screen.extractRenderState(graphics,-100,-100,0f);
+            // 26.1.2's standard Screen entry point extracts the background
+            // (including InventoryScreen's player preview) before the slots,
+            // then deferred elements. Calling extractRenderState alone skips it.
+            screen.extractRenderStateWithTooltipAndSubtitles(graphics,-100,-100,0f);
             state.forEachItem(item->items[0]++);
             state.forEachPictureInPicture(picture->pictures[0]++);
+            if(client.screen!=screen1||screen.getMenu()!=player.inventoryMenu)throw new IllegalStateException("Native extraction changed active screen/menu");
             if(items[0]<2||pictures[0]<1)throw new IllegalStateException("Vanilla inventory extraction incomplete: items="+items[0]+", player="+pictures[0]);
         }finally{
             client.player=p1;client.level=world1;client.gameMode=mode1;

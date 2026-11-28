@@ -60,3 +60,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.19.2: receipt race hotfix and separate native GUI extraction gate. Native GUI GPU output moves to sc.dev.19.3 after passing stabilization.
 
 - sc.dev.19.3 isolates the storage fixture from earlier gameplay drops; native GUI output milestone deferred to sc.dev.19.4 after CI.
+
+- sc.dev.19.3 confirmed actual swap and native menu contents; screen extraction failed because only foreground was called. sc.dev.19.4 fixes full screen lifecycle; isolated native GUI output planned as sc.dev.19.5 once CI confirms extraction.
