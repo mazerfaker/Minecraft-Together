@@ -17,6 +17,12 @@ import static ua.minecrafttogether.GamepadInput.*;
 final class ControllerManager {
     private final GamepadInput edges=new GamepadInput();
     private final PhysicalInputGate gate=new PhysicalInputGate();
+    private final DeviceGuard guard=new DeviceGuard();
+    private DeviceGuard.State lastStatus;
+    private ControllerSettings settings=ControllerSettings.defaults();
+    private java.util.function.Consumer<Minecraft> openSettings=c->{};
+    void configure(ControllerSettings value){settings=value;}
+    void onSettings(java.util.function.Consumer<Minecraft> callback){openSettings=callback;}
     private boolean owned,attack,use;
     private int device=-1;
     private Screen previousScreen;
@@ -43,8 +49,26 @@ final class ControllerManager {
     private void clearKeys(Minecraft c){for(var k:keys(c)){k.setDown(false);while(k.consumeClick()){} }}
     void release(Minecraft c){
         if(owned)clearKeys(c);
-        owned=false;attack=use=false;device=-1;previousScreen=null;selectedSlot=-1;edges.reset();
+        owned=false;attack=use=false;device=-1;previousScreen=null;selectedSlot=-1;edges.reset();guard.reset();lastStatus=null;
         gate.update(c,false);
+    }
+    private void status(Minecraft c,DeviceGuard.State state){
+        if(lastStatus==state)return;
+        if(state!=DeviceGuard.State.ACTIVE||lastStatus!=null){
+            String key=switch(state){case ACTIVE->"pad_reconnected";case WAITING->"pad_neutral";case DISCONNECTED->"pad_disconnected";case MISMATCH->"pad_mismatch";};
+            c.gui.setOverlayMessage(net.minecraft.network.chat.Component.translatable("minecraft_together."+key),false);
+        }
+        lastStatus=state;
+    }
+    private void suspend(Minecraft c){
+        if(owned)clearKeys(c);
+        owned=false;previousScreen=null;selectedSlot=-1;device=-1;attack=use=false;edges.reset();
+    }
+    private static boolean neutral(GLFWGamepadState s){
+        for(int b=0;b<=GLFW.GLFW_GAMEPAD_BUTTON_LAST;b++)if(down(s,b))return false;
+        for(int a=0;a<4;a++){float v=s.axes(a);if(!Float.isFinite(v)||Math.abs(v)>.20f)return false;}
+        float left=s.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_TRIGGER),right=s.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER);
+        return Float.isFinite(left)&&Float.isFinite(right)&&left<.15f&&right<.15f;
     }
     private static boolean supportsSlots(Screen s){
         return s instanceof AbstractContainerScreen<?> && !(s instanceof CreativeModeInventoryScreen);
@@ -56,12 +80,14 @@ final class ControllerManager {
         int id=p.controller();
         if(!active||id<0||c.player==null){release(c);return;}
         if(!GLFW.glfwJoystickIsGamepad(id)){
-            if(owned){clearKeys(c);owned=false;previousScreen=null;selectedSlot=-1;device=-1;attack=use=false;edges.reset();}gate.update(c,true);return;
+            suspend(c);gate.update(c,true);status(c,guard.sample(id,null,false));return;
         }
         gate.update(c,true);
         try(MemoryStack s=MemoryStack.stackPush()){
             var state=GLFWGamepadState.malloc(s);
-            if(!GLFW.glfwGetGamepadState(id,state)){release(c);gate.update(c,true);return;}
+            if(!GLFW.glfwGetGamepadState(id,state)){suspend(c);status(c,guard.sample(id,null,false));return;}
+            var connection=guard.sample(id,GLFW.glfwGetJoystickGUID(id),neutral(state));
+            status(c,connection);if(connection!=DeviceGuard.State.ACTIVE){suspend(c);return;}
             if(device!=id||previousScreen!=c.screen){
                 clearKeys(c);
                 attack=use=false;edges.reset();device=id;previousScreen=c.screen;selectedSlot=-1;
@@ -73,16 +99,17 @@ final class ControllerManager {
                 |bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_LEFT_BUMPER),PREVIOUS)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER),NEXT)
                 |bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_DPAD_DOWN),DROP)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_DPAD_UP),SWAP)
                 |bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_START),PAUSE)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_A),CONFIRM)
-                |bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_B),BACK)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_X),QUICK_MOVE);
+                |bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_B),BACK)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_X),QUICK_MOVE)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_BACK),SETTINGS);
             if(c.screen!=null){
                 float x=ControllerAxes.normalize(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X)),y=ControllerAxes.normalize(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y));
                 mask|=bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_DPAD_LEFT)||x<-.55f,NAV_LEFT)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_DPAD_RIGHT)||x>.55f,NAV_RIGHT)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_DPAD_UP)||y<-.55f,NAV_UP)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_DPAD_DOWN)||y>.55f,NAV_DOWN);
             }
             int edge=edges.update(mask);
             if(c.screen!=null){clearKeys(c);gui(c,edge);return;}
+            if(pressed(edge,SETTINGS)){clearKeys(c);openSettings.accept(c);return;}
             var o=c.options;
-            float x=ControllerAxes.normalize(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X)),y=ControllerAxes.normalize(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y));
-            o.keyUp.setDown(y<-.25f);o.keyDown.setDown(y>.25f);o.keyLeft.setDown(x<-.25f);o.keyRight.setDown(x>.25f);
+            float x=settings.movement(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X)),y=settings.movement(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y));
+            o.keyUp.setDown(y<-.10f);o.keyDown.setDown(y>.10f);o.keyLeft.setDown(x<-.10f);o.keyRight.setDown(x>.10f);
             o.keyJump.setDown(down(state,GLFW.GLFW_GAMEPAD_BUTTON_A));o.keyShift.setDown(down(state,GLFW.GLFW_GAMEPAD_BUTTON_B));o.keySprint.setDown(down(state,GLFW.GLFW_GAMEPAD_BUTTON_LEFT_THUMB));
             set(o.keyAttack,attack,pressed(edge,ATTACK));set(o.keyUse,use,pressed(edge,USE));
             if(pressed(edge,INVENTORY))click(o.keyInventory);
@@ -93,7 +120,7 @@ final class ControllerManager {
                 click(o.keyHotbarSlots[slot]);
             }
             if(pressed(edge,PAUSE)){clearKeys(c);c.pauseGame(false);return;}
-            c.player.turn(axis(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_X))*35,axis(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_Y))*35);
+            c.player.turn(settings.look(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_X),false),settings.look(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_Y),true));
         }
     }
     private static void key(Screen screen,int key,int mods){
@@ -110,8 +137,13 @@ final class ControllerManager {
         if(supportsSlots(screen)){
             var container=(AbstractContainerScreen<?>)screen;
             var menu=container.getMenu();
-            var cells=menu.slots.stream().filter(s->s.isActive()&&!s.isFake()).map(s->new SlotNavigation.Cell(s.index,s.x,s.y)).toList();
-            selectedSlot=SlotNavigation.move(cells,selectedSlot,dx,dy);
+            // Avoid allocating the navigation list every tick when selection is unchanged.
+            boolean valid=false;
+            for(var slot:menu.slots)if(slot.index==selectedSlot&&slot.isActive()&&!slot.isFake()){valid=true;break;}
+            if(!valid||dx!=0||dy!=0){
+                var cells=menu.slots.stream().filter(s->s.isActive()&&!s.isFake()).map(s->new SlotNavigation.Cell(s.index,s.x,s.y)).toList();
+                selectedSlot=SlotNavigation.move(cells,selectedSlot,dx,dy);
+            }
             if(selectedSlot<0||c.gameMode==null||c.player.containerMenu!=menu)return;
             if(pressed(edge,QUICK_MOVE))c.gameMode.handleContainerInput(menu.containerId,selectedSlot,0,ContainerInput.QUICK_MOVE,c.player);
             else if(pressed(edge,CONFIRM))c.gameMode.handleContainerInput(menu.containerId,selectedSlot,0,ContainerInput.PICKUP,c.player);
@@ -122,5 +154,4 @@ final class ControllerManager {
         else if(pressed(edge,PREVIOUS)||pressed(edge,NEXT))key(screen,GLFW.GLFW_KEY_TAB,pressed(edge,PREVIOUS)?GLFW.GLFW_MOD_SHIFT:0);
         else if(pressed(edge,CONFIRM))key(screen,GLFW.GLFW_KEY_ENTER,0);
     }
-    static float axis(float v){return ControllerAxes.deadZone(v,.20f);}
 }

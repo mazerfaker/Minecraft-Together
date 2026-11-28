@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.0-dev.11 — Co-op Polish
+- Device cards/glyphs, pad confirmation and swap, controller-only button navigation in launch setup.
+- Per-client sensitivity/dead zone/invert settings with persistence and reset.
+- Same-slot/model reconnect guard and neutral re-arm; no virtual pointer.
+- Reduced idle inventory allocations and redundant host gamepad polling; performance unmeasured.
+- dev.10.1 Windows CI passed 474 assertions; dev.11 CI pending.
+
 ## v0.1.0-dev.10.1 — No virtual cursor
 - Removed virtual pointer position, rendering and synthetic GUI mouse clicks from the controller adapter.
 - Added D-pad/left-stick vanilla widget focus and discrete inventory slot selection with highlight; native container actions for ordinary non-creative containers.

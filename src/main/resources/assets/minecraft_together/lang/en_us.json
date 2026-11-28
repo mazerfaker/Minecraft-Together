@@ -43,5 +43,16 @@
   "minecraft_together.launch_cancelled": "Pending co-op cancelled. LAN may remain open.",
   "minecraft_together.lan_publish_failed": "Unable to open LAN on configured port.",
   "minecraft_together.guest_multiple": "Multiple pending local sessions. Cancel the others and retry F9.",
-  "minecraft_together.guest_no_session": "No available local co-op session. Start one from the host."
+  "minecraft_together.guest_no_session": "No available local co-op session. Start one from the host.",
+  "minecraft_together.pad_settings": "Controller settings",
+  "minecraft_together.pad_sensitivity": "Look sensitivity: %s%%",
+  "minecraft_together.pad_deadzone": "Stick dead zone: %s%%",
+  "minecraft_together.pad_invert": "Invert Y: %s",
+  "minecraft_together.pad_on": "On",
+  "minecraft_together.pad_off": "Off",
+  "minecraft_together.pad_reset": "Restore defaults",
+  "minecraft_together.pad_disconnected": "Controller disconnected. Reconnect the assigned device.",
+  "minecraft_together.pad_neutral": "Release all buttons and center sticks to continue.",
+  "minecraft_together.pad_reconnected": "Controller connected. Input restored.",
+  "minecraft_together.pad_mismatch": "Different controller model in assigned slot. Rejoin co-op."
 }

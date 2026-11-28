@@ -15,12 +15,16 @@ final class CoopLaunchScreen extends Screen {
     private final Path commandFile;
     private final boolean alreadyPublished;
     private final Consumer<Boolean> start;
+    private final InputAssignment devices;
+    private final GamepadInput padEdges=new GamepadInput();
+    private Button permit,auto,manual,cancel;
+    private int padFocus=-1;
     private EditBox executable,args;
     private boolean consent;
     private String error="";
-    CoopLaunchScreen(Screen parent,Path commandFile,boolean alreadyPublished,Consumer<Boolean> start){
+    CoopLaunchScreen(Screen parent,Path commandFile,boolean alreadyPublished,InputAssignment devices,Consumer<Boolean> start){
         super(Component.translatable("minecraft_together.launch_setup"));
-        this.parent=parent;this.commandFile=commandFile;this.alreadyPublished=alreadyPublished;this.start=start;consent=alreadyPublished;
+        this.parent=parent;this.commandFile=commandFile;this.alreadyPublished=alreadyPublished;this.devices=devices;this.start=start;consent=alreadyPublished;
     }
     private Component tr(String key){return Component.translatable("minecraft_together."+key);}
     private Component consentText(){return tr(consent?"lan_consent_yes":"lan_consent_no");}
@@ -32,11 +36,38 @@ final class CoopLaunchScreen extends Screen {
         executable.setMaxLength(2048);executable.setValue(oldExe);
         args=addRenderableWidget(new EditBox(font,x,y+34,w,20,tr("launcher_args")));
         args.setMaxLength(8192);args.setValue(oldArgs);
-        var permit=addRenderableWidget(Button.builder(consentText(),b->{consent=!consent;b.setMessage(consentText());}).bounds(x,y+60,w,20).build());
+        permit=addRenderableWidget(Button.builder(consentText(),b->{consent=!consent;b.setMessage(consentText());}).bounds(x,y+60,w,20).build());
         permit.active=!alreadyPublished;
-        addRenderableWidget(Button.builder(tr("launch_auto"),b->go(false)).bounds(x,y+83,w,20).build());
-        addRenderableWidget(Button.builder(tr("launch_manual"),b->go(true)).bounds(x,y+106,w,20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"),b->onClose()).bounds(x,y+129,w,20).build());
+        auto=addRenderableWidget(Button.builder(tr("launch_auto"),b->go(false)).bounds(x,y+83,w,20).build());
+        manual=addRenderableWidget(Button.builder(tr("launch_manual"),b->go(true)).bounds(x,y+106,w,20).build());
+        cancel=addRenderableWidget(Button.builder(Component.translatable("gui.cancel"),b->onClose()).bounds(x,y+129,w,20).build());
+    }
+    @Override public void tick(){
+        int id=devices.first()>=0?devices.first():devices.second();
+        if(id<0||!org.lwjgl.glfw.GLFW.glfwJoystickIsGamepad(id)){padEdges.reset();return;}
+        try(var stack=org.lwjgl.system.MemoryStack.stackPush()){
+            var state=org.lwjgl.glfw.GLFWGamepadState.malloc(stack);
+            if(!org.lwjgl.glfw.GLFW.glfwGetGamepadState(id,state)){padEdges.reset();return;}
+            int mask=0;
+            for(int b:new int[]{0,1,11,13})if(state.buttons(b)==1)mask|=1<<b;
+            int edge=padEdges.update(mask);
+            Button[] buttons={permit,auto,manual,cancel};
+            if((edge&(1<<1))!=0){onClose();return;}
+            if((edge&((1<<11)|(1<<13)))!=0){
+                int delta=(edge&(1<<11))!=0?-1:1;
+                if(padFocus<0)padFocus=delta>0?0:3;
+                else padFocus=Math.floorMod(padFocus+delta,4);
+                if(!buttons[padFocus].active)padFocus=Math.floorMod(padFocus+delta,4);
+                setFocused(buttons[padFocus]);
+            }
+            if((edge&1)!=0){
+                if(padFocus<0){padFocus=permit.active?0:1;setFocused(buttons[padFocus]);}
+                else if(buttons[padFocus].active){
+                    var event=new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER,0,0);
+                    buttons[padFocus].keyPressed(event);
+                }
+            }
+        }
     }
     private void go(boolean manual){
         if(!consent){error="lan_consent_required";return;}

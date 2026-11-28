@@ -81,3 +81,9 @@ Validate launcher argument parsing/persistence, manual ticket cleanup, same-proc
 
 ## dev.10.1 acceptance (pending)
 Virtual cursor implementation and its obsolete math checks removed. Seven slot navigation assertions replace those three checks. Runtime: D-pad widget focus, A confirm, B back; ordinary inventory cell highlight, pickup/place, split and quick move, two independent players, no rendered virtual pointer or synthesized GUI mouse events. Creative and custom containers remain unverified. dev.10 build still pending at time of edit.
+
+## Confirmed dev.10.1 CI
+Run 46130087823: 474 assertions passed, Forge JAR verified, artifact 15256584445. Gameplay untested.
+
+## dev.11 acceptance (pending)
+Per-instance tuning defaults/ranges/persistence; device guard disconnected/mismatched/neutral/active transitions. On Windows test USB/Bluetooth reconnect same GLFW slot, held controls, same-model duplicates, changed slot, settings F4/Back, join cards at small GUI sizes, controller-only consent/manual launch, two-client FPS and frame time. No virtual cursor. No measured performance or TLauncher claim.

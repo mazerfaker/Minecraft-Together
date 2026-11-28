@@ -20,7 +20,8 @@ public final class TogetherClient {
     private SessionTicket guest;
     private InputAssignment guestInputs;
     private LocalProfile baseProfile;
-    private boolean f6,f7,f8,f9,f10,localJoin,attempted,guestJoined;
+    private boolean f4,f6,f7,f8,f9,f10,localJoin,attempted,guestJoined;
+    private ControllerSettings padSettings=ControllerSettings.defaults();
     private long displayRevision,guestRevision,nextDisplayPoll;
     private DisplaySettings currentDisplay;
     private int joinPort;
@@ -30,6 +31,8 @@ public final class TogetherClient {
         try { profile=LocalProfile.load(configDir.resolve("minecraft-together.properties")); }
         catch (Exception e) { LoggerFactory.getLogger("Minecraft Together").error("Invalid configuration; mod disabled",e); return; }
         baseProfile=profile;
+        try{padSettings=ControllerSettings.load(configDir.resolve("minecraft-together-controller.properties"));}catch(Exception e){LoggerFactory.getLogger("Minecraft Together").warn("Invalid controller settings; defaults used");}
+        controller.configure(padSettings);controller.onSettings(this::openControllerMenu);
         currentDisplay=DisplaySettings.of(profile);
         if(System.getenv(SessionTicket.DIR_ENV)!=null) {
             try { var ticket=SessionTicket.read(System.getenv(SessionTicket.DIR_ENV),System.getenv(SessionTicket.NONCE_ENV)); if(!prepareGuest(ticket))throw new IllegalArgumentException("Guest claim unavailable"); }
@@ -108,6 +111,12 @@ public final class TogetherClient {
             }
         } catch(Exception e){controller.release(c);split.restore(c);message(c,"launch_failed");}
     }
+    private void openControllerMenu(Minecraft c){
+        c.setScreen(new ControllerSettingsScreen(c.screen,padSettings,value->{
+            try{value.save(configDir.resolve("minecraft-together-controller.properties"));padSettings=value;controller.configure(value);return true;}
+            catch(Exception e){return false;}
+        }));
+    }
     private void openDisplayMenu(Minecraft c) {
         if(guestJoined)return;
         c.setScreen(new DisplaySettingsScreen(c.screen,DisplaySettings.of(profile),split.displayLabels(),s->{
@@ -124,7 +133,7 @@ public final class TogetherClient {
     private void chooseLaunch(Minecraft c,InputAssignment devices){
         var server=c.getSingleplayerServer();
         if(server==null||c.player==null||sessions.active())return;
-        c.setScreen(new CoopLaunchScreen(null,configDir.resolve("minecraft-together-launch.txt"),server.isPublished(),manual->startGuest(c,devices,manual)));
+        c.setScreen(new CoopLaunchScreen(null,configDir.resolve("minecraft-together-launch.txt"),server.isPublished(),devices,manual->startGuest(c,devices,manual)));
     }
     private void startGuest(Minecraft c,InputAssignment devices,boolean manual) {
         if(sessions.active()) { message(c,"session_active"); return; }
@@ -154,6 +163,7 @@ public final class TogetherClient {
     }
     private void tick(Minecraft c) {
         long w=c.getWindow().handle();
+        boolean padMenu=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F4)==GLFW.GLFW_PRESS;
         boolean launch=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F6)==GLFW.GLFW_PRESS;
         boolean preferred=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F7)==GLFW.GLFW_PRESS;
         boolean a=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F8)==GLFW.GLFW_PRESS;
@@ -189,7 +199,7 @@ public final class TogetherClient {
                 default -> {}
             }
             int pads=0; boolean start=false;
-            try(org.lwjgl.system.MemoryStack stack=org.lwjgl.system.MemoryStack.stackPush()){
+            if(!sessions.active()&&c.player!=null&&c.screen==null)try(org.lwjgl.system.MemoryStack stack=org.lwjgl.system.MemoryStack.stackPush()){
                 var state=org.lwjgl.glfw.GLFWGamepadState.malloc(stack);
                 for(int id=0;id<16;id++)if(GLFW.glfwJoystickIsGamepad(id)){
                     pads|=1<<id;
@@ -205,7 +215,7 @@ public final class TogetherClient {
                 else c.setScreen(new JoinDevicesScreen(null,devices->chooseLaunch(c,devices)));
             }
             if(sessions.active()&&!sessions.joined()&&launch&&!f6){sessions.close();sessionController=InputAssignment.EMPTY;message(c,"launch_cancelled");}
-            priorGamepads=pads;priorStart=start;
+            if(!sessions.active()&&c.player!=null&&c.screen==null){priorGamepads=pads;priorStart=start;}else{priorGamepads=-1;priorStart=false;}
             if(!sessions.active()&&!guestJoined)sessionController=InputAssignment.EMPTY;
         }
         if(menu&&!f10 && (c.screen==null || c.screen instanceof TitleScreen) && !guestJoined)openDisplayMenu(c);
@@ -230,6 +240,7 @@ public final class TogetherClient {
                 }catch(Exception e){c.setScreen(new GuestStatusScreen(c.screen,"guest_no_session"));}
             }
         }
-        f6=launch;f7=preferred;f8=a;f9=b;f10=menu;
+        if(padMenu&&!f4&&(c.screen==null||c.screen instanceof TitleScreen))openControllerMenu(c);
+        f4=padMenu;f6=launch;f7=preferred;f8=a;f9=b;f10=menu;
     }
 }

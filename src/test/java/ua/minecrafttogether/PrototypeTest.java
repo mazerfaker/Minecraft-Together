@@ -182,6 +182,33 @@ public final class PrototypeTest {
         check(SlotNavigation.move(slotCells,1,0,-1)==1);
         check(SlotNavigation.move(slotCells,2,0,0)==2);
         check(SlotNavigation.move(java.util.List.of(),0,1,0)==-1);
+        var tuning=ControllerSettings.defaults();
+        check(tuning.sensitivity()==100&&tuning.deadZone()==20&&!tuning.invertY());
+        check(tuning.look(.1f,false)==0);
+        check(Math.abs(tuning.look(1f,false)-35f)<.001f);
+        check(tuning.toggleY().look(1f,true)==-35f);
+        check(new ControllerSettings(200,40,false).nextSensitivity().sensitivity()==25);
+        check(new ControllerSettings(200,40,false).nextDeadZone().deadZone()==5);
+        invalid(()->new ControllerSettings(0,20,false));
+        invalid(()->new ControllerSettings(100,45,false));
+        var padDir=Files.createTempDirectory("mct-pad-settings-");
+        try{
+            var file=padDir.resolve("pad.properties");
+            check(ControllerSettings.load(file).equals(tuning));
+            var custom=new ControllerSettings(150,30,true);custom.save(file);
+            check(ControllerSettings.load(file).equals(custom));
+            Files.deleteIfExists(file);
+        }finally{Files.deleteIfExists(padDir);}
+        var guard=new DeviceGuard();
+        check(guard.sample(0,"guid-a",false)==DeviceGuard.State.WAITING);
+        check(guard.sample(0,"guid-a",true)==DeviceGuard.State.ACTIVE);
+        check(guard.sample(0,"guid-a",false)==DeviceGuard.State.ACTIVE);
+        check(guard.sample(0,null,false)==DeviceGuard.State.DISCONNECTED);
+        check(guard.sample(0,"guid-b",true)==DeviceGuard.State.MISMATCH);
+        check(guard.sample(0,"guid-a",false)==DeviceGuard.State.WAITING);
+        check(guard.sample(0,"guid-a",true)==DeviceGuard.State.ACTIVE);
+        check(guard.sample(1,"guid-b",true)==DeviceGuard.State.ACTIVE);
+        guard.reset();check(guard.sample(1,null,false)==DeviceGuard.State.DISCONNECTED);
         System.out.println("PASS: "+checks+" assertions (geometry/settings/controller-axis math and local session file protocol)");
     }
 }

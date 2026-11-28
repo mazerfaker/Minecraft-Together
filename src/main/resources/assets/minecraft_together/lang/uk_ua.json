@@ -43,5 +43,16 @@
   "minecraft_together.launch_cancelled": "Очікування скасовано. LAN може залишитися відкритим.",
   "minecraft_together.lan_publish_failed": "Не вдалося відкрити LAN на заданому порту.",
   "minecraft_together.guest_multiple": "Кілька локальних сесій. Скасуйте зайві й повторіть F9.",
-  "minecraft_together.guest_no_session": "Немає доступної локальної сесії. Створіть її у P1."
+  "minecraft_together.guest_no_session": "Немає доступної локальної сесії. Створіть її у P1.",
+  "minecraft_together.pad_settings": "Налаштування геймпада",
+  "minecraft_together.pad_sensitivity": "Чутливість огляду: %s%%",
+  "minecraft_together.pad_deadzone": "Мертва зона: %s%%",
+  "minecraft_together.pad_invert": "Інверсія Y: %s",
+  "minecraft_together.pad_on": "Увімк.",
+  "minecraft_together.pad_off": "Вимк.",
+  "minecraft_together.pad_reset": "Скинути налаштування",
+  "minecraft_together.pad_disconnected": "Геймпад відключено. Підключіть призначений пристрій.",
+  "minecraft_together.pad_neutral": "Відпустіть кнопки та стіки для продовження.",
+  "minecraft_together.pad_reconnected": "Геймпад підключено. Керування відновлено.",
+  "minecraft_together.pad_mismatch": "Інша модель геймпада. Перепідключіть кооператив."
 }
