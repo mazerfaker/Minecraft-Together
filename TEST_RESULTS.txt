@@ -1,1 +1,1 @@
-Historical dev.5: 429 pure Java checks passed. dev.6 Forge run 46125608524 failed Gradle step; dev.7 Forge CI pending. Actual gameplay untested.
+dev.6 Forge run 46125608524 failed: Task 'reobfJar' not found. dev.7 disables reobfuscation for official runtime mappings; new CI pending. Actual gameplay untested.

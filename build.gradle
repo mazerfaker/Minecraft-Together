@@ -7,6 +7,8 @@ group = 'ua.minecrafttogether'
 base { archivesName = 'minecraft-together-forge' }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
 minecraft {
+    // Forge 1.21.1 uses official names at runtime.
+    reobf = false
     mappings channel: 'official', version: project.minecraft_version
     runs {
         client {
@@ -22,7 +24,6 @@ processResources {
     filesMatching('META-INF/mods.toml') { expand version: project.version }
 }
 tasks.withType(JavaCompile).configureEach { options.release=21; options.encoding='UTF-8' }
-tasks.named('jar').configure { finalizedBy 'reobfJar' }
 
 // Keep dependency-free regression tests in the Forge build.
 tasks.register('prototypeTest', JavaExec) {

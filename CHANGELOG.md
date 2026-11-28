@@ -4,7 +4,7 @@
 - Consolidated ForgeGradle, Mojang mappings, client adapters, common modules, assets and regression tests into the root project.
 - Removed the previous loader's metadata, dependencies, duplicate sources and CI workflow from the active tree. Historical commits preserved.
 - Sole Windows Forge workflow verifies the runtime JAR, runs prototypeTest, and packages JAR/source/patch/checksums.
-- First experimental Forge build failed; dev.7 verification pending. No gameplay claims.
+- First experimental Forge build failed on missing reobfJar. Removed obsolete task dependency and explicitly disabled reobfuscation for official runtime mappings; new CI pending. No gameplay claims.
 
 ## v0.1.0-dev.6 — Input Join + Forge target
 - Added two-device registration screen (ENTER/START), distinct keyboard/mouse or controller assignments, reset/swap, connected-device checks, explicit launch confirmation.
