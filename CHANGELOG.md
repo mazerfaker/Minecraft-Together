@@ -118,3 +118,6 @@
 
 ## v0.3.0-sc.dev.18 — Guest storage and controls
 - dev.17.1 verified both gates including actual mining and mob damage. Add 36-slot authoritative guest inventory projection, P2-only backpack overlay (Y/B), D-pad navigation, A swaps selected storage slot with active hotbar; LB/RB changes hotbar target. Vanilla container swap packet, no speculative writes. Add server item-type/count + P2 count + P1 isolation gate. CI pending.
+
+## v0.3.0-sc.dev.19 — Vanilla architecture refactor, phase 1
+- Persistent native LocalPlayer created by MultiPlayerGameMode for isolated guest ClientLevel; native Inventory/InventoryMenu/InventoryScreen bound to P2. Authoritative ItemStack copies published across worker/client boundary with revision tracking, retaining item identity and components. CI requires real vanilla menu contents after swap and actual screen extraction of items and player preview in a synchronous P2 context; host restored in finally. Existing split renderer and storage UI retained as fallback until vanilla GUI output target/input routing verified. No claim that native screen is visible during gameplay yet. CI pending.

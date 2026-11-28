@@ -28,6 +28,8 @@ final class NativeGuestWorld implements AutoCloseable {
     private final GuestLiveSession session;
     private final ClientLevel level;
     private final LevelRenderer renderer;
+    private final VanillaGuestInventory vanillaInventory;
+    VanillaGuestInventory vanillaInventory(){return vanillaInventory;}
     private final FeatureRenderDispatcher features;
     private final Set<ChunkPos> loaded=new HashSet<>();
     private int imports,blockUpdates,lightUpdates,centerX=Integer.MIN_VALUE,centerZ=Integer.MIN_VALUE;
@@ -48,6 +50,7 @@ final class NativeGuestWorld implements AutoCloseable {
             created=new LevelRenderer(c,c.getEntityRenderDispatcher(),c.getBlockEntityRenderDispatcher(),buffers,state,features);
             level=new ClientLevel(listener,new ClientLevel.ClientLevelData(Difficulty.NORMAL,seed.login().hardcore(),spawn.isFlat()),spawn.dimension(),spawn.dimensionType(),4,4,created,spawn.isDebug(),spawn.seed(),spawn.seaLevel());
             renderer=created;
+            vanillaInventory=new VanillaGuestInventory(c,level,listener);
         }catch(RuntimeException|Error ex){if(created!=null)created.close();features.close();throw ex;}
         if(level==c.level||level.getChunkSource()==c.level.getChunkSource()){close();throw new IllegalStateException("Aliased native world");}
     }
@@ -60,6 +63,7 @@ final class NativeGuestWorld implements AutoCloseable {
     private boolean loaded(ChunkPos pos){return level.getChunkSource().getChunk(pos.x(),pos.z(),ChunkStatus.FULL,false)!=null;}
     void tick(GuestLiveSession.View view){
         if(closed||!client.isSameThread()||view==null)throw new IllegalStateException("Native tick unavailable");
+        vanillaInventory.sync(session.nativeStacks(),view,session.hotbar());
         var cache=level.getChunkSource();
         var pos=view.state().pose().position();
         int x=((int)Math.floor(pos.x))>>4,z=((int)Math.floor(pos.z))>>4;

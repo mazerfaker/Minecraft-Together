@@ -186,3 +186,6 @@ Endpoint policy tests cover pending activation/missing addresses and explicit re
 
 ## sc.dev.18
 Retain mining/mob attack and all prior gates. Seed P2 storage slot 9 with dirt x4 and hotbar slot 3 with cobblestone x2; send one tracked vanilla storage swap, require real server item identities and counts exchanged and guest counts synchronized, P1 slot/count unchanged. CI does not yet verify physical controller input or inventory overlay pixels separately.
+
+## sc.dev.19
+Retain all sc.dev.18 gates. Validate native guest InventoryMenu slot 9 cobblestone x2 and slot 39 dirt x4 after real swap; require actual vanilla InventoryScreen extraction emits at least two item render states and one player picture-in-picture state while a narrowly scoped P2 context is active; restore P1 player/level/gameMode in finally and verify P1 listener/renderer/screen unchanged. This is extraction only, not GPU proof of displayed vanilla inventory; old overlay remains until next milestone. Do not tick or send packets through detached LocalPlayer.

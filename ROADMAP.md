@@ -47,3 +47,10 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.16.2 verified both gates, slot/drop 3 -> 2 and clean removal. sc.dev.17 initial mining and mob attack packets + runtime gates, pending CI. Full entity visuals, full inventory, controls and polish remain.
 
 - sc.dev.17.1 both gates passed, actual mining and mob damage. sc.dev.18 storage panel and swaps pending CI; richer inventory, entity rendering, physical controllers and optimization remain.
+
+## Revised vanilla-first roadmap
+- sc.dev.19: persistent native P2 LocalPlayer, real InventoryMenu/InventoryScreen, authoritative full ItemStacks, CI extraction + P1 restore. Keep fallback until verified.
+- sc.dev.19.1: isolate vanilla GUI render state/target and GUI scale for P2, display vanilla inventory in P2 viewport; route controller input without changing P1 screen; replace custom panel only after passing CI.
+- sc.dev.20: vanilla HUD and container/game-mode context, crafting/chests; validate packets and host independence.
+- sc.dev.21: vanilla movement and native entity/world rendering; performance and physical controllers.
+- Alpha only after actual two-player end-to-end verification. Version numbers after dev.19 provisional.

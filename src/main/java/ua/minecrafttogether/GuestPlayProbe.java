@@ -29,6 +29,7 @@ final class GuestPlayProbe {
     private ClientboundLoginPacket nativeLogin;
     private boolean nativeSeedCaptured;
     private int actionSequence;
+    private long nativeInventoryPublished=-1;
     private int inventoryStateId=-1;
     private boolean cursorEmpty=true;
     private final GuestCombat combat=new GuestCombat();
@@ -186,7 +187,7 @@ final class GuestPlayProbe {
                     }
                 }
                 if(last!=null&&active())combat.tick(live.combatHeld(),live.combatTarget(),packet->guest.send(packet),()->++actionSequence);
-                if(state.ready()){live.publishHotbar(state.hotbar());live.publishInventory(state.inventoryView());}
+                if(state.ready()){live.publishHotbar(state.hotbar());live.publishInventory(state.inventoryView());if(nativeInventoryPublished!=state.inventoryRevision()){live.publishNativeStacks(state.nativeStacks());nativeInventoryPublished=state.inventoryRevision();}}
                 // Publish predicted pose and any server correction promptly; expensive preview stays throttled.
                 if(last!=null&&active()&&state.ready()&&!state.snapshot().pose().equals(last.pose())){
                     var snapshot=state.snapshot();var pose=snapshot.pose();var pos=pose.position();

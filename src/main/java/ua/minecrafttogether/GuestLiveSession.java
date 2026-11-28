@@ -22,6 +22,17 @@ final class GuestLiveSession {
     synchronized GuestCombat.Target combatTarget(){return combatHeld()?combatTarget:null;}
     private GuestActions.Hotbar hotbar;
     private GuestInventory.Snapshot inventory;
+    // ItemStack is mutable: copies cross the worker/render boundary in both directions.
+    static final class InventoryStacks {
+        private final long revision;
+        private final java.util.List<net.minecraft.world.item.ItemStack> stacks;
+        InventoryStacks(long revision,java.util.List<net.minecraft.world.item.ItemStack> source){this.revision=revision;stacks=source.stream().map(net.minecraft.world.item.ItemStack::copy).toList();}
+        long revision(){return revision;}
+        java.util.List<net.minecraft.world.item.ItemStack> copyStacks(){return stacks.stream().map(net.minecraft.world.item.ItemStack::copy).toList();}
+    }
+    private InventoryStacks nativeStacks;
+    synchronized void publishNativeStacks(InventoryStacks value){if(phase==Phase.LIVE||phase==Phase.CONNECTING)nativeStacks=value;}
+    synchronized InventoryStacks nativeStacks(){return phase==Phase.LIVE?nativeStacks:null;}
     private int inventoryCursor=-1;
     synchronized void publishInventory(GuestInventory.Snapshot value){if(phase==Phase.LIVE||phase==Phase.CONNECTING)inventory=value;}
     synchronized GuestInventory.Snapshot inventory(){return phase==Phase.LIVE?inventory:null;}
@@ -73,6 +84,6 @@ final class GuestLiveSession {
         view=new View(++sequence,state,frame);return true;
     }
     synchronized View view(){return phase==Phase.LIVE?view:null;}
-    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;inventory=null;inventoryCursor=-1;bridge.close();}}
-    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;inventory=null;inventoryCursor=-1;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
+    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;inventory=null;nativeStacks=null;inventoryCursor=-1;bridge.close();}}
+    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;inventory=null;nativeStacks=null;inventoryCursor=-1;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
 }

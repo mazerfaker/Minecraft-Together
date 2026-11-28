@@ -17,6 +17,9 @@ final class GuestPlayState {
     private boolean positioned,healthReceived;
     private final Set<Chunk> chunks=new HashSet<>();
     private final Map<Integer,ItemStack> inventory=new HashMap<>();
+    private long inventoryRevision;
+    long inventoryRevision(){return inventoryRevision;}
+    GuestLiveSession.InventoryStacks nativeStacks(){var result=new ArrayList<ItemStack>(36);for(int i=0;i<36;i++)result.add(inventory.getOrDefault(i,ItemStack.EMPTY));return new GuestLiveSession.InventoryStacks(inventoryRevision,result);}
     boolean login(int id,String dimension){
         if(entityId!=-1||id<0||dimension==null||dimension.isBlank())return false;
         entityId=id;this.dimension=dimension;return true;
@@ -39,7 +42,8 @@ final class GuestPlayState {
     boolean slot(int next){if(next<0||next>8)return false;slot=next;return true;}
     boolean inventory(int index,ItemStack stack){
         if(index<0||index>255||stack==null)return false;
-        if(stack.isEmpty())inventory.remove(index);else inventory.put(index,stack.copy());
+        var old=inventory.getOrDefault(index,ItemStack.EMPTY);
+        if(!ItemStack.matches(old,stack)){if(stack.isEmpty())inventory.remove(index);else inventory.put(index,stack.copy());if(index<36)inventoryRevision++;}
         return true;
     }
     boolean menuHotbar(int index,ItemStack stack){int mapped=GuestInventory.inventoryIndex(index);return mapped<0||inventory(mapped,stack);}
