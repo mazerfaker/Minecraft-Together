@@ -28,6 +28,8 @@ final class SingleClientBootstrap {
     private GuestTerrainPreview.Capture preview;
     private String connectionStatus="local_connection_idle";
     private long connectionDeadline;
+    private RuntimeSmoke smoke;
+    private boolean smokeChecked;
     private String connectionStatus(){return connectionStatus;}
     private boolean liveReady(Minecraft c){return connectionProbe!=null&&connectionProbe.live().view()!=null&&local(c)&&!c.getSingleplayerServer().isPublished();}
     void init(){
@@ -157,6 +159,8 @@ final class SingleClientBootstrap {
     }
     private void tick(Minecraft c){
         bindWorld(c);pollConnection(c);
+        if(!smokeChecked){smokeChecked=true;smoke=createSmoke(c);}
+        if(smoke!=null){smoke.tick(c);return;}
         if(seat.phase()==LocalSeatLifecycle.Phase.CHECKING&&System.nanoTime()>=deadline){seat.reset();seat.bind(worldToken,guest);probeStatus="local_probe_timeout";diagnosticView=null;resetConnection();}
         if(!local(c)||c.screen!=null){armed=false;return;}
         int mask=0;
@@ -167,5 +171,91 @@ final class SingleClientBootstrap {
         if(armed&&(mask&~previous)!=0){open(c);armed=false;}
         else armed=true;
         previous=mask;
+    }
+
+    /** CI only, opt-in marker in a fresh isolated game directory. Never runs in ordinary sessions. */
+    private final class RuntimeSmoke {
+        private int stage;
+        private long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(180);
+        private long liveSince,firstSequence;
+        private boolean finished;
+        private void next(int value,int seconds){stage=value;deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(seconds);}
+        private void fail(Minecraft c,String detail){
+            if(finished)return;finished=true;
+            if(connectionProbe!=null)connectionProbe.cancel();
+            org.slf4j.LoggerFactory.getLogger("Minecraft Together").error("MCT_RUNTIME_SMOKE_FAIL stage={} detail={}",stage,detail);
+            c.stop();
+        }
+        void tick(Minecraft c){
+            if(finished)return;
+            try{
+                if(System.nanoTime()>=deadline){fail(c,"timeout; "+probeStatus+" / "+connectionStatus);return;}
+                switch(stage){
+                    case 0 -> {
+                        if(!(c.screen instanceof net.minecraft.client.gui.screens.TitleScreen))return;
+                        if(local(c))throw new IllegalStateException("Existing world");
+                        var saves=c.gameDirectory.toPath().resolve("saves");
+                        if(java.nio.file.Files.isDirectory(saves)){
+                            try(var entries=java.nio.file.Files.list(saves)){if(entries.findAny().isPresent())throw new IllegalStateException("Non-empty saves directory");}
+                        }
+                        net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.openFresh(c,()->{});
+                        next(1,90);
+                    }
+                    case 1 -> {
+                        if(!(c.screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen create))return;
+                        create.getUiState().setName("MCT disposable runtime smoke");
+                        create.getUiState().setSeed("12345");
+                        var method=create.getClass().getDeclaredMethod("onCreate");
+                        method.setAccessible(true);method.invoke(create);
+                        next(2,150);
+                    }
+                    case 2 -> {
+                        if(!local(c)||c.screen!=null)return;
+                        if(c.getSingleplayerServer().isPublished())throw new IllegalStateException("LAN");
+                        guest=LocalGuestProfile.select("MCTSmokeGuest",c.player.getName().getString(),null);
+                        seat.reset();bindWorld(c);
+                        probe(c);next(3,20);
+                    }
+                    case 3 -> {
+                        if("local_probe_checking".equals(probeStatus))return;
+                        if(diagnosticView==null){fail(c,probeStatus);return;}
+                        probeConnection(c);next(4,75);
+                    }
+                    case 4 -> {
+                        if(connectionProbe==null){fail(c,connectionStatus);return;}
+                        if(!liveReady(c))return;
+                        var session=connectionProbe.live();
+                        var view=session.view();
+                        if(view==null)return;
+                        NativeRenderProbe.run(c,view);
+                        firstSequence=view.sequence();liveSince=System.nanoTime();next(5,45);
+                    }
+                    case 5 -> {
+                        if(!liveReady(c)){fail(c,connectionStatus);return;}
+                        var view=connectionProbe.live().view();
+                        if(view!=null&&System.nanoTime()-liveSince>=java.util.concurrent.TimeUnit.SECONDS.toNanos(12)&&view.sequence()>=firstSequence+3){
+                            connectionProbe.stop();next(6,30);
+                        }
+                    }
+                    case 6 -> {
+                        if(connectionProbe!=null)return;
+                        if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
+                        finished=true;
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, guest removed and P1 retained");
+                        c.stop();
+                    }
+                    default -> fail(c,"unknown stage");
+                }
+            }catch(Exception|LinkageError e){fail(c,e.toString());}
+        }
+    }
+    private RuntimeSmoke createSmoke(Minecraft c){
+        try{
+            String token=System.getenv("MCT_RUNTIME_SMOKE_TOKEN");
+            if(!"true".equals(System.getenv("GITHUB_ACTIONS"))||token==null||token.length()<16)return null;
+            var marker=c.gameDirectory.toPath().resolve(".mct-runtime-smoke");
+            if(!java.nio.file.Files.isRegularFile(marker)||!token.equals(java.nio.file.Files.readString(marker).trim()))return null;
+            return new RuntimeSmoke();
+        }catch(Exception ex){return null;}
     }
 }

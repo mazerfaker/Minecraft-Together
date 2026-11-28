@@ -99,7 +99,7 @@ final class LocalConnectionProbe {
         }
         if(cancelled)return Result.CANCELLED;
         if(!observed)return Result.PEER_NOT_SEEN;
-        var protocol=new LocalConfigurationExchange(opened,profile,hostId,()->!cancelled&&!server.isPublished()&&hostEndpointStillValid(),server.registryAccess(),testPlay,live,(id,entity)->verifyAdmitted(id,entity,peer));
+        var protocol=new LocalConfigurationExchange(opened,profile,hostId,()->!cancelled&&live.phase()!=GuestLiveSession.Phase.STOPPING&&!server.isPublished()&&hostEndpointStillValid(),server.registryAccess(),testPlay,live,(id,entity)->verifyAdmitted(id,entity,peer));
         var stage=protocol.run();
         boolean admitted=stage==LocalConfigurationExchange.Result.PLAY_OBSERVED;
         if(!opened.channel().close().await(2,TimeUnit.SECONDS)||opened.isConnected())return Result.CLOSE_NOT_CONFIRMED;
@@ -132,6 +132,7 @@ final class LocalConnectionProbe {
             guest=null;
         }
         live.finish(finalResult==Result.PLAY_VERIFIED||finalResult==Result.CONFIGURATION_READY);
+        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest attempt final result: {}",finalResult);
         result.complete(cancelled?Result.CANCELLED:finalResult);
     }
 }

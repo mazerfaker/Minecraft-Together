@@ -118,11 +118,11 @@ final class GuestPlayProbe {
             while(active()){
                 if(last==null&&System.nanoTime()>=end)return null;
                 var p=queue.poll(25,TimeUnit.MILLISECONDS);
-                if(p!=null&&!handle(p,0))return null;
+                if(p!=null&&!handle(p,0)){org.slf4j.LoggerFactory.getLogger("Minecraft Together").warn("[MCT-SC] PLAY packet rejected: {}",p.getClass().getSimpleName());return null;}
                 // Drain in bounded batches; control traffic must not starve rendering.
                 for(int i=0;i<127;i++){
                     p=queue.poll();if(p==null)break;
-                    if(!handle(p,0))return null;
+                    if(!handle(p,0)){org.slf4j.LoggerFactory.getLogger("Minecraft Together").warn("[MCT-SC] PLAY packet rejected: {}",p.getClass().getSimpleName());return null;}
                 }
                 long now=System.nanoTime();
                 if(last!=null&&now>=nextCheck){
@@ -136,6 +136,7 @@ final class GuestPlayProbe {
                     capture=GuestTerrainPreview.capture(world::previewColor,pos.x,pos.y+1.62,pos.z,pose.yRot(),pose.xRot());
                     if(!active())break;
                     if(last==null){
+                        guest.send(new ServerboundPlayerLoadedPacket());
                         if(!live.activate(snapshot,capture))break;
                         nextCheck=now+TimeUnit.SECONDS.toNanos(3);
                         var stats=world.stats();

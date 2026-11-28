@@ -23,3 +23,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.8 CI passed 1842 assertions; real runtime not confirmed.
 - sc.dev.9 sustained guest connection, live diagnostic projection and verified cleanup; CI/runtime pending. Before extending to native renderer, verify actual guest admission/retention, then implement separate client state and render contexts; no singleton swaps. Native split screen still incomplete.
+
+- sc.dev.9 Windows CI passed 1853 assertions; actual runtime not confirmed.
+- sc.dev.10 native camera/target resource probe + real integrated client smoke workflow. Before further native renderer work, require actual runtime evidence; native ClientLevel/terrain draws and split compositor remain unfinished. Runtime and Windows CI pending.

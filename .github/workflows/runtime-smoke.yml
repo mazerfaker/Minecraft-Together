@@ -1,0 +1,54 @@
+name: Minecraft integrated runtime smoke
+on:
+  push:
+    branches: [single-client]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrated-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.5.0'
+      - name: Install virtual display and Mesa
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1
+      - name: Prepare disposable game directory
+        shell: bash
+        run: |
+          test ! -e run/saves
+          mkdir -p run
+          token="$(cat /proc/sys/kernel/random/uuid)"
+          printf '%s\n' "$token" > run/.mct-runtime-smoke
+          printf 'MCT_RUNTIME_SMOKE_TOKEN=%s\n' "$token" >> "$GITHUB_ENV"
+          printf 'pauseOnLostFocus:false\nrenderDistance:4\nsimulationDistance:4\nmaxFps:30\nenableVsync:false\n' > run/options.txt
+      - name: Launch real Forge client and verify guest lifecycle
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -o pipefail
+          timeout --signal=TERM --kill-after=15s 720s xvfb-run -a -s '-screen 0 1280x720x24' gradle --no-daemon runClient --stacktrace 2>&1 | tee smoke-client.log
+          grep -F 'MCT_RUNTIME_SMOKE_PASS' smoke-client.log
+          ! grep -F 'MCT_RUNTIME_SMOKE_FAIL' smoke-client.log
+      - name: Collect runtime diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: minecraft-together-runtime-smoke
+          path: |
+            smoke-client.log
+            run/logs/
+            run/crash-reports/
+          if-no-files-found: warn

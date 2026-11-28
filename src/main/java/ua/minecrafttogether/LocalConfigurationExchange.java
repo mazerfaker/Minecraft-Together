@@ -83,7 +83,9 @@ final class LocalConfigurationExchange {
                 // Forge 64.1.6 uses connection-local negotiation; its memory path
                 // skips registry replacement and config application. No third-party payloads.
                 if(!guest.isMemoryConnection()||!List.of("forge:handshake","minecraft:register","minecraft:unregister").contains(channel)
-                    ||!ForgeHooks.onCustomPayload(p.payload(),guest))return Result.UNSUPPORTED;
+                    ||!ForgeHooks.onCustomPayload(p.payload(),guest)){
+                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").warn("[MCT-SC] Unsupported configuration channel: {}",channel);return Result.UNSUPPORTED;
+                }
             }else if(packet instanceof ClientboundFinishConfigurationPacket){
                 if(!state.serverReady())return Result.REJECTED;
                 org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest configuration ready; registry packets={}, entries={}; server ready",state.registryPackets(),state.entries());
@@ -96,7 +98,7 @@ final class LocalConfigurationExchange {
             }else if(packet instanceof ClientboundUpdateTagsPacket||packet instanceof ClientboundServerLinksPacket
                 ||packet instanceof ClientboundCustomReportDetailsPacket||packet instanceof ClientboundResetChatPacket){
                 // Observe but never apply configuration to P1.
-            }else return Result.UNSUPPORTED;
+            }else {org.slf4j.LoggerFactory.getLogger("Minecraft Together").warn("[MCT-SC] Unsupported configuration packet: {}",packet.getClass().getSimpleName());return Result.UNSUPPORTED;}
         }
         return failed?Result.REJECTED:!accepting()?Result.CANCELLED:Result.TIMEOUT;
     }

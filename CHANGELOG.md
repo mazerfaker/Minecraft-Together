@@ -49,3 +49,9 @@
 - Keep P2 PLAY connection and private terrain cache alive until explicit stop/failure instead of immediately closing after capture.
 - Verify actual server membership before publication and periodically; immutable thread-safe view updates; live diagnostic overlay.
 - Stop/cleanup, reject profile mutation during active attempt, session publication tests. No native renderer or player controls. Runtime pending.
+
+## v0.3.0-sc.dev.10 — Native render resource and integrated runtime gate
+- Independent native Camera and two real color/depth TextureTargets; clear, resize, destroy and P1 identity checks in actual client.
+- New automated isolated-world runtime workflow verifies guest stays connected, frames progress, GPU probe and cleanup; requires explicit success marker.
+- Send vanilla player-loaded notification only after decoded terrain/verified membership; add actionable configuration and PLAY packet failure logs; stop while connecting cancels protocol.
+- sc.dev.9 CI verified; sc.dev.10 build and runtime pending. Native world renderer and independent ClientLevel still outstanding.
