@@ -289,7 +289,7 @@ final class SingleClientBootstrap {
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native terrain mesh: {} vertices, {} imported chunks, {} light updates",vertices,nativeWorld.imports(),nativeWorld.lightUpdates());
                         }
                         if(serverChange.isDone()&&!serverChange.join()){fail(c,"Server block change rejected");return;}
-                        if(changed!=null){splitEnabled=true;if(split!=null&&split.frames()>=8)splitVertical=false;}
+                        if(changed!=null){splitEnabled=true;if(split!=null&&split.verifiedVertical())splitVertical=false;}
                         if(serverChange.isDone()&&nativeWorld.blockUpdates()>deltaBaseline&&nativeWorld.blockAt(changed).equals(expectedChange)&&System.nanoTime()-liveSince>=java.util.concurrent.TimeUnit.SECONDS.toNanos(12)&&view.sequence()>=firstSequence+3&&split!=null&&split.verifiedBoth()){
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real server block delta reached persistent native guest world");
                             closeSplit();connectionProbe.stop();next(6,30);

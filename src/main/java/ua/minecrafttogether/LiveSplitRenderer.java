@@ -24,6 +24,7 @@ final class LiveSplitRenderer implements AutoCloseable {
     private final Map<VertexFormat,RenderPipeline> terrainPipelines=new HashMap<>();
     private TextureTarget guestTarget,composite;
     private GpuBuffer quad;
+    private ViewportManager.Rect quadP1,quadP2,quadScreen;
     private RenderPipeline blit;
     private long lastBuild=Long.MIN_VALUE;
     private int revision=-1;
@@ -34,6 +35,7 @@ final class LiveSplitRenderer implements AutoCloseable {
     LiveSplitRenderer(NativeGuestWorld world){this.world=world;}
     int frames(){return frames;}
     boolean verifiedBoth(){return verticalVerified>0&&horizontalVerified>0;}
+    boolean verifiedVertical(){return verticalVerified>0;}
     record SectionMesh(SectionPos section,VertexFormat format,GpuBuffer vertex,GpuBuffer index,GpuBuffer uniform,int indices) implements AutoCloseable {
         @Override public void close(){try{vertex.close();}finally{try{index.close();}finally{uniform.close();}}}
     }
@@ -69,11 +71,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         else if(composite.width!=w||composite.height!=h)composite.resize(w,h);
         if(guestTarget==null)guestTarget=new TextureTarget("MCT live guest view",gw,gh,true);
         else if(guestTarget.width!=gw||guestTarget.height!=gh)guestTarget.resize(gw,gh);
-        if(quad==null){
-            var b=ByteBuffer.allocateDirect(6*20).order(ByteOrder.nativeOrder());
-            for(float v:new float[]{-1,-1,0,0,0, 1,-1,0,1,0, 1,1,0,1,1, -1,-1,0,0,0, 1,1,0,1,1, -1,1,0,0,1})b.putFloat(v);
-            b.flip();
-            quad=RenderSystem.getDevice().createBuffer(()->"MCT split quad",GpuBuffer.USAGE_VERTEX,b);
+        if(blit==null){
             var id=Identifier.fromNamespaceAndPath("minecraft_together","core/split_composite");
             blit=RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("minecraft_together","pipeline/split_composite"))
                 .withVertexShader(id).withFragmentShader(id).withVertexFormat(DefaultVertexFormat.POSITION_TEX,VertexFormat.Mode.TRIANGLES)
@@ -84,7 +82,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         var device=RenderSystem.getDevice();var encoder=device.createCommandEncoder();
         var atlas=c.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
         var camera=view.frame();
-        double yaw=Math.toRadians(camera.yaw()),pitch=Math.toRadians(camera.pitch());
+        double yaw=Math.toRadians(camera.yaw()),pitch=Math.toRadians(Math.max(-89.9,Math.min(89.9,camera.pitch())));
         float dx=(float)(-Math.sin(yaw)*Math.cos(pitch)),dy=(float)-Math.sin(pitch),dz=(float)(Math.cos(yaw)*Math.cos(pitch));
         // Use section-relative eye positions to preserve precision far from spawn.
         try(var stack=MemoryStack.stackPush()){
@@ -113,10 +111,23 @@ final class LiveSplitRenderer implements AutoCloseable {
         int a=Math.max(1,(int)(w*s)),b=Math.max(1,(int)(h*s));
         return new ViewportManager.Rect(r.x()+(r.width()-a)/2,r.y()+(r.height()-b)/2,a,b);
     }
-    private void tile(com.mojang.blaze3d.systems.RenderPass pass,com.mojang.blaze3d.textures.GpuTextureView source,ViewportManager.Rect r,int height){
-        pass.setPipeline(blit);pass.setViewport(r.x(),height-r.y()-r.height(),r.width(),r.height());
+    private static void putQuad(ByteBuffer b,ViewportManager.Rect r,ViewportManager.Rect screen){
+        float left=2f*r.x()/screen.width()-1f,right=2f*(r.x()+r.width())/screen.width()-1f;
+        float top=1f-2f*r.y()/screen.height(),bottom=1f-2f*(r.y()+r.height())/screen.height();
+        for(float v:new float[]{left,bottom,0,0,0, right,bottom,0,1,0, right,top,0,1,1, left,bottom,0,0,0, right,top,0,1,1, left,top,0,0,1})b.putFloat(v);
+    }
+    private void updateQuads(ViewportManager.Rect p1,ViewportManager.Rect p2,ViewportManager.Rect screen){
+        if(quad!=null&&p1.equals(quadP1)&&p2.equals(quadP2)&&screen.equals(quadScreen))return;
+        var b=ByteBuffer.allocateDirect(18*20).order(ByteOrder.nativeOrder());
+        putQuad(b,p1,screen);putQuad(b,p2,screen);putQuad(b,screen,screen);b.flip();
+        var replacement=RenderSystem.getDevice().createBuffer(()->"MCT split layout vertices",GpuBuffer.USAGE_VERTEX,b);
+        if(quad!=null)quad.close();
+        quad=replacement;quadP1=p1;quadP2=p2;quadScreen=screen;
+    }
+    private void tile(com.mojang.blaze3d.systems.RenderPass pass,com.mojang.blaze3d.textures.GpuTextureView source,int first){
+        pass.setPipeline(blit);
         pass.bindTexture("Sampler0",source,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-        pass.setVertexBuffer(0,quad);pass.draw(0,6);
+        pass.setVertexBuffer(0,quad);pass.draw(first,6);
     }
     void render(Minecraft c,GuestLiveSession.View view,boolean vertical,boolean smoke){
         if(closed||view==null||!c.isSameThread())return;
@@ -129,12 +140,13 @@ final class LiveSplitRenderer implements AutoCloseable {
         var p2=ViewportManager.calculate(screen,layout,2,2);
         double scale=Math.min(1,640.0/Math.max(p2.width(),p2.height()));
         targets(w,h,Math.max(1,(int)(p2.width()*scale)),Math.max(1,(int)(p2.height()*scale)));
+        updateQuads(p1,p2,screen);
         drawGuest(c,view);
         var encoder=RenderSystem.getDevice().createCommandEncoder();
         // Never sample a texture attached to the current pass.
         try(var pass=encoder.createRenderPass(()->"MCT split composition",composite.getColorTextureView(),OptionalInt.of(BORDER))){
-            tile(pass,main.getColorTextureView(),p1,h);
-            tile(pass,guestTarget.getColorTextureView(),p2,h);
+            tile(pass,main.getColorTextureView(),0);
+            tile(pass,guestTarget.getColorTextureView(),6);
         }
         if(smoke&&frames>=3&&(vertical?verticalVerified==0:horizontalVerified==0)){
             if(verifyPixels(composite,p2,guestTarget,vertical)){
@@ -142,7 +154,7 @@ final class LiveSplitRenderer implements AutoCloseable {
             }
         }
         try(var pass=encoder.createRenderPass(()->"MCT split present",main.getColorTextureView(),OptionalInt.empty())){
-            tile(pass,composite.getColorTextureView(),screen,h);
+            tile(pass,composite.getColorTextureView(),12);
         }
         frames++;
     }

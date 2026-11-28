@@ -84,3 +84,8 @@
 - New bounded cached P2 GPU mesh renderer, actual perspective pose, private color/depth target and two-pass compositor before presentation.
 - F6 toggle and F7 layout; both orientations mandatory CI pixel checks; resource cleanup on exit.
 - P1 fit, limited P2 terrain only, no controls/full renderer. CI pending.
+
+## v0.3.0-sc.dev.14.1 — Split compositor API hotfix
+- RenderPass.setViewport is unavailable in Minecraft 26.1.2. Replace it with three pre-positioned clip-space quads for P1, P2 and fullscreen presentation; regenerate GPU vertex buffer on layout/size changes only.
+- Smoke now switches from vertical only after verified vertical readback, rather than after eight frames; clamp extreme pitch for stable lookAt.
+- dev.14 Windows compile failed at setViewport; dev.14.1 Windows and runtime pending. No verified live split yet.
