@@ -276,11 +276,13 @@ final class SingleClientBootstrap {
         private float testMobHealth;
         private long combatCheck;
         private java.util.concurrent.CompletableFuture<Integer> storageFixture;
-        private java.util.concurrent.CompletableFuture<Boolean> storageObserved;
+        private java.util.concurrent.CompletableFuture<StorageSample> storageObserved;
         private int storagePhase,hostStorage;
         private java.util.concurrent.CompletableFuture<Boolean> storageSent;
         private long storageCheck,storageLog;
         private boolean storageServerOK;
+        private record StorageSample(net.minecraft.world.item.ItemStack storage,net.minecraft.world.item.ItemStack hotbar){}
+        private StorageSample lastStorageSample;
         private void prepareInventory(Minecraft c,int entity){
             var server=c.getSingleplayerServer();var owner=c.player.getUUID();inventoryFixture=new java.util.concurrent.CompletableFuture<>();
             server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
@@ -328,8 +330,10 @@ final class SingleClientBootstrap {
                 var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
                 if(p1==null||p1==p2||server.isPublished())throw new IllegalStateException("Storage fixture unavailable");
                 hostStorage=p1.getInventory().getItem(9).getCount();
-                p2.getInventory().setItem(9,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT,4));
-                p2.getInventory().setItem(3,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE,2));
+                // Use items not produced by the preceding dirt mining/cobblestone drop/cow attack.
+                // Natural item pickups remain enabled; unrelated pickups must not contaminate these stacks.
+                p2.getInventory().setItem(9,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLD_INGOT,4));
+                p2.getInventory().setItem(3,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND,2));
                 p2.inventoryMenu.broadcastChanges();storageFixture.complete(4);
             }catch(Exception e){storageFixture.completeExceptionally(e);}});
         }
@@ -546,7 +550,7 @@ final class SingleClientBootstrap {
                             // The fixture counts gate admission only, never consumption of
                             // the dispatch receipt: server updates can arrive before the
                             // render thread sees that the future has completed.
-                            if(storageSent==null&&inv.count(9)==4&&bar.count(3)==2&&bar.selected()==3){
+                            if(storageSent==null&&inv.count(9)==4&&bar.count(3)==2&&bar.selected()==3&&nativeWorld!=null&&nativeWorld.vanillaInventory().matches(9,3,net.minecraft.world.item.Items.GOLD_INGOT,4,net.minecraft.world.item.Items.DIAMOND,2)){
                                 storageSent=session.offerTrackedAction(GuestActions.Request.swapStorage(9));
                                 if(storageSent!=null)org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest storage swap queued exactly once");
                             }
@@ -562,20 +566,26 @@ final class SingleClientBootstrap {
                         }
                         if(storagePhase==1){
                             if(storageObserved==null&&System.nanoTime()-storageCheck>250_000_000L){
-                                storageCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();storageObserved=answer;
+                                storageCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<StorageSample>();storageObserved=answer;
                                 var server=c.getSingleplayerServer();var owner=c.player.getUUID();int entity=session.view().state().entityId();
                                 server.execute(()->{try{
                                     var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
                                     if(p1==null||p1.getInventory().getItem(9).getCount()!=hostStorage||p1.getInventory().getSelectedSlot()!=hostSlot||p1.getInventory().getItem(3).getCount()!=hostCount)throw new IllegalStateException("P1 inventory changed during swap");
                                     var a=p2.getInventory().getItem(9);var b=p2.getInventory().getItem(3);
-                                    answer.complete(a.is(net.minecraft.world.item.Items.COBBLESTONE)&&a.getCount()==2&&b.is(net.minecraft.world.item.Items.DIRT)&&b.getCount()==4);
+                                    answer.complete(new StorageSample(a.copy(),b.copy()));
                                 }catch(Exception e){answer.completeExceptionally(e);}});
                             }
                             if(storageObserved!=null&&storageObserved.isDone()){
-                                boolean ok=storageObserved.join();storageObserved=null;
+                                var sample=storageObserved.join();storageObserved=null;
+                                var a=sample.storage();var b=sample.hotbar();
+                                if(lastStorageSample==null||!net.minecraft.world.item.ItemStack.matches(a,lastStorageSample.storage())||!net.minecraft.world.item.ItemStack.matches(b,lastStorageSample.hotbar())){
+                                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Actual server storage9={}, hotbar3={}",a,b);
+                                    lastStorageSample=sample;
+                                }
+                                boolean ok=a.is(net.minecraft.world.item.Items.DIAMOND)&&a.getCount()==2&&b.is(net.minecraft.world.item.Items.GOLD_INGOT)&&b.getCount()==4;
                                 if(ok&&!storageServerOK)org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Server confirmed storage/hotbar item identities and counts; P1 unchanged");
                                 storageServerOK=ok;
-                                if(ok&&inv.count(9)==2&&bar.count(3)==4&&session.inventoryPanel()!=null&&nativeWorld!=null&&nativeWorld.vanillaInventory().matches(9,3,net.minecraft.world.item.Items.COBBLESTONE,2,net.minecraft.world.item.Items.DIRT,4)){
+                                if(ok&&inv.count(9)==2&&bar.count(3)==4&&session.inventoryPanel()!=null&&nativeWorld!=null&&nativeWorld.vanillaInventory().matches(9,3,net.minecraft.world.item.Items.DIAMOND,2,net.minecraft.world.item.Items.GOLD_INGOT,4)){
                                     org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real server swap and native P2 menu contents confirmed; starting vanilla GUI extraction");
                                     org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 real storage/hotbar swap verified: server item types and guest counts synchronized, P1 unchanged");
                                     next(12,20);

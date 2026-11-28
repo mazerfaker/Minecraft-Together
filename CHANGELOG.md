@@ -127,3 +127,6 @@
 
 ## v0.3.0-sc.dev.19.2 — Storage smoke state-machine fix
 - dev.19.1 received native menu state and observed P2 counts 4/2 -> 2/4 while phase stayed 0. Fix receipt handling independent of initial fixture counts; never resend successful swap. Preserve independent server item/count/P1 verification and native menu verification. Separate vanilla InventoryScreen extraction into stage 12 for precise failure attribution. CI pending; visible vanilla GUI still future work.
+
+## v0.3.0-sc.dev.19.3 — Isolate storage smoke fixture
+- dev.19.2 confirmed dispatch and phase progression, but guest hotbar count became 5 instead of 4. Prior mining/drop can produce the same fixture items; use diamond x2 and gold ingot x4 instead of cobblestone/dirt, retain natural pickups. Require native menu identity and counts before enqueue and exact swapped server/native stacks afterward. Log actual server stack identities/counts on change. CI pending; GUI extraction stage remains mandatory.

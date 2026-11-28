@@ -195,3 +195,6 @@ Retain every runtime gate, require actual menu content/state ID reception and re
 
 ## sc.dev.19.2
 The storage fixture preconditions apply to enqueue only. Consume any outstanding dispatch future regardless of inventory changes; successful dispatch advances to independent server verification. Require native menu identities/counts and P1 isolation before stage 12, which separately requires real vanilla InventoryScreen extraction. No relaxed assertions, duplicate successful swap, or visible GUI claim.
+
+## sc.dev.19.3
+Storage fixture uses gold ingot x4 in slot 9 and diamond x2 in slot 3, unrelated to drops generated earlier in the test. Require exact native pre-swap identities and counts, dispatch once, then exact authoritative server identities/counts and guest-native menu contents, and unchanged P1 slots. Natural pickups remain enabled. Stage 12 vanilla InventoryScreen extraction remains required; no changes to ordinary gameplay.
