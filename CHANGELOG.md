@@ -69,3 +69,7 @@
 - Persistent native ClientLevel on client thread; bounded ordered chunk/forget/block/light bridge and private lighting application.
 - Mandatory real vanilla SectionCompiler geometry and server delta runtime test.
 - sc.dev.11 actual native isolation confirmed; dev.12 tests pending. No native draw or compositor yet.
+
+## v0.3.0-sc.dev.13 — Offscreen GPU terrain draw probe
+- Upload real vanilla SOLID section mesh and quad indices, render to private target with isolated atlas shader and control camera, verify non-background pixels via readback.
+- Preserve prior runtime gates. No full native renderer, player camera display or compositor. dev.12 Windows passed, runtime pending when committed; dev.13 CI pending.

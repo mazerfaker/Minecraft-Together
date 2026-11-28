@@ -32,3 +32,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.11 verified Windows build 1853 checks and native one-chunk isolation in real game.
 - sc.dev.12 persistent native chunk/light/delta bridge and real vanilla mesh generation gate; build/runtime pending. Next: actual native draw, then split compositor. No full second view yet.
+
+- sc.dev.12 Windows CI passed 1853 assertions; runtime still running at sc.dev.13 commit.
+- sc.dev.13 experimental textured offscreen draw/readback, runtime gate retained; native full renderer/compositor and independent control still pending.

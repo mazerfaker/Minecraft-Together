@@ -32,6 +32,8 @@ final class NativeGuestWorld implements AutoCloseable {
     private final Set<ChunkPos> loaded=new HashSet<>();
     private int imports,blockUpdates,lightUpdates,centerX=Integer.MIN_VALUE,centerZ=Integer.MIN_VALUE;
     private boolean closed;
+    private int gpuPixels;
+    int gpuPixels(){return gpuPixels;}
     NativeGuestWorld(Minecraft c,GuestLiveSession session,GuestNativeSeed seed,LocalGuestProfile profile)throws Exception{
         if(!c.isSameThread())throw new IllegalStateException("Wrong thread");
         client=c;this.session=session;
@@ -130,7 +132,8 @@ final class NativeGuestWorld implements AutoCloseable {
                     var results=compiler.compile(section,region,VertexSorting.DISTANCE_TO_ORIGIN,pack);
                     try{
                         int vertices=results.renderedLayers.values().stream().mapToInt(m->m.drawState().vertexCount()).sum();
-                        if(vertices>0)return vertices;
+                        var solid=results.renderedLayers.get(ChunkSectionLayer.SOLID);
+                        if(solid!=null&&solid.drawState().vertexCount()>0){gpuPixels=NativeTerrainDrawProbe.draw(client,solid);return vertices;}
                     }finally{results.release();pack.clearAll();}
                     break;
                 }

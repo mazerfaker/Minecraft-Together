@@ -262,7 +262,7 @@ final class SingleClientBootstrap {
                         if(view==null||nativeWorld==null||nativeWorld.loadedCount()<4||nativeWorld.lightUpdates()<4)return;
                         if(changed==null){
                             int vertices=nativeWorld.compileTerrain();
-                            if(vertices<=0){fail(c,"No native mesh vertices");return;}
+                            if(vertices<=0||nativeWorld.gpuPixels()<64){fail(c,"No native GPU terrain pixels");return;}
                             changed=nativeWorld.testSample();
                             if(changed==null){fail(c,"No native sample");return;}
                             expectedChange=nativeWorld.blockAt(changed).is(net.minecraft.world.level.block.Blocks.STONE)?net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState():net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
@@ -282,7 +282,7 @@ final class SingleClientBootstrap {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh and server block delta, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback and server block delta, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

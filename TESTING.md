@@ -150,3 +150,6 @@ Mandatory integrated smoke additionally creates native guest ClientLevel/LevelRe
 
 ## sc.dev.12
 Integrated smoke retains previous native isolation check. Requires >=4 native loaded chunks and light imports, nonzero mesh vertices from vanilla section compiler, actual server-side block mutation in disposable world delivered via guest PLAY packets to persistent native ClientLevel, >=12s live and clean guest departure. Native mesh is generated and released, not submitted to screen. Inspect explicit runtime marker and log; Windows build alone is insufficient.
+
+## sc.dev.13
+Mandatory smoke requires the previous terrain streaming/delta criteria plus actual GPU pixels from a solid vanilla section mesh. Custom isolated shader, 128x128 offscreen target, controlled top-down camera, magenta clear, readback after bounded fence, require >=64 drawn and >=64 clear pixels. No live P2 screen, no full vanilla shader pipeline. Check explicit GPU draw/readback log and smoke PASS; Windows compile alone insufficient. dev.12 runtime was still running when development continued.
