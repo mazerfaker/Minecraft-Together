@@ -12,6 +12,23 @@ public record LocalProfile(int player, int port, int controller, int gap, int mo
         if (player < 1 || player > 2 || port < 1024 || port > 65535 || controller < -1 || controller > 15 || gap < 0 || gap > 32 || monitor1 < 0 || monitor2 < 0 || monitor1 == monitor2 || startLayout == null || startLayout == ViewportManager.Layout.SINGLE)
             throw new IllegalArgumentException("Invalid Minecraft Together settings");
     }
+    public void save(Path file) throws IOException {
+        Properties p=new Properties();
+        if(Files.exists(file)) try(var r=Files.newBufferedReader(file)){p.load(r);}
+        p.setProperty("player",Integer.toString(player));
+        p.setProperty("port",Integer.toString(port));
+        p.setProperty("controller",Integer.toString(controller));
+        p.setProperty("gap",Integer.toString(gap));
+        p.setProperty("monitor1",Integer.toString(monitor1));
+        p.setProperty("monitor2",Integer.toString(monitor2));
+        p.setProperty("layout",startLayout.name());
+        Path tmp=Files.createTempFile(file.toAbsolutePath().getParent(),"mct-profile-",".tmp");
+        try {
+            try(var w=Files.newBufferedWriter(tmp)){p.store(w,"Minecraft Together — local settings");}
+            try{Files.move(tmp,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}
+            catch(AtomicMoveNotSupportedException e){Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);}
+        } finally {Files.deleteIfExists(tmp);}
+    }
     public static LocalProfile load(Path file) throws IOException {
         if (!Files.exists(file)) {
             Files.createDirectories(file.getParent());

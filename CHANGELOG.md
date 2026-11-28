@@ -1,9 +1,14 @@
 # Changelog
 
+## v0.1.0-dev.5 — Display Manager (experimental)
+- Added F10 vanilla-style display settings, monitor selection/swap and atomic persistence.
+- Added host-authoritative revisioned display synchronization and guest acknowledgement, single-window-mode fallback on failed placement, preserved manual F9.
+- Added protocol and persistence regression checks; dev.5 CI pending. Actual rendering, menu and launcher behavior untested.
+
 ## v0.1.0-dev.4 — Session Manager (experimental)
 - Added explicit F6 launcher invocation with validated local command configuration, no shell or credential copying.
 - Added per-launch nonce, local session ticket, actual LAN port, automatic P2 connection if launcher preserves the environment, host join/leave coordination, timeout and cleanup.
-- Retained F9 manual fallback, all display modes and prior checks. New launcher/protocol tests pending CI. Manual LAN publication remains necessary; TLauncher not validated.
+- Retained F9 manual fallback, all display modes and prior checks. Windows CI passed 409 assertions (run 46124870441). Manual LAN publication remains necessary; TLauncher not validated.
 
 ## v0.1.0-dev.3 — Build Stability
 - Updated CI actions to Node 24 compatible versions; disabled checkout credential persistence.

@@ -8,5 +8,16 @@
   "minecraft_together.launch_failed": "Could not start or coordinate player 2. Check minecraft-together-launch.txt and the log.",
   "minecraft_together.guest_joined": "Player 2 joined the managed local session.",
   "minecraft_together.guest_left": "Player 2 left the local session.",
-  "minecraft_together.launch_timeout": "Player 2 did not join within three minutes."
+  "minecraft_together.launch_timeout": "Player 2 did not join within three minutes.",
+  "minecraft_together.display_title": "Local Co-op: displays",
+  "minecraft_together.display_mode": "Layout: %s",
+  "minecraft_together.layout_horizontal": "Horizontal",
+  "minecraft_together.layout_vertical": "Vertical",
+  "minecraft_together.layout_dual_monitor": "Dual Monitor",
+  "minecraft_together.monitor_p1": "P1 monitor: %s",
+  "minecraft_together.monitor_p2": "P2 monitor: %s",
+  "minecraft_together.swap_monitors": "Swap monitors",
+  "minecraft_together.save_display": "Save and apply",
+  "minecraft_together.display_save_failed": "Cannot save display settings",
+  "minecraft_together.display_peer_failed": "P2 could not apply layout; restored windows."
 }

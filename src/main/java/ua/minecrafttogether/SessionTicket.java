@@ -41,7 +41,10 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
     }
     public boolean canJoin() {
         long age=System.currentTimeMillis()-issuedAt;
-        if(age<0 || age>MAX_WAIT_MS || !Files.isRegularFile(directory.resolve("host"))) return false;
+        return age>=0 && age<=MAX_WAIT_MS && hostAlive();
+    }
+    public boolean hostAlive() {
+        if(!Files.isRegularFile(directory.resolve("host"))) return false;
         return ProcessHandle.of(hostPid).filter(ProcessHandle::isAlive).filter(p->p.info().startInstant().map(s->!s.isAfter(Instant.ofEpochMilli(issuedAt))).orElse(true)).isPresent();
     }
     public void report(State state) throws IOException {
@@ -72,6 +75,8 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
     public void close() throws IOException {
         Files.deleteIfExists(directory.resolve("host"));
         Files.deleteIfExists(directory.resolve("guest"));
+        Files.deleteIfExists(directory.resolve("display"));
+        Files.deleteIfExists(directory.resolve("display-ack"));
         // Never recursively delete arbitrary user data.
         try(var files=Files.newDirectoryStream(directory,"status-*.tmp")) {
             for(Path p:files) Files.deleteIfExists(p);

@@ -17,6 +17,12 @@ final class SplitScreenManager {
     private long monitor, partner;
     Layout layout() { return layout; }
     boolean active() { return layout != Layout.SINGLE; }
+    int displayCount() { return displays().size(); }
+    List<String> displayLabels() {
+        var all=displays(); var labels=new ArrayList<String>();
+        for(int i=0;i<all.size();i++){ var r=all.get(i).bounds(); labels.add(i+": "+r.width()+"x"+r.height()+" ("+r.x()+", "+r.y()+")"); }
+        return labels;
+    }
     private List<Display> displays() {
         var handles=GLFW.glfwGetMonitors();
         var result=new ArrayList<Display>();

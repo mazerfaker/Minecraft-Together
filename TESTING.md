@@ -1,4 +1,7 @@
-# Test evidence — v0.1.0-dev.4
+# Test evidence — v0.1.0-dev.5
+
+## Confirmed dev.4 CI
+Run 46124870441: 409 assertions, runtime JAR and artifacts verified. No gameplay validation.
 
 ## Confirmed dev.3 CI
 Run https://github.com/mazerfaker/Minecraft-Together/actions/runs/46124502886 passed: 396 assertions, remapJar, runtime JAR entry checks, checksums and artifact upload. No gameplay tests.
@@ -13,7 +16,7 @@ Java 21 `javac` and `java` against the dependency-free geometry/profile classes 
 
 Reproduce (from root, shell):
 ```
-javac -d /tmp/mct-test src/main/java/ua/minecrafttogether/ViewportManager.java src/main/java/ua/minecrafttogether/LocalProfile.java src/main/java/ua/minecrafttogether/ControllerAxes.java src/main/java/ua/minecrafttogether/SessionTicket.java src/main/java/ua/minecrafttogether/LocalSessionManager.java src/test/java/ua/minecrafttogether/PrototypeTest.java
+javac -d /tmp/mct-test src/main/java/ua/minecrafttogether/ViewportManager.java src/main/java/ua/minecrafttogether/LocalProfile.java src/main/java/ua/minecrafttogether/ControllerAxes.java src/main/java/ua/minecrafttogether/SessionTicket.java src/main/java/ua/minecrafttogether/LocalSessionManager.java src/main/java/ua/minecrafttogether/DisplaySettings.java src/main/java/ua/minecrafttogether/DisplayProtocol.java src/test/java/ua/minecrafttogether/PrototypeTest.java
 java -cp /tmp/mct-test ua.minecrafttogether.PrototypeTest
 ```
 Or `gradle prototypeTest` after dependencies are available.
@@ -24,7 +27,7 @@ No local Gradle/Fabric build environment, Windows GPU/controller gameplay runtim
 ## Windows acceptance matrix (all pending)
 | ID | Scenario | Pass condition |
 |---|---|---|
-| B01 | CI clean build (dev.2 and dev.3 passed; dev.4 pending) | remapped jar and pure tests success; uploaded artifacts |
+| B01 | CI clean build (dev.2 and dev.3 passed; dev.4 passed; dev.5 pending) | remapped jar and pure tests success; uploaded artifacts |
 | R01 | Two authorized clients, LAN | two separate player identities on same server |
 | R02 | 1080p horizontal/vertical, odd resolution, 125% scaling | correct layout; independent rendering and HUD; no clipping |
 | R03 | Gamepad P2 while P1 has focus | simultaneous movement and rotation; no stuck input |
@@ -43,3 +46,6 @@ No local Gradle/Fabric build environment, Windows GPU/controller gameplay runtim
 
 ## dev.4 session tests (CI pending)
 Pure Java checks: ticket creation/read/nonce rejection, state transitions, cleanup, invalid configuration and launcher arguments. Manual Windows acceptance: F6 with closed LAN rejected; configured P2 launcher invoked once; child JVM inherits session environment; actual LAN port used; host applies preferred layout on P2 join, restores on leave/crash; timeout if launcher does not propagate environment; no auth token copied. Test with TLauncher separately and verify F9 fallback. No automatic LAN publication.
+
+## dev.5 acceptance (pending)
+CI pure Java: display settings, swap/selection, save/reload preserving unknown properties, revision messages, acknowledgements, wrong nonce, cleanup. Windows: F10 menu from title/game; dual monitors right/left, different DPI; F8 switches both windows in managed session; unplug and exclusive fullscreen rejection restore both; guest manual fallback remains independent. No claim of actual gameplay.

@@ -20,13 +20,16 @@ public final class TogetherClient implements ClientModInitializer {
     private final LocalSessionManager sessions=new LocalSessionManager();
     private LocalProfile profile;
     private SessionTicket guest;
-    private boolean f6,f7,f8,f9,localJoin,attempted,guestJoined;
+    private boolean f6,f7,f8,f9,f10,localJoin,attempted,guestJoined;
+    private long displayRevision,guestRevision,nextDisplayPoll;
+    private DisplaySettings currentDisplay;
     private int joinPort;
     private Path configDir;
     @Override public void onInitializeClient() {
         configDir=FabricLoader.getInstance().getConfigDir();
         try { profile=LocalProfile.load(configDir.resolve("minecraft-together.properties")); }
         catch (Exception e) { LoggerFactory.getLogger("Minecraft Together").error("Invalid configuration; mod disabled",e); return; }
+        currentDisplay=DisplaySettings.of(profile);
         if(profile.player()==2 && System.getenv(SessionTicket.DIR_ENV)!=null) {
             try { guest=SessionTicket.read(System.getenv(SessionTicket.DIR_ENV),System.getenv(SessionTicket.NONCE_ENV)); }
             catch(Exception e) { LoggerFactory.getLogger("Minecraft Together").warn("Launch session invalid or expired; use manual join"); }
@@ -37,8 +40,8 @@ public final class TogetherClient implements ClientModInitializer {
             if(localJoin && c.getCurrentServerEntry()!=null && ("127.0.0.1:"+joinPort).equals(c.getCurrentServerEntry().address)) {
                 boolean managed=guest!=null && attempted && guest.port()==joinPort;
                 c.execute(()->{
-                    applyPreferred(c);
-                    if(managed) { guestJoined=true; report(SessionTicket.State.JOINED); }
+                    if(managed) { guestJoined=true; guestRevision=0; report(SessionTicket.State.JOINED); pollGuestDisplay(c); }
+                    else applyPreferred(c);
                 });
             }
             localJoin=false;
@@ -62,8 +65,51 @@ public final class TogetherClient implements ClientModInitializer {
     private void message(MinecraftClient c,String key) {
         if(c.player!=null) c.player.sendMessage(Text.translatable("minecraft_together."+key),true);
     }
-    private void applyPreferred(MinecraftClient c) {
-        if(!split.apply(c,profile,profile.startLayout())) message(c,"layout_unavailable");
+    private boolean applyDisplay(MinecraftClient c,DisplaySettings s) {
+        boolean ok=split.apply(c,s.forPlayer(profile),s.layout());
+        if(!ok) message(c,"layout_unavailable");
+        if(!split.active()) controller.release(c);
+        return ok;
+    }
+    private void publish(MinecraftClient c,DisplaySettings s) {
+        if(!sessions.joined())return;
+        try {new DisplayProtocol(sessions.ticket()).publish(new DisplayProtocol.Update(++displayRevision,s));}
+        catch(Exception e){sessions.close();split.restore(c);controller.release(c);message(c,"launch_failed");}
+    }
+    private void hostApply(MinecraftClient c,DisplaySettings s) {
+        if(applyDisplay(c,s)){currentDisplay=s;publish(c,s);}
+        else if(sessions.joined()){
+            currentDisplay=s.withLayout(ViewportManager.Layout.SINGLE);
+            applyDisplay(c,currentDisplay);publish(c,currentDisplay);
+        }
+    }
+    private void applyPreferred(MinecraftClient c) {hostApply(c,DisplaySettings.of(profile));}
+    private void pollGuestDisplay(MinecraftClient c) {
+        if(!guestJoined || guest==null)return;
+        try {
+            if(!guest.hostAlive()){guestJoined=false;controller.release(c);split.restore(c);return;}
+            var protocol=new DisplayProtocol(guest);
+            var update=protocol.latest();
+            if(update!=null && update.revision()>guestRevision){
+                guestRevision=update.revision();
+                boolean ok=applyDisplay(c,update.settings());
+                if(!ok){split.restore(c);controller.release(c);}
+                protocol.acknowledge(guestRevision,ok);
+            }
+        } catch(Exception e){controller.release(c);split.restore(c);message(c,"launch_failed");}
+    }
+    private void openDisplayMenu(MinecraftClient c) {
+        if(guestJoined)return;
+        c.setScreen(new DisplaySettingsScreen(c.currentScreen,DisplaySettings.of(profile),split.displayLabels(),s->{
+            if(s.layout()==ViewportManager.Layout.DUAL_MONITOR && (s.first()>=split.displayCount()||s.second()>=split.displayCount()))return false;
+            try{
+                var saved=s.forPlayer(profile);
+                saved.save(configDir.resolve("minecraft-together.properties"));
+                profile=saved;
+                if(c.player!=null)hostApply(c,s);
+                return true;
+            }catch(Exception e){return false;}
+        }));
     }
     private void startGuest(MinecraftClient c) {
         if(sessions.active()) { message(c,"session_active"); return; }
@@ -73,6 +119,7 @@ public final class TogetherClient implements ClientModInitializer {
         }
         if(c.getWindow().isFullscreen()) { message(c,"windowed"); return; }
         try {
+            displayRevision=0;
             sessions.start(configDir.resolve("minecraft-together-launch.txt"),server.getServerPort());
             message(c,"launch_started");
         } catch(Exception e) {
@@ -92,9 +139,24 @@ public final class TogetherClient implements ClientModInitializer {
         boolean preferred=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F7)==GLFW.GLFW_PRESS;
         boolean a=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F8)==GLFW.GLFW_PRESS;
         boolean b=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F9)==GLFW.GLFW_PRESS;
+        boolean menu=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F10)==GLFW.GLFW_PRESS;
         if(c.currentScreen instanceof TitleScreen) localJoin=false;
-        if(split.active() && c.getWindow().isFullscreen()) { controller.release(c); split.restore(c); }
-        if(!split.checkDisplays(c)) { controller.release(c); message(c,"display_disconnected"); }
+        boolean lost=false;
+        if(split.active() && c.getWindow().isFullscreen()) {controller.release(c);split.restore(c);lost=true;}
+        if(!split.checkDisplays(c)) {controller.release(c);message(c,"display_disconnected");lost=true;}
+        if(lost){
+            if(sessions.joined()){currentDisplay=currentDisplay.withLayout(ViewportManager.Layout.SINGLE);publish(c,currentDisplay);}
+            if(guestJoined && guestRevision>0)try{new DisplayProtocol(guest).acknowledge(guestRevision,false);}catch(Exception ignored){}
+        }
+        if(System.nanoTime()>=nextDisplayPoll){
+            nextDisplayPoll=System.nanoTime()+250_000_000L;
+            pollGuestDisplay(c);
+            if(sessions.joined() && currentDisplay.layout()!=ViewportManager.Layout.SINGLE)try{
+                if(new DisplayProtocol(sessions.ticket()).rejected(displayRevision)){
+                    message(c,"display_peer_failed");hostApply(c,currentDisplay.withLayout(ViewportManager.Layout.SINGLE));
+                }
+            }catch(Exception e){sessions.close();split.restore(c);controller.release(c);message(c,"launch_failed");}
+        }
         if(profile.player()==1) {
             if(sessions.active() && (c.getServer()==null || c.world==null)) sessions.close();
             switch(sessions.poll()) {
@@ -106,10 +168,13 @@ public final class TogetherClient implements ClientModInitializer {
             }
             if(launch&&!f6 && c.player!=null && c.currentScreen==null) startGuest(c);
         }
-        if(preferred&&!f7 && c.player!=null) applyPreferred(c);
-        if(a&&!f8 && c.player!=null) {
-            if(!split.cycle(c,profile)) message(c,"layout_unavailable");
-            if(!split.active()) controller.release(c);
+        if(menu&&!f10 && (c.currentScreen==null || c.currentScreen instanceof TitleScreen) && !guestJoined)openDisplayMenu(c);
+        if(!guestJoined && preferred&&!f7 && c.player!=null)applyPreferred(c);
+        if(!guestJoined && a&&!f8 && c.player!=null){
+            var next=split.layout().next();
+            var settings=DisplaySettings.of(profile);
+            if(next==ViewportManager.Layout.DUAL_MONITOR && (settings.first()>=split.displayCount()||settings.second()>=split.displayCount()))next=ViewportManager.Layout.SINGLE;
+            hostApply(c,settings.withLayout(next));
         }
         if(profile.player()==2 && c.currentScreen instanceof TitleScreen && c.world==null && !c.getWindow().isFullscreen()) {
             if(guest!=null && !attempted) {
@@ -117,6 +182,6 @@ public final class TogetherClient implements ClientModInitializer {
                 if(guest.canJoin()) connect(c,guest.port());
             } else if(b&&!f9) connect(c,profile.port());
         }
-        f6=launch;f7=preferred;f8=a;f9=b;
+        f6=launch;f7=preferred;f8=a;f9=b;f10=menu;
     }
 }

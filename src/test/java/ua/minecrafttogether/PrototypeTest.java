@@ -81,6 +81,43 @@ public final class PrototypeTest {
         } finally { ticket.close(); }
         check(!Files.exists(ticket.directory()));
         check(!ticket.canJoin());
+        var settings=new DisplaySettings(Layout.DUAL_MONITOR,0,1,2);
+        check(settings.swap().first()==1 && settings.swap().second()==0);
+        check(settings.nextMonitor(true,2).equals(settings.swap()));
+        check(settings.nextMonitor(false,2).equals(settings.swap()));
+        check(settings.nextMonitor(true,3).first()==2);
+        check(settings.nextMonitor(false,3).second()==2);
+        check(settings.nextMonitor(true,1).equals(settings));
+        invalid(()->new DisplaySettings(Layout.VERTICAL,1,1,0));
+        var local=new LocalProfile(2,25565,0,2);
+        check(settings.forPlayer(local).player()==2 && settings.forPlayer(local).controller()==0);
+        check(settings.withLayout(Layout.SINGLE).forPlayer(local).startLayout()==Layout.HORIZONTAL);
+        Path savedDir=Files.createTempDirectory("mct-display-"), saved=savedDir.resolve("profile.properties");
+        try{
+            Files.writeString(saved,"custom=value\n");
+            settings.swap().forPlayer(local).save(saved);
+            check(LocalProfile.load(saved).equals(settings.swap().forPlayer(local)));
+            check(Files.readString(saved).contains("custom=value"));
+        }finally{Files.deleteIfExists(saved);Files.deleteIfExists(savedDir);}
+        SessionTicket sync=SessionTicket.create(25565);
+        try{
+            var protocol=new DisplayProtocol(sync);
+            check(protocol.latest()==null);
+            var update=new DisplayProtocol.Update(1,settings);
+            protocol.publish(update);
+            check(protocol.latest().equals(update));
+            check(!protocol.rejected(1));
+            protocol.acknowledge(1,false);
+            check(protocol.rejected(1));
+            check(!protocol.rejected(2));
+            protocol.publish(new DisplayProtocol.Update(2,settings.withLayout(Layout.SINGLE)));
+            check(protocol.latest().settings().layout()==Layout.SINGLE);
+            protocol.acknowledge(2,true);
+            check(!protocol.rejected(2));
+            Files.writeString(sync.directory().resolve("display"),"bad\n1 SINGLE 0 1 2\n");
+            try{protocol.latest();throw new AssertionError("Accepted wrong nonce");}catch(java.io.IOException expected){checks++;}
+        }finally{sync.close();}
+        check(!Files.exists(sync.directory()));
         System.out.println("PASS: "+checks+" assertions (geometry/settings/controller-axis math and local session file protocol)");
     }
 }

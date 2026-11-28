@@ -13,6 +13,8 @@ final class LocalSessionManager {
     private boolean joined;
     private long nextPoll;
     boolean active() { return ticket!=null; }
+    SessionTicket ticket() { return ticket; }
+    boolean joined() { return joined; }
     static List<String> readCommand(Path file) throws IOException {
         if(!Files.isRegularFile(file) || Files.size(file)>16_384) throw new IOException("Create minecraft-together-launch.txt with a trusted launcher command");
         List<String> args=Files.readAllLines(file).stream().map(String::strip).filter(s->!s.isBlank()&&!s.startsWith("#")).toList();

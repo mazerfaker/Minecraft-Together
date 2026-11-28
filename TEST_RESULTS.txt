@@ -1,1 +1,1 @@
-dev.3: Windows CI run 46124502886 passed, 396 assertions, runtime JAR verified. dev.4: CI pending; gameplay untested.
+dev.4: Windows CI 46124870441 passed 409 assertions; runtime JAR verified. dev.5: CI pending; Minecraft runtime and TLauncher untested.
