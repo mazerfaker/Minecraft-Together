@@ -69,5 +69,21 @@
   "minecraft_together.end_hint": "Вікна й керування відновляться; LAN залишиться.",
   "minecraft_together.end_confirm": "Завершити кооператив",
   "minecraft_together.coop_ended": "Кооператив завершено. LAN може залишитися відкритим.",
-  "minecraft_together.guest_crashed": "Клієнт P2 завершився до приєднання. Створіть нову сесію."
+  "minecraft_together.guest_crashed": "Клієнт P2 завершився до приєднання. Створіть нову сесію.",
+  "minecraft_together.hub_active": "Кооператив активний",
+  "minecraft_together.hub_waiting": "Очікування P2",
+  "minecraft_together.hub_host": "Хост одиночного світу",
+  "minecraft_together.hub_remote": "Мережева гра: створення сесії недоступне",
+  "minecraft_together.hub_title": "Локальний кооператив — приєднання",
+  "minecraft_together.hub_start": "Почати локальний кооператив",
+  "minecraft_together.hub_join": "Приєднатися як P2",
+  "minecraft_together.hub_cancel_wait": "Скасувати очікування",
+  "minecraft_together.hub_help": "Швидкий старт / керування",
+  "minecraft_together.help_1": "1. Два окремі каталоги гри та дозволені профілі; однакові Forge і мод.",
+  "minecraft_together.help_2": "2. P1: відкрийте тестовий світ і почніть локальний кооператив.",
+  "minecraft_together.help_3": "3. ENTER — клавіатура й миша; START — геймпад. Підтвердьте обидва.",
+  "minecraft_together.help_4": "4. Дозвольте LAN у довіреній мережі; оберіть ручний або налаштований запуск.",
+  "minecraft_together.help_5": "5. Запустіть P2: Minecraft Together > Приєднатися як P2 (або F9).",
+  "minecraft_together.help_6": "6. F10 — дисплеї, F4 — геймпад, F12 — продуктивність. Без курсора.",
+  "minecraft_together.help_7": "7. F6 або START під час сесії: завершення режиму або звичайний вихід."
 }

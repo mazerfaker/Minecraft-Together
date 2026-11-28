@@ -28,6 +28,7 @@ public final class TogetherClient {
     private DisplaySettings currentDisplay;
     private int joinPort;
     private boolean focusPending;
+    private boolean pauseOverride,priorPause;
     private long focusDeadline;
     private void trace(SessionDiagnostics.Event e){SessionDiagnostics.record(e);}
     private Path configDir;
@@ -38,6 +39,16 @@ public final class TogetherClient {
         baseProfile=profile;
         try{padSettings=ControllerSettings.load(configDir.resolve("minecraft-together-controller.properties"));}catch(Exception e){LoggerFactory.getLogger("Minecraft Together").warn("Invalid controller settings; defaults used");}
         controller.configure(padSettings);controller.onSettings(this::openControllerMenu);
+        controller.onHub(this::openHub);
+        net.minecraftforge.client.event.ScreenEvent.Init.Post.BUS.addListener(event->{
+            var screen=event.getScreen();
+            if(screen instanceof TitleScreen || screen instanceof net.minecraft.client.gui.screens.PauseScreen){
+                var label=Component.literal("Minecraft Together");
+                // Small separate entry, does not replace vanilla menu buttons.
+                int w=Math.min(132,screen.width-8);
+                event.addListener(net.minecraft.client.gui.components.Button.builder(label,b->openHub(Minecraft.getInstance())).bounds(4,4,w,20).build());
+            }
+        });
         currentDisplay=DisplaySettings.of(profile);
         try{performance.configure(PerformancePreset.load(configDir.resolve("minecraft-together-performance.txt")));}catch(Exception e){LoggerFactory.getLogger("Minecraft Together").warn("Invalid performance preset; disabled");}
         net.minecraftforge.event.TickEvent.RenderTickEvent.Post.BUS.addListener(event->performance.frame());
@@ -65,12 +76,12 @@ public final class TogetherClient {
             c.execute(()->{
                 if(guestJoined){localJoin=false;report(SessionTicket.State.LEFT);trace(SessionDiagnostics.Event.GUEST_LEFT);clearGuest(false);}
                 else if(guest==null)localJoin=false;
-                sessions.close();sessionController=InputAssignment.EMPTY;controller.release(c);split.restore(c);performance.restore(c);
+                sessions.close();restoreLocal(c);
             });
         });
         net.minecraftforge.event.GameShuttingDownEvent.BUS.addListener(event ->{
             if(guestJoined) report(SessionTicket.State.LEFT);
-            clearGuest(!guestJoined);sessions.close();performance.restore(Minecraft.getInstance());
+            clearGuest(!guestJoined);sessions.close();performance.restore(Minecraft.getInstance());updatePause(Minecraft.getInstance(),false);
         });
     }
     private boolean prepareGuest(SessionTicket ticket)throws java.io.IOException{
@@ -88,7 +99,11 @@ public final class TogetherClient {
         try { guest.report(state); } catch(Exception e) { LoggerFactory.getLogger("Minecraft Together").warn("Could not report local session state"); }
     }
     private void restoreLocal(Minecraft c){
-        sessionController=InputAssignment.EMPTY;focusPending=false;controller.release(c);split.restore(c);performance.restore(c);
+        sessionController=InputAssignment.EMPTY;focusPending=false;controller.release(c);split.restore(c);performance.restore(c);updatePause(c,false);
+    }
+    private void updatePause(Minecraft c,boolean active){
+        if(active&&!pauseOverride){priorPause=c.options.pauseOnLostFocus;pauseOverride=true;c.options.pauseOnLostFocus=false;}
+        else if(!active&&pauseOverride){c.options.pauseOnLostFocus=priorPause;pauseOverride=false;}
     }
     private void endCoop(Minecraft c){
         if(guestJoined){report(SessionTicket.State.LEFT);clearGuest(false);trace(SessionDiagnostics.Event.GUEST_LEFT);}
@@ -140,6 +155,32 @@ public final class TogetherClient {
                 if(ok)focusKeyboard(c);
             }
         } catch(Exception e){trace(SessionDiagnostics.Event.PROTOCOL_ERROR);report(SessionTicket.State.LEFT);clearGuest(false);restoreLocal(c);message(c,"launch_failed");}
+    }
+    private void openHub(Minecraft c){
+        var parent=c.screen;
+        boolean inWorld=c.level!=null&&c.player!=null;
+        boolean managed=guestJoined||sessions.joined();
+        boolean waiting=sessions.active()&&!sessions.joined();
+        boolean host=inWorld&&c.getSingleplayerServer()!=null&&profile.player()==1;
+        String status=managed?"hub_active":waiting?"hub_waiting":host?"hub_host":inWorld?"hub_remote":"hub_title";
+        String action=managed?"end_confirm":waiting?"hub_cancel_wait":host?"hub_start":"hub_join";
+        boolean enabled=managed||waiting||host||!inWorld;
+        c.setScreen(new CoopHubScreen(parent,status,action,enabled,()->{
+            if(managed){c.setScreen(new EndCoopScreen(c.screen,()->{endCoop(c);c.setScreen(parent);}));}
+            else if(waiting){sessions.close();restoreLocal(c);trace(SessionDiagnostics.Event.CANCELLED);c.setScreen(parent);}
+            else if(host){if(c.getWindow().isFullscreen()){message(c,"windowed");return;}c.setScreen(new JoinDevicesScreen(c.screen,devices->chooseLaunch(c,devices)));}
+            else if(!inWorld){discoverGuest(c);}
+        },!guestJoined,()->openDisplayMenu(c),()->openControllerMenu(c),()->openPerformanceMenu(c)));
+    }
+    private void discoverGuest(Minecraft c){
+        if(c.level!=null)return;
+        if(c.getWindow().isFullscreen()){c.setScreen(new GuestStatusScreen(c.screen,"windowed"));return;}
+        try{
+            var available=SessionTicket.discover(configDir);
+            if(available.size()==1&&prepareGuest(available.getFirst())){attempted=true;connect(c,guest.port());}
+            else if(available.isEmpty()&&baseProfile.player()==2)connect(c,profile.port());
+            else c.setScreen(new GuestStatusScreen(c.screen,available.size()>1?"guest_multiple":"guest_no_session"));
+        }catch(Exception e){c.setScreen(new GuestStatusScreen(c.screen,"guest_no_session"));}
     }
     private void openPerformanceMenu(Minecraft c){
         c.setScreen(new PerformanceScreen(c.screen,performance,value->{
@@ -207,8 +248,8 @@ public final class TogetherClient {
         boolean a=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F8)==GLFW.GLFW_PRESS;
         boolean b=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F9)==GLFW.GLFW_PRESS;
         boolean menu=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F10)==GLFW.GLFW_PRESS;
-        if(c.screen instanceof TitleScreen){
-            localJoin=false;
+        if(c.screen instanceof TitleScreen||c.screen instanceof CoopHubScreen){
+            if(c.level==null)localJoin=false;
             if(guest!=null&&!guestJoined&&(attempted||!guest.canJoin())){trace(SessionDiagnostics.Event.CONNECT_FAILED);clearGuest();restoreLocal(c);}
         }
         if(guest!=null&&!guestJoined&&attempted&&c.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen){
@@ -277,16 +318,12 @@ public final class TogetherClient {
                 attempted=true;
                 if(guest.canJoin())connect(c,guest.port());else clearGuest();
             } else if(b&&!f9){
-                try{
-                    var available=SessionTicket.discover(configDir);
-                    if(available.size()==1&&prepareGuest(available.getFirst())){
-                        attempted=true;connect(c,guest.port());
-                    }else if(available.isEmpty()&&baseProfile.player()==2)connect(c,profile.port());
-                    else c.setScreen(new GuestStatusScreen(c.screen,available.size()>1?"guest_multiple":"guest_no_session"));
-                }catch(Exception e){c.setScreen(new GuestStatusScreen(c.screen,"guest_no_session"));}
+                discoverGuest(c);
             }
         }
-        performance.tick(c,c.level!=null&&(split.active()||guestJoined||sessions.joined()));
+        boolean coopActive=c.level!=null&&(split.active()||guestJoined||sessions.joined());
+        updatePause(c,coopActive);
+        performance.tick(c,coopActive);
         if(perfMenu&&!f12&&(c.screen==null||c.screen instanceof TitleScreen))openPerformanceMenu(c);
         f12=perfMenu;
         if(padMenu&&!f4&&(c.screen==null||c.screen instanceof TitleScreen))openControllerMenu(c);

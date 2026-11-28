@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0-alpha.1 — Alpha Candidate
+- Title/pause co-op entry, host/join/end/settings hub, controller START access and quick help.
+- Unified co-op pause-on-focus-loss policy independent of display layout.
+- Ukrainian quick-start and explicit runtime acceptance checklist packaged with JAR/source/patch.
+- dev.13 Hotfix 1 CI verified 588 assertions; candidate CI and actual two-client Minecraft tests pending. No virtual cursor.
+
 ## v0.1.0-dev.13 — Runtime Stabilization
 - Hotfix: handle transient Windows file-sharing denial during atomic session message replacement, reads and cleanup; strengthen cross-process tests to 65 display revisions. Original run 46131366135 failed IPC test; retest pending.
 - Guest claim validation and pending guest exit detection; failed connection recovery.

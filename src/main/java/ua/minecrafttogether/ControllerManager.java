@@ -23,6 +23,8 @@ final class ControllerManager {
     private java.util.function.Consumer<Minecraft> openSettings=c->{};
     void configure(ControllerSettings value){settings=value;}
     void onSettings(java.util.function.Consumer<Minecraft> callback){openSettings=callback;}
+    private java.util.function.Consumer<Minecraft> openHub=c->{};
+    void onHub(java.util.function.Consumer<Minecraft> callback){openHub=callback;}
     private boolean owned,attack,use;
     private int device=-1;
     private Screen previousScreen;
@@ -119,7 +121,7 @@ final class ControllerManager {
                 int slot=GamepadInput.wrapSlot(c.player.getInventory().getSelectedSlot(),(pressed(edge,NEXT)?1:0)-(pressed(edge,PREVIOUS)?1:0));
                 click(o.keyHotbarSlots[slot]);
             }
-            if(pressed(edge,PAUSE)){clearKeys(c);c.pauseGame(false);return;}
+            if(pressed(edge,PAUSE)){clearKeys(c);openHub.accept(c);return;}
             c.player.turn(settings.look(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_X),false),settings.look(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_Y),true));
         }
     }

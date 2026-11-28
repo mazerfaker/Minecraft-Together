@@ -59,3 +59,6 @@ Opt-in performance presets cap client options without changing simulation or all
 
 ## ADR-013 — Session lifecycle and verification
 Host accepts status only from claimed process; guest leaves claim until host consumes LEFT, or releases pending claim on failure. Display acknowledgement supplies a nullable result for the latest revision; keyboard focus requested once after ACK or deadline. End-mode is non-destructive and restores local options, not network disconnect. Separate JVM tests exercise IPC in Windows CI. Fixed-code local logs aid diagnosis without exposing launch parameters.
+
+## ADR-014 — Alpha candidate entry point
+Forge ScreenEvent.Init.Post adds non-replacing button to vanilla title and pause. Hub delegates to existing session/settings handlers, controller START opens hub. One pause policy owns pauseOnLostFocus across managed and manual split layouts, restoring when mode ends. No change to authorization or launcher assumptions. Runtime acceptance remains explicit.

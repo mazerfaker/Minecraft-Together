@@ -13,7 +13,6 @@ final class SplitScreenManager {
     private Layout layout = Layout.SINGLE;
     private Rect original;
     private int decorated;
-    private boolean originalPause;
     private long monitor, partner;
     Layout layout() { return layout; }
     boolean active() { return layout != Layout.SINGLE; }
@@ -71,11 +70,9 @@ final class SplitScreenManager {
                 GLFW.glfwGetWindowPos(window,x,y); GLFW.glfwGetWindowSize(window,w,h);
                 original=new Rect(x.get(0),y.get(0),w.get(0),h.get(0));
                 decorated=GLFW.glfwGetWindowAttrib(window,GLFW.GLFW_DECORATED);
-                originalPause=c.options.pauseOnLostFocus;
             }
             GLFW.glfwRestoreWindow(window);
             GLFW.glfwSetWindowAttrib(window,GLFW.GLFW_DECORATED,GLFW.GLFW_FALSE);
-            c.options.pauseOnLostFocus=false;
             c.getWindow().setWindowed(target.width(),target.height());
             GLFW.glfwSetWindowPos(window,target.x(),target.y());
             monitor=display.handle();
@@ -109,7 +106,6 @@ final class SplitScreenManager {
             c.getWindow().setWindowed(target.width(),target.height());
             GLFW.glfwSetWindowPos(window,target.x(),target.y());
         }
-        c.options.pauseOnLostFocus=originalPause;
         layout=Layout.SINGLE;
         original=null; monitor=partner=0;
     }

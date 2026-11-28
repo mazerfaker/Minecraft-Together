@@ -1,1 +1,1 @@
-dev.13 run 46131366135: compile and 509/509 prototype assertions passed; cross-process test failed on Windows AccessDeniedException replacing display. Hotfix adds bounded shared-file retries and 65-revision stress exchange; new CI pending. No published dev.13 artifact yet. Minecraft runtime untested.
+dev.13 Hotfix 1: run 46131577845 passed 509 base + 79 cross-process assertions, 65 revisions, verified JAR. v0.2.0-alpha.1 candidate build pending; actual Minecraft/TLauncher tests not performed.

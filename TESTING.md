@@ -102,3 +102,9 @@ Mandatory sessionProcessTest starts separate real JVMs; verifies same-directory 
 
 ## dev.13 Windows failure and hotfix
 Run 46131366135: Java compilation/JAR and 509 prototype assertions passed. sessionProcessTest failed at DisplayProtocol.publish (SessionProcessTest line 50), Windows AccessDeniedException replacing display. Likely transient file sharing conflict; exact lock owner unknown. Added bounded retries (8 attempts, max 140 ms backoff) on access denial only, for shared atomic replacement/read/delete, and single-snapshot guest validation. Strengthened cross-process test to 65 acknowledged revisions and deterministic transient/persistent denial checks. No test disabled. Rebuild pending.
+
+## Confirmed dev.13 Hotfix 1
+Run 46131577845 (839da73): 509 prototype + 79 cross-process assertions, 65 display revisions, build successful in 28s, artifact 15258107102. Minecraft runtime still untested.
+
+## Alpha candidate
+Mandatory existing checks retained. Real runtime acceptance in ALPHA_TEST_UK.md. New hub, pause policy, controller START and title join require Windows gameplay verification. No Alpha release claim before real two-client testing.
