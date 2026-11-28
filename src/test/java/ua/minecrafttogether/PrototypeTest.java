@@ -39,6 +39,22 @@ public final class PrototypeTest {
         invalid(()->new LocalProfile(2,25565,0,2,0,1,Layout.SINGLE));
         Path dir=Files.createTempDirectory("mct-test"), f=dir.resolve("settings.properties");
         try { check(LocalProfile.load(f).equals(new LocalProfile(1,25565,-1,2))); Files.writeString(f,"player=2\ncontroller=0\nport=25566\ngap=4\n"); check(LocalProfile.load(f).equals(new LocalProfile(2,25566,0,4))); Files.writeString(f,"player=2\nmonitor1=1\nmonitor2=0\nlayout=dual_monitor\n"); check(LocalProfile.load(f).equals(new LocalProfile(2,25565,-1,2,1,0,Layout.DUAL_MONITOR))); } finally { Files.deleteIfExists(f); Files.deleteIfExists(dir); }
-        System.out.println("PASS: "+checks+" assertions (pure Java geometry/settings only)");
+        Rect right=new Rect(1920,0,2560,1440), main=new Rect(0,0,1920,1080);
+        check(calculate(right,Layout.DUAL_MONITOR,2,2).equals(right));
+        check(!intersects(main,right));
+        check(monitorIndex(Layout.DUAL_MONITOR,1,0,1,2)==0);
+        check(monitorIndex(Layout.DUAL_MONITOR,2,0,1,2)==1);
+        for(float v:new float[]{Float.NaN,Float.POSITIVE_INFINITY,Float.NEGATIVE_INFINITY,0f,.2f,-.2f}) {
+            check(ControllerAxes.deadZone(v,.2f)==0f);
+        }
+        check(ControllerAxes.deadZone(5f,.2f)==1f);
+        check(ControllerAxes.deadZone(-5f,.2f)==-1f);
+        check(Math.abs(ControllerAxes.deadZone(.6f,.2f)-.5f)<.00001f);
+        check(Math.abs(ControllerAxes.deadZone(-.6f,.2f)+.5f)<.00001f);
+        check(ControllerAxes.normalize(Float.NaN)==0f);
+        invalid(()->ControllerAxes.deadZone(0,1));
+        invalid(()->ControllerAxes.deadZone(0,-.1f));
+        invalid(()->ControllerAxes.deadZone(0,Float.NaN));
+        System.out.println("PASS: "+checks+" assertions (pure Java geometry/settings/controller-axis math only)");
     }
 }

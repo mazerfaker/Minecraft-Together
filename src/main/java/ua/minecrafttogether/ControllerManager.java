@@ -16,12 +16,12 @@ final class ControllerManager {
         try (MemoryStack s=MemoryStack.stackPush()) {
             var state=GLFWGamepadState.malloc(s);
             if (!GLFW.glfwGetGamepadState(id,state)) { release(c); return; }
-            float x=state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X), y=state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y);
+            float x=ControllerAxes.normalize(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X)), y=ControllerAxes.normalize(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y));
             boolean[] values={y<-.25f,y>.25f,x<-.25f,x>.25f,state.buttons(GLFW.GLFW_GAMEPAD_BUTTON_A)==GLFW.GLFW_PRESS,state.buttons(GLFW.GLFW_GAMEPAD_BUTTON_B)==GLFW.GLFW_PRESS,state.buttons(GLFW.GLFW_GAMEPAD_BUTTON_LEFT_THUMB)==GLFW.GLFW_PRESS};
             var keys=keys(c); for (int i=0;i<keys.length;i++) keys[i].setPressed(values[i]);
             owned=true;
             c.player.changeLookDirection(axis(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_X))*35,axis(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_Y))*35);
         }
     }
-    static float axis(float v) { return Math.abs(v)<=.20f ? 0 : Math.copySign((Math.abs(v)-.20f)/.80f,v); }
+    static float axis(float v) { return ControllerAxes.deadZone(v,.20f); }
 }

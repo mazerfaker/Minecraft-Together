@@ -1,1 +1,1 @@
-PASS: 378 assertions (pure Java geometry/settings only)
+dev.2: Windows CI run 46124133137 passed, 378 pure Java assertions. dev.3: CI pending; gameplay untested.

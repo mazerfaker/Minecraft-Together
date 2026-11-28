@@ -1,21 +1,27 @@
-# Test evidence — v0.1.0-dev.2
+# Test evidence — v0.1.0-dev.3
+
+## Confirmed dev.2 CI
+Windows build run https://github.com/mazerfaker/Minecraft-Together/actions/runs/46124133137 completed successfully: compileJava, remapJar, 378 pure Java assertions, packaging and artifact upload. No Minecraft gameplay test. Node 20 action warnings addressed by dev.3; new CI pending.
+
+## dev.3 changes awaiting CI
+Regression checks for right-side monitor coordinates and invalid controller axis values. CI verifies runtime JAR entries and packages SHA256SUMS.txt.
 ## Executed locally
 Java 21 `javac` and `java` against the dependency-free geometry/profile classes and PrototypeTest. 378 assertions passed: resolutions, odd dimensions, negative monitor origins, divider gaps, no overlap, layout cycling, invalid player/port/controller and config persistence. Additional tests cover distinct monitor assignment, missing/duplicate displays, dual layout geometry and profile parsing. These are not Minecraft integration tests.
 
 Reproduce (from root, shell):
 ```
-javac -d /tmp/mct-test src/main/java/ua/minecrafttogether/ViewportManager.java src/main/java/ua/minecrafttogether/LocalProfile.java src/test/java/ua/minecrafttogether/PrototypeTest.java
+javac -d /tmp/mct-test src/main/java/ua/minecrafttogether/ViewportManager.java src/main/java/ua/minecrafttogether/LocalProfile.java src/main/java/ua/minecrafttogether/ControllerAxes.java src/test/java/ua/minecrafttogether/PrototypeTest.java
 java -cp /tmp/mct-test ua.minecrafttogether.PrototypeTest
 ```
 Or `gradle prototypeTest` after dependencies are available.
 
 ## Not executed / blockers
-Gradle absent in environment, network DNS to Fabric Maven unavailable. No actual Fabric build or JAR, no Windows or GPU/controller runtime. GitHub repository exists but is public despite original private requirement; source not uploaded. CI definition provided but no run. No Gradle wrapper yet. Minecraft mappings/API checked in documentation only.
+No local Gradle/Fabric build environment, Windows GPU/controller gameplay runtime, or TLauncher validation. Public repository explicitly approved by owner; dev.2 JAR uploaded by CI. No Gradle wrapper yet. Minecraft mappings/API checked in documentation only.
 
 ## Windows acceptance matrix (all pending)
 | ID | Scenario | Pass condition |
 |---|---|---|
-| B01 | CI clean build | remapped jar and pure tests success; uploaded artifacts |
+| B01 | CI clean build (dev.2 passed; dev.3 pending) | remapped jar and pure tests success; uploaded artifacts |
 | R01 | Two authorized clients, LAN | two separate player identities on same server |
 | R02 | 1080p horizontal/vertical, odd resolution, 125% scaling | correct layout; independent rendering and HUD; no clipping |
 | R03 | Gamepad P2 while P1 has focus | simultaneous movement and rotation; no stuck input |

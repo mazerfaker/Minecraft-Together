@@ -1,10 +1,16 @@
 # Changelog
 
+## v0.1.0-dev.3 — Build Stability
+- Updated CI actions to Node 24 compatible versions; disabled checkout credential persistence.
+- Added runtime JAR content verification and SHA-256 checksums for distribution files.
+- Added controller axis sanitization (non-finite values, clamping), explicit right-side monitor test and expanded regression tests.
+- dev.3 CI and gameplay validation pending; dev.2 CI passed 378 assertions.
+
 ## v0.1.0-dev.2 — Dual Monitor
 - Added third co-op layout, full monitor bounds per player, configurable display indices and F7 preferred layout.
 - Added connected-display validation, safe restoration on disconnect, Ukrainian/English notifications and expanded pure Java tests.
 - Added TLauncher compatibility target and manual acceptance criteria.
-- 378 pure Java assertions passed; Fabric build, Windows runtime and TLauncher not tested.
+- 378 pure Java assertions passed; Windows Fabric CI passed (run 46124133137). Windows gameplay and TLauncher not tested.
 
 ## 0.1.0-dev.1 — Technical prototype, partial
 - Original Fabric project with pinned 1.21.1 dependencies, Java 21 and Windows CI.
