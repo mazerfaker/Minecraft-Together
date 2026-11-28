@@ -41,3 +41,11 @@ tasks.named('test', Test) {
     dependsOn tasks.named('prototypeTest')
     failOnNoDiscoveredTests = false
 }
+
+tasks.register('sessionProcessTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ua.minecrafttogether.SessionProcessTest'
+}
+check.dependsOn sessionProcessTest
+tasks.named('test', Test) { dependsOn tasks.named('sessionProcessTest') }

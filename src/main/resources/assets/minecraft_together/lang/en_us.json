@@ -64,5 +64,10 @@
   "minecraft_together.perf_no_samples": "No frame samples yet",
   "minecraft_together.perf_heap": "JVM heap: %s",
   "minecraft_together.perf_original": "No graphics changes",
-  "minecraft_together.perf_caps": "Up to %s FPS / %s chunks"
+  "minecraft_together.perf_caps": "Up to %s FPS / %s chunks",
+  "minecraft_together.end_title": "End local co-op mode?",
+  "minecraft_together.end_hint": "Restore windows and inputs; LAN world stays open.",
+  "minecraft_together.end_confirm": "End co-op",
+  "minecraft_together.coop_ended": "Co-op mode ended. LAN may remain open.",
+  "minecraft_together.guest_crashed": "Guest process exited before joining. Start a new session."
 }

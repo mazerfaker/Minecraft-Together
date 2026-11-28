@@ -99,6 +99,30 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
         }
         return java.util.List.copyOf(result);
     }
+    /** Null while no complete claim exists. A stale pending guest must not block forever. */
+    Long claimPid() throws IOException {
+        Path file=directory.resolve("claim");
+        if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))return null;
+        if(Files.size(file)>256)throw new IOException("Invalid guest claim");
+        var lines=Files.readAllLines(file);
+        if(lines.size()!=2)return null; // CREATE_NEW writer may still be writing.
+        if(!nonce.equals(lines.getFirst()))throw new IOException("Wrong guest claim nonce");
+        try{long pid=Long.parseLong(lines.get(1));if(pid<=0||pid==hostPid)throw new IllegalArgumentException();return pid;}
+        catch(IllegalArgumentException e){throw new IOException("Invalid guest claim PID",e);}
+    }
+    boolean pendingGuestExited()throws IOException{
+        Long pid=claimPid();
+        return pid!=null&&ProcessHandle.of(pid).filter(ProcessHandle::isAlive).isEmpty();
+    }
+    State claimedState()throws IOException{
+        State state=state();
+        if(state==State.WAITING)return state;
+        Long claimed=claimPid();
+        var lines=Files.readAllLines(directory.resolve("guest"));
+        if(claimed==null||lines.size()!=3||!nonce.equals(lines.getFirst())||!Long.toString(claimed).equals(lines.get(2)))
+            throw new IOException("Guest status is not from claimed process");
+        return state;
+    }
     public boolean canJoin() {
         long age=System.currentTimeMillis()-issuedAt;
         return age>=0 && age<=MAX_WAIT_MS && hostAlive();

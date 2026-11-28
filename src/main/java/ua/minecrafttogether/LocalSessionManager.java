@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /** Starts only the explicitly configured launcher. Never reconstructs a Minecraft JVM command. */
 final class LocalSessionManager {
-    enum Event { NONE, JOINED, LEFT, TIMEOUT, ERROR }
+    enum Event { NONE, JOINED, LEFT, TIMEOUT, GUEST_EXITED, ERROR }
     private SessionTicket ticket;
     private Process launched;
     private boolean joined;
@@ -66,9 +66,10 @@ final class LocalSessionManager {
         if(ticket==null || System.nanoTime()<nextPoll) return Event.NONE;
         nextPoll=System.nanoTime()+500_000_000L;
         try {
-            SessionTicket.State state=ticket.state();
+            SessionTicket.State state=ticket.claimedState();
             if(state==SessionTicket.State.LEFT) { close(); return Event.LEFT; }
             if(state==SessionTicket.State.JOINED && !joined) { joined=true; return Event.JOINED; }
+            if(!joined && ticket.pendingGuestExited()){close();return Event.GUEST_EXITED;}
             if(!joined && !ticket.canJoin()) { close(); return Event.TIMEOUT; }
             // A launcher may hand off to a child and exit immediately; do not treat this as client failure.
             return Event.NONE;

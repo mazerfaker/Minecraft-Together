@@ -64,5 +64,10 @@
   "minecraft_together.perf_no_samples": "Поки немає вимірів кадрів",
   "minecraft_together.perf_heap": "Пам'ять JVM: %s",
   "minecraft_together.perf_original": "Без змін графіки",
-  "minecraft_together.perf_caps": "До %s FPS / %s чанків"
+  "minecraft_together.perf_caps": "До %s FPS / %s чанків",
+  "minecraft_together.end_title": "Завершити режим кооперативу?",
+  "minecraft_together.end_hint": "Вікна й керування відновляться; LAN залишиться.",
+  "minecraft_together.end_confirm": "Завершити кооператив",
+  "minecraft_together.coop_ended": "Кооператив завершено. LAN може залишитися відкритим.",
+  "minecraft_together.guest_crashed": "Клієнт P2 завершився до приєднання. Створіть нову сесію."
 }

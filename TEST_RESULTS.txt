@@ -1,1 +1,1 @@
-dev.11 run 46130624433: full success, 493/493 assertions, verified Forge JAR. dev.12 CI pending; runtime, memory and FPS benchmarks not yet measured.
+dev.12 run 46130936911: full success, 509/509 assertions, verified Forge JAR. dev.13 mandatory cross-process tests and compile pending; game runtime and TLauncher untested.

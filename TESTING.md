@@ -93,3 +93,9 @@ Run 46130624433: full success, 493 assertions, verified artifact 15257955097. Ru
 
 ## dev.12 Windows test protocol (pending)
 On two distinct authorized profiles with separate game directories and identical Forge/JAR: test manual F9 and configured launcher, cancelled/failed connection and rejoin, host exit, guest exit, both input assignments, dual monitor and split layouts. Compare original/balanced/light/minimum for 60 seconds of the same world and camera path after chunk warmup, record per-client frame interval mean/p95, FPS, heap and OS total RAM/GPU using Task Manager. Verify caps never raise current values, normal session exit restores unchanged caps, no changes to simulation distance or JVM allocation. Test resource packs/mod compatibility separately. No fabricated benchmarks. FrameStats ring and preset persistence are pure automated tests; actual game sessions need Windows hardware.
+
+## Confirmed dev.12 CI
+Run 46130936911: full success, 509 assertions; artifact 15257750834. Runtime untested.
+
+## dev.13 acceptance (pending)
+Mandatory sessionProcessTest starts separate real JVMs; verifies same-directory and duplicate claim rejection, claim-bound guest state, display ACK, orderly exit and pending guest exit. Real Minecraft tests remain required: F6 end host/guest restores windows and inputs without killing the other process; normal disconnect; failed connection releases claim; focus only requested after ACK or timeout; TLauncher manual F9, distinct authorized instances. No automatic game runtime or FPS claims. Inspect [MCT] codes in logs/latest.log; no credentials in diagnostic codes.

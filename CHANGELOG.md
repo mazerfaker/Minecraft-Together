@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.0-dev.13 — Runtime Stabilization
+- Guest claim validation and pending guest exit detection; failed connection recovery.
+- Display ACK-aware one-shot keyboard focus, timeout fallback; explicit F6 end-coop confirmation and local cleanup.
+- Fixed-code local diagnostics and mandatory separate-JVM session protocol integration tests.
+- No force-kill or automatic LAN shutdown, no virtual pointer. dev.12 CI passed 509 assertions. dev.13 CI and real game test pending.
+
 ## v0.1.0-dev.12 — Runtime & Performance
 - Optional per-client co-op FPS/render distance caps, default off, restore unchanged options on normal session exit.
 - Local F12 frame-event intervals, FPS, p95 and JVM heap screen; bounded sampling.

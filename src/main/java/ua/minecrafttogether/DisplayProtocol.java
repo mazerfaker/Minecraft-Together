@@ -44,12 +44,13 @@ final class DisplayProtocol {
         if(revision<=0) throw new IllegalArgumentException();
         write("display-ack",revision+" "+success);
     }
-    boolean rejected(long revision) throws IOException {
+    boolean rejected(long revision) throws IOException {return Boolean.FALSE.equals(acknowledgement(revision));}
+    Boolean acknowledgement(long revision) throws IOException {
         var v=read("display-ack");
-        if(v==null) return false;
+        if(v==null) return null;
         try {
             if(v.length!=2 || (!v[1].equals("true")&&!v[1].equals("false"))) throw new IllegalArgumentException();
-            return Long.parseLong(v[0])==revision && v[1].equals("false");
+            return Long.parseLong(v[0])==revision?Boolean.valueOf(v[1]):null;
         } catch(IllegalArgumentException e){throw new IOException("Invalid display acknowledgement",e);}
     }
 }

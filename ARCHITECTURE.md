@@ -56,3 +56,6 @@ ControllerSettings is stored per config directory independently of ownership. De
 
 ## ADR-012 — Runtime measurement
 Opt-in performance presets cap client options without changing simulation or allocation. A bounded render-event interval ring is sampled on render event and aggregated once per second. F12 displays interval metrics and JVM heap, not measured GPU time or hardware latency. Normal session exit restores values if still equal to applied caps. No telemetry. Preserve pending guest state across preliminary logout, capture exact join ticket for deferred callback.
+
+## ADR-013 — Session lifecycle and verification
+Host accepts status only from claimed process; guest leaves claim until host consumes LEFT, or releases pending claim on failure. Display acknowledgement supplies a nullable result for the latest revision; keyboard focus requested once after ACK or deadline. End-mode is non-destructive and restores local options, not network disconnect. Separate JVM tests exercise IPC in Windows CI. Fixed-code local logs aid diagnosis without exposing launch parameters.

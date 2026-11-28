@@ -27,6 +27,9 @@ public final class TogetherClient {
     private long displayRevision,guestRevision,nextDisplayPoll;
     private DisplaySettings currentDisplay;
     private int joinPort;
+    private boolean focusPending;
+    private long focusDeadline;
+    private void trace(SessionDiagnostics.Event e){SessionDiagnostics.record(e);}
     private Path configDir;
     public void onInitializeClient() {
         configDir=net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get();
@@ -50,7 +53,7 @@ public final class TogetherClient {
                 var joiningInputs=guestInputs;
                 boolean managed=joiningTicket!=null && joiningInputs!=null && attempted && joiningTicket.port()==joinPort;
                 c.execute(()->{
-                    if(managed && guest==joiningTicket && joiningTicket.hostAlive()) { guestJoined=true; guestRevision=0; sessionController=joiningInputs.forPlayer(2); report(SessionTicket.State.JOINED); pollGuestDisplay(c); if(sessionController==InputAssignment.KEYBOARD) GLFW.glfwFocusWindow(c.getWindow().handle()); }
+                    if(managed && guest==joiningTicket && joiningTicket.hostAlive()) { guestJoined=true; guestRevision=0; sessionController=joiningInputs.forPlayer(2); report(SessionTicket.State.JOINED);trace(SessionDiagnostics.Event.GUEST_JOINED);focusPending=sessionController==InputAssignment.KEYBOARD;focusDeadline=System.nanoTime()+3_000_000_000L;pollGuestDisplay(c); }
                     else if(!managed)applyPreferred(c);
                 });
             }
@@ -60,28 +63,45 @@ public final class TogetherClient {
             // Forge also fires LoggingOut during client transitions before a connection is established.
             // Keep the pending guest ticket and join intent until the connection succeeds or returns to title.
             c.execute(()->{
-                if(guestJoined){localJoin=false;report(SessionTicket.State.LEFT);clearGuest();}
+                if(guestJoined){localJoin=false;report(SessionTicket.State.LEFT);trace(SessionDiagnostics.Event.GUEST_LEFT);clearGuest(false);}
                 else if(guest==null)localJoin=false;
                 sessions.close();sessionController=InputAssignment.EMPTY;controller.release(c);split.restore(c);performance.restore(c);
             });
         });
         net.minecraftforge.event.GameShuttingDownEvent.BUS.addListener(event ->{
             if(guestJoined) report(SessionTicket.State.LEFT);
-            clearGuest();sessions.close();performance.restore(Minecraft.getInstance());
+            clearGuest(!guestJoined);sessions.close();performance.restore(Minecraft.getInstance());
         });
     }
     private boolean prepareGuest(SessionTicket ticket)throws java.io.IOException{
         var inputs=ticket.readInputs();
         if(!ticket.claim(configDir))return false;
-        guest=ticket;guestInputs=inputs;profile=baseProfile.withPlayer(2);attempted=false;return true;
+        guest=ticket;guestInputs=inputs;profile=baseProfile.withPlayer(2);attempted=false;trace(SessionDiagnostics.Event.GUEST_CLAIM);return true;
     }
-    private void clearGuest(){
-        if(guest!=null)try{guest.releaseClaim();}catch(Exception ignored){}
-        guest=null;guestInputs=null;attempted=false;guestJoined=false;profile=baseProfile;
+    private void clearGuest(){clearGuest(true);}
+    private void clearGuest(boolean releaseClaim){
+        if(releaseClaim&&guest!=null)try{guest.releaseClaim();}catch(Exception ignored){}
+        guest=null;guestInputs=null;attempted=false;guestJoined=false;profile=baseProfile;focusPending=false;
     }
     private void report(SessionTicket.State state) {
         if(guest==null) return;
         try { guest.report(state); } catch(Exception e) { LoggerFactory.getLogger("Minecraft Together").warn("Could not report local session state"); }
+    }
+    private void restoreLocal(Minecraft c){
+        sessionController=InputAssignment.EMPTY;focusPending=false;controller.release(c);split.restore(c);performance.restore(c);
+    }
+    private void endCoop(Minecraft c){
+        if(guestJoined){report(SessionTicket.State.LEFT);clearGuest(false);trace(SessionDiagnostics.Event.GUEST_LEFT);}
+        else {sessions.close();trace(SessionDiagnostics.Event.HOST_ENDED);}
+        restoreLocal(c);message(c,"coop_ended");
+    }
+    private void focusKeyboard(Minecraft c){
+        if(!focusPending)return;
+        focusPending=false;
+        long window=c.getWindow().handle();
+        if(GLFW.glfwGetWindowAttrib(window,GLFW.GLFW_FOCUSED)!=GLFW.GLFW_TRUE){
+            GLFW.glfwFocusWindow(window);trace(SessionDiagnostics.Event.FOCUS_REQUEST);
+        }
     }
     private void message(Minecraft c,String key) {
         if(c.player!=null) c.gui.setOverlayMessage(Component.translatable("minecraft_together."+key),false);
@@ -108,7 +128,7 @@ public final class TogetherClient {
     private void pollGuestDisplay(Minecraft c) {
         if(!guestJoined || guest==null)return;
         try {
-            if(!guest.hostAlive()){clearGuest();sessionController=InputAssignment.EMPTY;controller.release(c);split.restore(c);return;}
+            if(!guest.hostAlive()){trace(SessionDiagnostics.Event.HOST_LOST);clearGuest();restoreLocal(c);message(c,"coop_ended");return;}
             var protocol=new DisplayProtocol(guest);
             var update=protocol.latest();
             if(update!=null && update.revision()>guestRevision){
@@ -116,8 +136,10 @@ public final class TogetherClient {
                 boolean ok=applyDisplay(c,update.settings());
                 if(!ok){split.restore(c);controller.release(c);}
                 protocol.acknowledge(guestRevision,ok);
+                trace(ok?SessionDiagnostics.Event.DISPLAY_ACK:SessionDiagnostics.Event.DISPLAY_REJECTED);
+                if(ok)focusKeyboard(c);
             }
-        } catch(Exception e){controller.release(c);split.restore(c);message(c,"launch_failed");}
+        } catch(Exception e){trace(SessionDiagnostics.Event.PROTOCOL_ERROR);report(SessionTicket.State.LEFT);clearGuest(false);restoreLocal(c);message(c,"launch_failed");}
     }
     private void openPerformanceMenu(Minecraft c){
         c.setScreen(new PerformanceScreen(c.screen,performance,value->{
@@ -163,6 +185,7 @@ public final class TogetherClient {
             if(manual)sessions.startManual(server.getPort(),devices,configDir);
             else sessions.start(configDir.resolve("minecraft-together-launch.txt"),server.getPort(),devices,configDir);
             sessionController=devices.forPlayer(1);
+            trace(manual?SessionDiagnostics.Event.HOST_WAIT_MANUAL:SessionDiagnostics.Event.HOST_WAIT_LAUNCH);
             message(c,manual?"launch_manual_wait":"launch_started");
         } catch(Exception e) {
             message(c,"launch_failed");
@@ -172,7 +195,7 @@ public final class TogetherClient {
     private void connect(Minecraft c,int port) {
         joinPort=port;
         String address="127.0.0.1:"+port;
-        localJoin=true;
+        localJoin=true;trace(SessionDiagnostics.Event.GUEST_CONNECT);
         ConnectScreen.startConnecting(c.screen,c,ServerAddress.parseString(address),new ServerData("Minecraft Together",address,ServerData.Type.OTHER),false,null);
     }
     private void tick(Minecraft c) {
@@ -186,11 +209,15 @@ public final class TogetherClient {
         boolean menu=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F10)==GLFW.GLFW_PRESS;
         if(c.screen instanceof TitleScreen){
             localJoin=false;
-            if(guest!=null&&!guestJoined&&(attempted||!guest.canJoin())){clearGuest();sessionController=InputAssignment.EMPTY;}
+            if(guest!=null&&!guestJoined&&(attempted||!guest.canJoin())){trace(SessionDiagnostics.Event.CONNECT_FAILED);clearGuest();restoreLocal(c);}
         }
+        if(guest!=null&&!guestJoined&&attempted&&c.screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen){
+            trace(SessionDiagnostics.Event.CONNECT_FAILED);clearGuest();restoreLocal(c);localJoin=false;
+        }
+        if(launch&&!f6&&c.screen==null&&(guestJoined||sessions.joined()))c.setScreen(new EndCoopScreen(null,()->endCoop(c)));
         boolean lost=false;
-        if(split.active() && c.getWindow().isFullscreen()) {controller.release(c);split.restore(c);lost=true;}
-        if(!split.checkDisplays(c)) {controller.release(c);message(c,"display_disconnected");lost=true;}
+        if(split.active() && c.getWindow().isFullscreen()) {split.restore(c);lost=true;}
+        if(!split.checkDisplays(c)) {message(c,"display_disconnected");lost=true;}
         if(lost){
             if(sessions.joined()){currentDisplay=currentDisplay.withLayout(ViewportManager.Layout.SINGLE);publish(c,currentDisplay);}
             if(guestJoined && guestRevision>0)try{new DisplayProtocol(guest).acknowledge(guestRevision,false);}catch(Exception ignored){}
@@ -198,19 +225,23 @@ public final class TogetherClient {
         if(System.nanoTime()>=nextDisplayPoll){
             nextDisplayPoll=System.nanoTime()+250_000_000L;
             pollGuestDisplay(c);
-            if(sessions.joined() && currentDisplay.layout()!=ViewportManager.Layout.SINGLE)try{
-                if(new DisplayProtocol(sessions.ticket()).rejected(displayRevision)){
-                    message(c,"display_peer_failed");hostApply(c,currentDisplay.withLayout(ViewportManager.Layout.SINGLE));
+            if(sessions.joined())try{
+                Boolean ack=displayRevision>0?new DisplayProtocol(sessions.ticket()).acknowledgement(displayRevision):null;
+                if(Boolean.TRUE.equals(ack))focusKeyboard(c);
+                if(Boolean.FALSE.equals(ack)&&currentDisplay.layout()!=ViewportManager.Layout.SINGLE){
+                    trace(SessionDiagnostics.Event.DISPLAY_REJECTED);message(c,"display_peer_failed");hostApply(c,currentDisplay.withLayout(ViewportManager.Layout.SINGLE));
                 }
             }catch(Exception e){sessions.close();split.restore(c);controller.release(c);message(c,"launch_failed");}
         }
+        if(focusPending&&System.nanoTime()>=focusDeadline)focusKeyboard(c);
         if(profile.player()==1) {
             if(sessions.active() && (c.getSingleplayerServer()==null || c.level==null)){sessions.close();sessionController=InputAssignment.EMPTY;controller.release(c);split.restore(c);}
             switch(sessions.poll()) {
-                case JOINED -> { applyPreferred(c); if(sessionController==InputAssignment.KEYBOARD) GLFW.glfwFocusWindow(w); message(c,"guest_joined"); }
-                case LEFT -> { sessionController=InputAssignment.EMPTY; controller.release(c); split.restore(c); message(c,"guest_left"); }
-                case TIMEOUT -> {sessionController=InputAssignment.EMPTY; message(c,"launch_timeout");}
-                case ERROR -> { sessionController=InputAssignment.EMPTY; controller.release(c); split.restore(c); message(c,"launch_failed"); }
+                case JOINED -> { trace(SessionDiagnostics.Event.HOST_JOINED);focusPending=sessionController==InputAssignment.KEYBOARD;focusDeadline=System.nanoTime()+3_000_000_000L;applyPreferred(c);message(c,"guest_joined"); }
+                case LEFT -> {trace(SessionDiagnostics.Event.GUEST_LEFT);restoreLocal(c);message(c,"guest_left");}
+                case TIMEOUT -> {trace(SessionDiagnostics.Event.TIMEOUT);restoreLocal(c);message(c,"launch_timeout");}
+                case GUEST_EXITED -> {trace(SessionDiagnostics.Event.GUEST_EXITED);restoreLocal(c);message(c,"guest_crashed");}
+                case ERROR -> {trace(SessionDiagnostics.Event.PROTOCOL_ERROR);restoreLocal(c);message(c,"launch_failed");}
                 default -> {}
             }
             int pads=0; boolean start=false;
@@ -229,7 +260,7 @@ public final class TogetherClient {
                 else if(c.getWindow().isFullscreen())message(c,"windowed");
                 else c.setScreen(new JoinDevicesScreen(null,devices->chooseLaunch(c,devices)));
             }
-            if(sessions.active()&&!sessions.joined()&&launch&&!f6){sessions.close();sessionController=InputAssignment.EMPTY;message(c,"launch_cancelled");}
+            if(sessions.active()&&!sessions.joined()&&launch&&!f6){sessions.close();restoreLocal(c);trace(SessionDiagnostics.Event.CANCELLED);message(c,"launch_cancelled");}
             if(!sessions.active()&&c.player!=null&&c.screen==null){priorGamepads=pads;priorStart=start;}else{priorGamepads=-1;priorStart=false;}
             if(!sessions.active()&&!guestJoined)sessionController=InputAssignment.EMPTY;
         }
