@@ -45,7 +45,9 @@ jobs:
           if-no-files-found: error
 
   remove-retired-artifacts:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'v0.1.0-dev.8: target Minecraft 26.1.2 Forge 64.1.6 and retire old artifacts'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.event.head_commit.message == 'Fix dev.8 workflow syntax and retire old artifacts'
     runs-on: ubuntu-latest
     permissions:
       actions: write
