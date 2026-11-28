@@ -13,6 +13,17 @@ final class GuestLiveSession {
     private View view;
     private long sequence;
     private GuestNativeSeed nativeSeed;
+    private GuestMovement.Step motion;
+    private long motionAt;
+    synchronized boolean offerMotion(GuestMovement.Step step){
+        if(phase!=Phase.LIVE||view==null||step==null||!step.valid()||motion!=null||!view.state().pose().equals(step.base()))return false;
+        motion=step;motionAt=System.nanoTime();return true;
+    }
+    synchronized GuestMovement.Step takeMotion(){
+        var step=motion;motion=null;
+        return phase==Phase.LIVE&&System.nanoTime()-motionAt<=250_000_000L?step:null;
+    }
+    synchronized void clearMotion(){motion=null;}
     private final NativeTerrainBridge bridge=new NativeTerrainBridge();
     NativeTerrainBridge bridge(){return bridge;}
     synchronized void nativeSeed(GuestNativeSeed seed){if(phase==Phase.CONNECTING&&nativeSeed==null)nativeSeed=seed;}
@@ -30,6 +41,6 @@ final class GuestLiveSession {
         view=new View(++sequence,state,frame);return true;
     }
     synchronized View view(){return phase==Phase.LIVE?view:null;}
-    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;bridge.close();}}
-    synchronized void finish(boolean clean){view=null;nativeSeed=null;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
+    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;bridge.close();}}
+    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
 }

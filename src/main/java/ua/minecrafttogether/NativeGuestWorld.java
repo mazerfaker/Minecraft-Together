@@ -173,6 +173,16 @@ final class NativeGuestWorld implements AutoCloseable {
             return meshes;
         }catch(RuntimeException|Error e){meshes.forEach(LiveSplitRenderer.SectionMesh::close);throw e;}
     }
+    GuestMovement.Step planMove(GuestLiveSession.View view,GuestMovement.Input input){
+        if(closed||view==null||input==null||!client.isSameThread())return null;
+        return GuestMovement.step(view.state().pose(),input,box->{
+            int x0=((int)Math.floor(box.minX))>>4,x1=((int)Math.floor(box.maxX))>>4;
+            int z0=((int)Math.floor(box.minZ))>>4,z1=((int)Math.floor(box.maxZ))>>4;
+            if(box.minY<level.getMinY()||box.maxY>level.getMaxY()+1)return false;
+            for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)if(!loaded(new ChunkPos(x,z)))return false;
+            return level.noBlockCollision(null,box);
+        });
+    }
     BlockPos testSample(){
         if(loaded.isEmpty())return null;
         var p=loaded.stream().min(Comparator.comparingLong(v->Math.abs((long)v.x()-centerX)+Math.abs((long)v.z()-centerZ))).orElseThrow();

@@ -94,3 +94,8 @@
 - dev.14.1 Windows passed 1853 assertions; runtime attempt 1 asset download timeout, attempt 2 reached real guest and top-down GPU draw but failed synchronous perspective readback in pre-present hook.
 - Queue guest and composite pixel copies before present, poll fence without waiting on later frames; bound wall-clock wait to 10 seconds, own/release buffers and fence. Only CI. Require guest terrain pixels, correct separator and >=95% sampled composite P2 color match with at least one terrain sample, both orientations. No relaxed pass or hidden errors.
 - dev.14.2 Windows and runtime pending.
+
+## v0.3.0-sc.dev.15 — Independent movement foundation
+- Confirm sc.dev.14.2 actual GPU split verification in both layouts.
+- Add selected P2 GLFW pad, deadzones, neutral gate, F8 device cycle, walking/looking/jump with guest native block collision checks; real vanilla movement packets, prediction/reconciliation, safe single-slot handoff.
+- Add movement regression tests and server-side motion isolation smoke gate; no direct P2 server mutation. CI pending. P1 keyboard/mouse only for this milestone.

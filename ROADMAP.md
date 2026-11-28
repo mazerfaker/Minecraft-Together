@@ -38,3 +38,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.13.1 both CI gates verified; actual textured GPU terrain rasterization (2566 pixels).
 - sc.dev.14 experimental live P2 perspective and two-layout pre-present compositor; CI pending. P1 still fitted full frame, no P2 input/entities/HUD/full shading. Next independent controls and native camera/projection quality, then inventory/HUD and performance.
+
+- sc.dev.14.2 verified both split layouts: 576/576 composite samples each.
+- sc.dev.15 independent P2 gamepad motion foundation, real packet/server isolation test pending. Next gameplay interactions, richer vanilla movement/physics, device role swap/two pads, HUD/inventory and render quality.

@@ -32,8 +32,10 @@ final class SingleClientBootstrap {
     private NativeGuestWorld nativeWorld;
     private String nativeError;
     private LiveSplitRenderer split;
-    private boolean splitEnabled,splitVertical=true,layoutPressed,splitPressed;
-    private void closeSplit(){if(split!=null){try{split.close();}finally{split=null;}}splitEnabled=false;}
+    private boolean splitEnabled,splitVertical=true,layoutPressed,splitPressed,devicePressed;
+    private final GuestPadInput pad=new GuestPadInput();
+    private void suspendMotion(){pad.suspend();if(connectionProbe!=null)connectionProbe.live().clearMotion();}
+    private void closeSplit(){suspendMotion();if(split!=null){try{split.close();}finally{split=null;}}splitEnabled=false;}
     private void closeNative(){closeSplit();if(nativeWorld!=null){try{nativeWorld.close();}finally{nativeWorld=null;}}}
     private boolean smokeChecked;
     private String connectionStatus(){return connectionStatus;}
@@ -64,7 +66,7 @@ final class SingleClientBootstrap {
     }
     private String status(){return probeStatus;}
     private void resetConnection(){
-        closeNative();nativeError=null;
+        closeNative();pad.reset();nativeError=null;
         if(connectionProbe!=null){connectionProbe.cancel();connectionProbe=null;}
         preview=null;
         admission.reset();
@@ -181,6 +183,7 @@ final class SingleClientBootstrap {
             closeNative();connectionProbe.stop();
         }
     }
+    private void suspendPending(){if(connectionProbe!=null)connectionProbe.live().clearMotion();}
     private void renderSplit(Minecraft c){
         if(!splitEnabled||nativeWorld==null||!liveReady(c)||c.screen!=null)return;
         try{
@@ -193,18 +196,26 @@ final class SingleClientBootstrap {
         if(!smokeChecked){smokeChecked=true;smoke=createSmoke(c);}
         if(smoke!=null){smoke.tick(c);return;}
         if(seat.phase()==LocalSeatLifecycle.Phase.CHECKING&&System.nanoTime()>=deadline){seat.reset();seat.bind(worldToken,guest);probeStatus="local_probe_timeout";diagnosticView=null;resetConnection();}
-        if(!local(c)||c.screen!=null){armed=false;return;}
+        if(!local(c)||c.screen!=null){armed=false;suspendMotion();return;}
         boolean toggle=GLFW.glfwGetKey(c.getWindow().handle(),GLFW.GLFW_KEY_F6)==GLFW.GLFW_PRESS;
         boolean layout=GLFW.glfwGetKey(c.getWindow().handle(),GLFW.GLFW_KEY_F7)==GLFW.GLFW_PRESS;
         if(toggle&&!splitPressed&&liveReady(c)){if(splitEnabled)closeSplit();else splitEnabled=true;}
         if(layout&&!layoutPressed&&splitEnabled)splitVertical=!splitVertical;
         splitPressed=toggle;layoutPressed=layout;
+        boolean choose=GLFW.glfwGetKey(c.getWindow().handle(),GLFW.GLFW_KEY_F8)==GLFW.GLFW_PRESS;
+        if(choose&&!devicePressed&&splitEnabled){suspendMotion();pad.cycle();c.gui.setOverlayMessage(Component.literal("P2 gamepad: "+(pad.device()<0?"none":pad.device()+1)),false);}
+        devicePressed=choose;
+        if(splitEnabled&&nativeWorld!=null&&liveReady(c)&&GLFW.glfwGetWindowAttrib(c.getWindow().handle(),GLFW.GLFW_FOCUSED)==GLFW.GLFW_TRUE){
+            var input=pad.poll();
+            if(input!=null){var session=connectionProbe.live();var step=nativeWorld.planMove(session.view(),input);if(step!=null)session.offerMotion(step);}
+            else suspendPending();
+        }else suspendMotion();
         int mask=0;
         try(var stack=MemoryStack.stackPush()){
             var state=GLFWGamepadState.malloc(stack);
             for(int id=0;id<16;id++)if(GLFW.glfwJoystickIsGamepad(id)&&GLFW.glfwGetGamepadState(id,state)&&state.buttons(GLFW.GLFW_GAMEPAD_BUTTON_START)==GLFW.GLFW_PRESS)mask|=1<<id;
         }
-        if(armed&&(mask&~previous)!=0){open(c);armed=false;}
+        if(armed&&(mask&~previous)!=0){suspendMotion();open(c);armed=false;}
         else armed=true;
         previous=mask;
     }
@@ -219,6 +230,23 @@ final class SingleClientBootstrap {
         private net.minecraft.world.level.block.state.BlockState expectedChange;
         private java.util.concurrent.CompletableFuture<Boolean> serverChange;
         private boolean finished;
+        private record MotionSample(net.minecraft.world.phys.Vec3 p1,float yaw1,net.minecraft.world.phys.Vec3 p2,float yaw2){}
+        private java.util.concurrent.CompletableFuture<MotionSample> motionSample;
+        private MotionSample motionStart;
+        private long lastSample,moveStart;
+        private int moveTicks;
+        private void sampleMotion(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();var hostId=c.player.getUUID();
+            var result=new java.util.concurrent.CompletableFuture<MotionSample>();motionSample=result;
+            server.execute(()->{try{
+                var p1=server.getPlayerList().getPlayer(hostId);
+                var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                if(p1==null||p1==p2||server.isPublished()||!p2.connection.getConnection().isMemoryConnection())throw new IllegalStateException("Invalid motion sample");
+                result.complete(new MotionSample(p1.position(),p1.getYRot(),p2.position(),p2.getYRot()));
+            }catch(Exception e){result.completeExceptionally(e);}});
+            lastSample=System.nanoTime();
+        }
+        private double horizontal(net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b){return Math.hypot(a.x-b.x,a.z-b.z);}
         private void next(int value,int seconds){stage=value;deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(seconds);}
         private void fail(Minecraft c,String detail){
             if(finished)return;finished=true;
@@ -292,14 +320,41 @@ final class SingleClientBootstrap {
                         if(changed!=null){splitEnabled=true;if(split!=null&&split.verifiedVertical())splitVertical=false;}
                         if(serverChange.isDone()&&nativeWorld.blockUpdates()>deltaBaseline&&nativeWorld.blockAt(changed).equals(expectedChange)&&System.nanoTime()-liveSince>=java.util.concurrent.TimeUnit.SECONDS.toNanos(12)&&view.sequence()>=firstSequence+3&&split!=null&&split.verifiedBoth()){
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real server block delta reached persistent native guest world");
-                            closeSplit();connectionProbe.stop();next(6,30);
+                            sampleMotion(c,view.state().entityId());next(7,25);
                         }
+                    }
+                    case 7 -> {
+                        if(!liveReady(c)||nativeWorld==null){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();var view=session.view();if(view==null)return;
+                        if(motionStart==null){if(motionSample==null||!motionSample.isDone())return;motionStart=motionSample.join();motionSample=null;moveStart=System.nanoTime();}
+                        if(motionSample!=null&&motionSample.isDone()){
+                            var actual=motionSample.join();motionSample=null;
+                            if(horizontal(actual.p1(),motionStart.p1())>.10||Math.abs(GuestMovement.wrap(actual.yaw1()-motionStart.yaw1()))>1)throw new IllegalStateException("P1 motion changed during P2 input");
+                            if(horizontal(actual.p2(),motionStart.p2())>=.5&&Math.abs(GuestMovement.wrap(actual.yaw2()-motionStart.yaw2()))>=4&&horizontal(actual.p2(),view.state().pose().position())<.35){
+                                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 vanilla movement verified on server: displacement={}, yaw delta={}, P1 unchanged",horizontal(actual.p2(),motionStart.p2()),GuestMovement.wrap(actual.yaw2()-motionStart.yaw2()));
+                                session.clearMotion();closeSplit();connectionProbe.stop();next(6,30);return;
+                            }
+                        }
+                        // Synthetic axis input uses exactly the ordinary collision planner and packet path.
+                        // Choose a clear direction away from the initial point rather than moving the server entity directly.
+                        var pos=view.state().pose().position();
+                        boolean enough=horizontal(pos,motionStart.p2())>=.9&&Math.abs(GuestMovement.wrap(view.state().pose().yRot()-motionStart.yaw2()))>=6;
+                        if(!enough){
+                            float look=Math.abs(GuestMovement.wrap(view.state().pose().yRot()-motionStart.yaw2()))<12?.7f:0;
+                            GuestMovement.Step best=null;double score=-1;
+                            for(float[] axis:new float[][]{{0,1},{1,0},{-1,0},{0,-1}}){
+                                var step=nativeWorld.planMove(view,new GuestMovement.Input(axis[0],axis[1],look,0,false));
+                                if(step!=null){double s=horizontal(step.next().position(),motionStart.p2());if(s>score){score=s;best=step;}}
+                            }
+                            if(best!=null&&session.offerMotion(best))moveTicks++;
+                        }
+                        if(motionSample==null&&moveTicks>0&&System.nanoTime()-lastSample>250_000_000L)sampleMotion(c,view.state().entityId());
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts and server block delta, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement with P1 unchanged, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

@@ -15,7 +15,8 @@ import net.minecraft.network.protocol.game.*;
 
 /**
  * Sustained, explicit diagnostic PLAY listener for a disposable local world.
- * Never invokes Minecraft's P1 ClientPacketListener, swaps singleton state, or sends gameplay actions.
+ * Never invokes Minecraft's P1 ClientPacketListener or swaps singleton state.
+ * Only bounded P2 motion from the live seat uses vanilla serverbound movement packets.
  */
 final class GuestPlayProbe {
     private final Connection guest;
@@ -125,7 +126,7 @@ final class GuestPlayProbe {
         guest.send(ServerboundFinishConfigurationPacket.INSTANCE);
         guest.setupOutboundProtocol(GameProtocols.SERVERBOUND_TEMPLATE.bind(decorator,()->false));
         long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
-        long nextFrame=0,nextCheck=0;
+        long nextFrame=0,nextCheck=0,nextMove=0;
         GuestPlayState.Snapshot last=null;
         try{
             while(active()){
@@ -141,6 +142,20 @@ final class GuestPlayProbe {
                 if(last!=null&&now>=nextCheck){
                     if(!check.verify(last.entityId()))return null;
                     nextCheck=now+TimeUnit.SECONDS.toNanos(3);
+                }
+                if(last!=null&&now>=nextMove&&active()){
+                    var motion=live.takeMotion();
+                    if(motion!=null&&state.predict(motion)){
+                        guest.send(motion.packet());
+                        nextMove=now+TimeUnit.MILLISECONDS.toNanos(50);
+                    }
+                }
+                // Publish predicted pose and any server correction promptly; expensive preview stays throttled.
+                if(last!=null&&active()&&state.ready()&&!state.snapshot().pose().equals(last.pose())){
+                    var snapshot=state.snapshot();var pose=snapshot.pose();var pos=pose.position();
+                    capture=new GuestTerrainPreview.Capture(capture.horizontal(),capture.vertical(),pos.x,pos.y+1.62,pos.z,pose.yRot(),pose.xRot());
+                    if(!live.publish(snapshot,capture))return null;
+                    last=snapshot;
                 }
                 if(now>=nextFrame&&state.ready()&&active()&&world!=null&&world.hasTerrainAt(state.snapshot().pose().position())){
                     var snapshot=state.snapshot();

@@ -28,6 +28,10 @@ final class GuestPlayState {
         if(!Double.isFinite(p.x)||!Double.isFinite(p.y)||!Double.isFinite(p.z)||!Float.isFinite(next.yRot())||!Float.isFinite(next.xRot()))return false;
         pose=next;positioned=true;return true;
     }
+    boolean predict(GuestMovement.Step step){
+        if(!positioned||step==null||!step.valid()||!pose.equals(step.base()))return false;
+        pose=step.next();return true;
+    }
     boolean health(float value,int hunger){
         if(!Float.isFinite(value)||value<0||hunger<0||hunger>20)return false;
         health=value;food=hunger;healthReceived=true;return true;

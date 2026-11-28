@@ -165,3 +165,6 @@ Use clip-space geometry rather than nonexistent RenderPass.setViewport; verify b
 
 ### sc.dev.14.2
 CI-only deferred readback: enqueue guest and full composite copies, poll fence at next render ticks without blocking presentation, fail after 10s elapsed. Require >=64 guest terrain pixels, exact separator and >=95% sample matches in composite P2 region including terrain. Both orientations required. Readback buffers and fences closed on success, failure or teardown. Normal play has no readback.
+
+## sc.dev.15
+Retain all GPU/composite/delta gates. Add pure movement regression test and real server-side P2 movement/turn verification via synthetic axes, not direct server mutation. P1 horizontal displacement <=0.10 and yaw <=1 degree; P2 >=0.5 blocks, >=4 degree yaw delta, predicted pose within 0.35 horizontal blocks. Test device physical handling separately: P1 keyboard/mouse, P2 left stick/right stick/A, F8 cycle device, release controls after screen/focus/disconnect; no virtual cursor. Do not claim full vanilla physics or physical input tested by CI.
