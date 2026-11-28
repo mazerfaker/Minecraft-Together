@@ -542,9 +542,23 @@ final class SingleClientBootstrap {
                             storageLog=System.nanoTime();
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Storage smoke phase={}, selected={}, storage9={}, hotbar3={}, serverSwap={}, pending={}",storagePhase,bar.selected(),inv.count(9),bar.count(3),storageServerOK,storageSent!=null&&!storageSent.isDone());
                         }
-                        if(storagePhase==0&&inv.count(9)==4&&bar.count(3)==2&&bar.selected()==3){
-                            if(storageSent==null)storageSent=session.offerTrackedAction(GuestActions.Request.swapStorage(9));
-                            if(storageSent!=null&&storageSent.isDone()){boolean sent=storageSent.join();storageSent=null;if(sent){storagePhase=1;org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest storage swap dispatched");}}
+                        if(storagePhase==0){
+                            // The fixture counts gate admission only, never consumption of
+                            // the dispatch receipt: server updates can arrive before the
+                            // render thread sees that the future has completed.
+                            if(storageSent==null&&inv.count(9)==4&&bar.count(3)==2&&bar.selected()==3){
+                                storageSent=session.offerTrackedAction(GuestActions.Request.swapStorage(9));
+                                if(storageSent!=null)org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest storage swap queued exactly once");
+                            }
+                            if(storageSent!=null&&storageSent.isDone()){
+                                boolean sent=storageSent.join();storageSent=null;
+                                if(sent){
+                                    storagePhase=1;
+                                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest storage swap dispatched; verifying server independently");
+                                }else if(inv.count(9)!=4||bar.count(3)!=2){
+                                    throw new IllegalStateException("Storage changed despite rejected dispatch");
+                                }
+                            }
                         }
                         if(storagePhase==1){
                             if(storageObserved==null&&System.nanoTime()-storageCheck>250_000_000L){
@@ -558,15 +572,22 @@ final class SingleClientBootstrap {
                                 }catch(Exception e){answer.completeExceptionally(e);}});
                             }
                             if(storageObserved!=null&&storageObserved.isDone()){
-                                boolean ok=storageObserved.join();storageObserved=null;storageServerOK=ok;
+                                boolean ok=storageObserved.join();storageObserved=null;
+                                if(ok&&!storageServerOK)org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Server confirmed storage/hotbar item identities and counts; P1 unchanged");
+                                storageServerOK=ok;
                                 if(ok&&inv.count(9)==2&&bar.count(3)==4&&session.inventoryPanel()!=null&&nativeWorld!=null&&nativeWorld.vanillaInventory().matches(9,3,net.minecraft.world.item.Items.COBBLESTONE,2,net.minecraft.world.item.Items.DIRT,4)){
                                     org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real server swap and native P2 menu contents confirmed; starting vanilla GUI extraction");
-                                    nativeWorld.vanillaInventory().verifyNativeScreen();
                                     org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 real storage/hotbar swap verified: server item types and guest counts synchronized, P1 unchanged");
-                                    session.inventoryCursor(-1);closeSplit();connectionProbe.stop();next(6,30);
+                                    next(12,20);
                                 }
                             }
                         }
+                    }
+                    case 12 -> {
+                        if(!liveReady(c)||nativeWorld==null){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();
+                        nativeWorld.vanillaInventory().verifyNativeScreen();
+                        session.inventoryCursor(-1);closeSplit();connectionProbe.stop();next(6,30);
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;

@@ -124,3 +124,6 @@
 
 ## v0.3.0-sc.dev.19.1 — Native menu synchronization hotfix
 - sc.dev.18 and sc.dev.19 compiled but runtime timed out before swap dispatch (stage 11). Send authoritative vanilla container-0 content with actual menu state ID and carried stack in addition to inventory slot packets. Handle cursor updates, log fixture, dispatch preconditions and server result separately. Preserve native LocalPlayer/menu/screen and all runtime gates; GUI output not yet connected. CI pending.
+
+## v0.3.0-sc.dev.19.2 — Storage smoke state-machine fix
+- dev.19.1 received native menu state and observed P2 counts 4/2 -> 2/4 while phase stayed 0. Fix receipt handling independent of initial fixture counts; never resend successful swap. Preserve independent server item/count/P1 verification and native menu verification. Separate vanilla InventoryScreen extraction into stage 12 for precise failure attribution. CI pending; visible vanilla GUI still future work.

@@ -66,3 +66,6 @@ Development pivots from custom replacements to native client subsystems. A real 
 
 ## sc.dev.19.1 — Native menu stabilization
 The slot-only inventory packets do not convey container state IDs. This hotfix sends the actual server InventoryMenu contents and revision to P2 periodically, while preserving per-slot reconciliation and tracking cursor packets. The exact reason for the earlier stage-11 timeout was not logged; new diagnostics separate fixture visibility, swap dispatch, server outcome, native menu and GUI extraction. No skipped tests or custom substitute for the native screen. Visible vanilla UI remains a subsequent step.
+
+## sc.dev.19.2 — Receipt race fix
+The prior test observed swapped guest inventory counts but never consumed the dispatch receipt because the pre-swap count guard had become false. This revision separates enqueue from receipt consumption and vanilla GUI extraction into a dedicated runtime stage. Existing native inventory and server menu reconciliation retained. CI pending. Visible original inventory is not yet implemented.

@@ -192,3 +192,6 @@ Retain all sc.dev.18 gates. Validate native guest InventoryMenu slot 9 cobblesto
 
 ## sc.dev.19.1
 Retain every runtime gate, require actual menu content/state ID reception and real swap before vanilla GUI extraction. Log storage phase, guest selected slot and counts, server result and dispatch status. No automatic gameplay retry after a successful dispatch; no relaxing server verification. Physical pad and native GUI GPU output still pending.
+
+## sc.dev.19.2
+The storage fixture preconditions apply to enqueue only. Consume any outstanding dispatch future regardless of inventory changes; successful dispatch advances to independent server verification. Require native menu identities/counts and P1 isolation before stage 12, which separately requires real vanilla InventoryScreen extraction. No relaxed assertions, duplicate successful swap, or visible GUI claim.
