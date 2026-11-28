@@ -153,3 +153,6 @@ Integrated smoke retains previous native isolation check. Requires >=4 native lo
 
 ## sc.dev.13
 Mandatory smoke requires the previous terrain streaming/delta criteria plus actual GPU pixels from a solid vanilla section mesh. Custom isolated shader, 128x128 offscreen target, controlled top-down camera, magenta clear, readback after bounded fence, require >=64 drawn and >=64 clear pixels. No live P2 screen, no full vanilla shader pipeline. Check explicit GPU draw/readback log and smoke PASS; Windows compile alone insufficient. dev.12 runtime was still running when development continued.
+
+### sc.dev.13.1
+Correct namespace for pipeline and shaders using Identifier.fromNamespaceAndPath. Prior runtime reached native world and chunk isolation but failed before draw; do not count this as a GPU pass. Retain >=64 drawn and clear pixels and all previous smoke gates.

@@ -73,3 +73,8 @@
 ## v0.3.0-sc.dev.13 — Offscreen GPU terrain draw probe
 - Upload real vanilla SOLID section mesh and quad indices, render to private target with isolated atlas shader and control camera, verify non-background pixels via readback.
 - Preserve prior runtime gates. No full native renderer, player camera display or compositor. dev.12 Windows passed, runtime pending when committed; dev.13 CI pending.
+
+## v0.3.0-sc.dev.13.1 — GPU pipeline identifier hotfix
+- Use explicit Identifier namespace/path for custom pipeline and vertex/fragment shader; String overload prepends minecraft namespace and caused IdentifierException before drawing in sc.dev.13 runtime.
+- Correct CI simulation distance to valid minimum 5.
+- Keep strict readback and server delta smoke requirements. dev.13 Windows CI passed 1853 assertions; real draw was blocked by identifier error; hotfix pending.

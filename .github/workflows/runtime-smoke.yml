@@ -41,7 +41,7 @@ jobs:
           echo "::add-mask::$token"
           printf '%s\n' "$token" > run/.mct-runtime-smoke
           printf 'MCT_RUNTIME_SMOKE_TOKEN=%s\n' "$token" >> "$GITHUB_ENV"
-          printf 'pauseOnLostFocus:false\nrenderDistance:4\nsimulationDistance:4\nmaxFps:30\nenableVsync:false\n' > run/options.txt
+          printf 'pauseOnLostFocus:false\nrenderDistance:4\nsimulationDistance:5\nmaxFps:30\nenableVsync:false\n' > run/options.txt
       - name: Launch real Forge client and verify guest lifecycle
         shell: bash
         env:

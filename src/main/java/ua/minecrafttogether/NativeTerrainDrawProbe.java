@@ -10,6 +10,7 @@ import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryStack;
@@ -21,9 +22,9 @@ final class NativeTerrainDrawProbe {
     private static final int SIZE=128;
     private static RenderPipeline pipeline(VertexFormat format){
         return RenderPipeline.builder()
-            .withLocation("minecraft_together:pipeline/guest_terrain_probe")
-            .withVertexShader("minecraft_together:core/guest_terrain_probe")
-            .withFragmentShader("minecraft_together:core/guest_terrain_probe")
+            .withLocation(Identifier.fromNamespaceAndPath("minecraft_together","pipeline/guest_terrain_probe"))
+            .withVertexShader(Identifier.fromNamespaceAndPath("minecraft_together","core/guest_terrain_probe"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath("minecraft_together","core/guest_terrain_probe"))
             .withVertexFormat(format,VertexFormat.Mode.QUADS)
             .withUniform("GuestView",UniformType.UNIFORM_BUFFER)
             .withSampler("Sampler0").withCull(false)
