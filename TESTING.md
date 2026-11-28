@@ -177,3 +177,6 @@ Retain all sc.dev.16 gates. Track action dispatch separately from queue admissio
 
 ## sc.dev.16.2
 Retain actual select/drop and P1 isolation gates. Observe server count even when guest HUD count is stale. Ordinary local guest receives changed hotbar stacks and periodic full reconciliation from the verified server thread through standard inventory packets; no inventory writes on reconciliation. Require server and packet-projected guest count both 2 after one drop, selected slot 3, clean guest removal. Physical pad remains untested.
+
+## sc.dev.17
+Retain all previous CI gates. In the disposable world, prepare dirt in P2 sightline and a stationary cow after mining. Hold the same combat intent used by RT, require real server block removal and native guest air state, then server mob health loss. No direct damage or destroy mutation outside fixture setup. Physical controller, entity graphics, crack overlay, reach variations and abort regression require additional validation.

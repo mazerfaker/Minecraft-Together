@@ -51,3 +51,6 @@ Verified sc.dev.15 both gates: 1865 assertions, real P2 displacement 0.598538 bl
 
 ## sc.dev.16.2 — Authoritative P2 hotbar
 sc.dev.16.1 confirmed server selection and drop dispatch but not guest count update. This hotfix reconciles actual guest hotbar stacks over the existing memory connection, scoped to the admitted guest only; CI independently checks server and guest inventory. Full inventory, item icons and combat still pending. Build/runtime pending.
+
+## sc.dev.17 — P2 mining and combat foundation
+RT held samples the admitted guest's actual local-server aim, respects block occlusion and bounded reach (4.5 block, 3 mob), sends standard mining and attack packets. Release/focus loss cancels mining; server decides damage and block removal. This is an integrated-server-only experimental implementation; no remote multiplayer, mob rendering, PvP, crack overlay, full inventory, or physical pad validation. Runtime gate seeds a disposable dirt block and cow, then requires server block removal, native guest update and mob health loss. Build/runtime pending.

@@ -88,7 +88,7 @@ final class LocalConnectionProbe {
                 // Vanilla may suppress a slot echo after a predicted client-side action.
                 // Our guest does not mutate its inventory predictively, so send the
                 // actual server stack through the standard guest-only PLAY packet.
-                if(admitted&&live.phase()!=GuestLiveSession.Phase.STOPPING)syncGuestHotbar(p2);
+                if(admitted&&live.phase()!=GuestLiveSession.Phase.STOPPING){syncGuestHotbar(p2);if(live.combatHeld())live.publishCombat(GuestCombat.sample(p2,server.getTickCount()));}
                 answer.complete(admitted);
             }catch(RuntimeException ex){answer.completeExceptionally(ex);}
         });

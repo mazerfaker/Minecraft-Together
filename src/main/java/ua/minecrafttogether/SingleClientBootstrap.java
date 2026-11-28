@@ -208,10 +208,9 @@ final class SingleClientBootstrap {
         if(splitEnabled&&nativeWorld!=null&&liveReady(c)&&GLFW.glfwGetWindowAttrib(c.getWindow().handle(),GLFW.GLFW_FOCUSED)==GLFW.GLFW_TRUE){
             var input=pad.poll();
             if(input!=null){var session=connectionProbe.live();var view=session.view();var step=nativeWorld.planMove(view,input);if(step!=null)session.offerMotion(step);
-                int edges=pad.takeEdges();var bar=session.hotbar();GuestActions.Request action=null;
+                int edges=pad.takeEdges();session.holdCombat(pad.attackHeld());var bar=session.hotbar();GuestActions.Request action=null;
                 if(bar!=null&&(edges&3)!=0)action=GuestActions.Request.select(Math.floorMod(bar.selected()+((edges&1)!=0?-1:1),9));
                 else if((edges&4)!=0)action=GuestActions.Request.simple(GuestActions.Kind.DROP);
-                else if((edges&8)!=0)action=GuestActions.Request.simple(GuestActions.Kind.SWING);
                 else if((edges&16)!=0)action=nativeWorld.useAction(view);
                 if(action!=null)session.offerAction(action);
             }
@@ -251,6 +250,14 @@ final class SingleClientBootstrap {
         private java.util.concurrent.CompletableFuture<Boolean> actionSent;
         private long inventoryLog;
         private boolean fixtureLogged;
+        private java.util.concurrent.CompletableFuture<net.minecraft.core.BlockPos> miningFixture;
+        private java.util.concurrent.CompletableFuture<Boolean> miningObserved;
+        private net.minecraft.core.BlockPos miningPos;
+        private java.util.concurrent.CompletableFuture<net.minecraft.world.entity.Mob> combatFixture;
+        private java.util.concurrent.CompletableFuture<Boolean> combatObserved;
+        private net.minecraft.world.entity.Mob testMob;
+        private float testMobHealth;
+        private long combatCheck;
         private void prepareInventory(Minecraft c,int entity){
             var server=c.getSingleplayerServer();var owner=c.player.getUUID();inventoryFixture=new java.util.concurrent.CompletableFuture<>();
             server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
@@ -265,6 +272,32 @@ final class SingleClientBootstrap {
                 if(p1==null||p1.getInventory().getSelectedSlot()!=hostSlot||p1.getInventory().getItem(3).getCount()!=hostCount)throw new IllegalStateException("P1 inventory changed");
                 answer.complete(new InventorySample(p2.getInventory().getSelectedSlot(),p2.getInventory().getItem(3).getCount()));
             }catch(Exception e){answer.completeExceptionally(e);}});
+        }
+        private void prepareMining(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();var owner=c.player.getUUID();miningFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{
+                var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                if(server.isPublished()||p2.getUUID().equals(owner))throw new IllegalStateException("Invalid mining fixture");
+                var eye=p2.getEyePosition();var direction=p2.getViewVector(1f);var level=p2.level();
+                var pos=net.minecraft.core.BlockPos.containing(eye.add(direction.scale(2.5)));
+                for(double t=.6;t<2.5;t+=.2){var clear=net.minecraft.core.BlockPos.containing(eye.add(direction.scale(t)));if(!clear.equals(pos)&&!clear.equals(p2.blockPosition()))level.setBlockAndUpdate(clear,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());}
+                level.setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState());
+                miningFixture.complete(pos);
+            }catch(Exception e){miningFixture.completeExceptionally(e);}});
+        }
+        private void prepareCombat(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();combatFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{
+                var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                if(server.isPublished()||p2.getUUID().equals(c.player.getUUID()))throw new IllegalStateException("Invalid combat fixture");
+                var eye=p2.getEyePosition();var dir=p2.getViewVector(1f);var level=p2.level();var at=eye.add(dir.scale(2));
+                var mob=net.minecraft.world.entity.EntityType.COW.create(level,net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                if(mob==null)throw new IllegalStateException("Cow fixture failed");
+                mob.setNoAi(true);mob.setNoGravity(true);mob.setPos(at.x,at.y-.7,at.z);
+                testMobHealth=mob.getHealth();
+                if(!level.addFreshEntity(mob))throw new IllegalStateException("Cow admission failed");
+                combatFixture.complete(mob);
+            }catch(Exception e){combatFixture.completeExceptionally(e);}});
         }
         private void sampleMotion(Minecraft c,int entity){
             var server=c.getSingleplayerServer();var hostId=c.player.getUUID();
@@ -421,8 +454,48 @@ final class SingleClientBootstrap {
                                 if(sample.selected()!=3||sample.count()<2||sample.count()>3)throw new IllegalStateException("Unexpected server inventory after single drop");
                                 if(sample.count()==2&&bar.selected()==3&&bar.count(3)==2){
                                     logger.info("[MCT-SC] P2 hotbar slot 3 selected and vanilla drop verified: 3 -> 2, guest inventory synchronized, P1 unchanged");
-                                    closeSplit();connectionProbe.stop();next(6,30);
+                                    prepareMining(c,view.state().entityId());next(9,45);
                                 }
+                            }
+                        }
+                    }
+                    case 9 -> {
+                        if(!liveReady(c)||nativeWorld==null){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();var view=session.view();
+                        if(view==null||!miningFixture.isDone())return;
+                        miningPos=miningFixture.join();
+                        session.holdCombat(true);
+                        if(miningObserved==null&&System.nanoTime()-combatCheck>250_000_000L){
+                            combatCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();miningObserved=answer;
+                            var server=c.getSingleplayerServer();var key=c.level.dimension();
+                            server.execute(()->{try{answer.complete(server.getLevel(key).getBlockState(miningPos).isAir());}catch(Exception e){answer.completeExceptionally(e);}});
+                        }
+                        if(miningObserved!=null&&miningObserved.isDone()){
+                            boolean broken=miningObserved.join();miningObserved=null;
+                            if(broken){
+                                session.holdCombat(false);
+                                if(nativeWorld.blockAt(miningPos).isAir()){
+                                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 vanilla mining verified: actual server block removed and guest block synchronized");
+                                    prepareCombat(c,view.state().entityId());next(10,30);
+                                }
+                            }
+                        }
+                    }
+                    case 10 -> {
+                        if(!liveReady(c)){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();
+                        if(!combatFixture.isDone())return;
+                        testMob=combatFixture.join();session.holdCombat(true);
+                        if(combatObserved==null&&System.nanoTime()-combatCheck>250_000_000L){
+                            combatCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();combatObserved=answer;
+                            c.getSingleplayerServer().execute(()->{try{answer.complete(testMob.getHealth()<testMobHealth);}catch(Exception e){answer.completeExceptionally(e);}});
+                        }
+                        if(combatObserved!=null&&combatObserved.isDone()){
+                            boolean hurt=combatObserved.join();combatObserved=null;
+                            if(hurt){
+                                session.holdCombat(false);
+                                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 vanilla mob attack verified: server cow health decreased");
+                                closeSplit();connectionProbe.stop();next(6,30);
                             }
                         }
                     }
@@ -430,7 +503,7 @@ final class SingleClientBootstrap {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

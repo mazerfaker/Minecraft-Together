@@ -29,6 +29,7 @@ final class GuestPlayProbe {
     private ClientboundLoginPacket nativeLogin;
     private boolean nativeSeedCaptured;
     private int actionSequence;
+    private final GuestCombat combat=new GuestCombat();
     private boolean act(GuestActions.Request request){
         var pose=state.snapshot().pose();if(!request.valid(pose))return false;
         var hand=net.minecraft.world.InteractionHand.MAIN_HAND;
@@ -161,7 +162,7 @@ final class GuestPlayProbe {
                 long now=System.nanoTime();
                 if(last!=null&&now>=nextCheck){
                     if(!check.verify(last.entityId()))return null;
-                    nextCheck=now+TimeUnit.MILLISECONDS.toNanos(750);
+                    nextCheck=now+TimeUnit.MILLISECONDS.toNanos(live.combatHeld()?200:750);
                 }
                 if(last!=null&&now>=nextMove&&active()){
                     var motion=live.takeMotion();
@@ -176,6 +177,7 @@ final class GuestPlayProbe {
                         nextAction=now+TimeUnit.MILLISECONDS.toNanos(100);
                     }
                 }
+                if(last!=null&&active())combat.tick(live.combatHeld(),live.combatTarget(),packet->guest.send(packet),()->++actionSequence);
                 if(state.ready())live.publishHotbar(state.hotbar());
                 // Publish predicted pose and any server correction promptly; expensive preview stays throttled.
                 if(last!=null&&active()&&state.ready()&&!state.snapshot().pose().equals(last.pose())){
@@ -193,7 +195,7 @@ final class GuestPlayProbe {
                     if(last==null){
                         guest.send(new ServerboundPlayerLoadedPacket());
                         if(!live.activate(snapshot,capture))break;
-                        nextCheck=now+TimeUnit.MILLISECONDS.toNanos(750);
+                        nextCheck=now+TimeUnit.MILLISECONDS.toNanos(live.combatHeld()?200:750);
                         var stats=world.stats();
                         org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] LIVE guest admitted: entity={}, chunks={}, sections={}",snapshot.entityId(),stats.chunks(),stats.sections());
                     }else if(!live.publish(snapshot,capture))return null;

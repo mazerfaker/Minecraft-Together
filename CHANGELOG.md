@@ -109,3 +109,6 @@
 
 ## v0.3.0-sc.dev.16.2 — Authoritative guest hotbar reconciliation
 - Send actual guest-only hotbar changes via standard ClientboundSetPlayerInventoryPacket after verified local admission; periodic full reconciliation, no prediction or server inventory mutation. Smoke independently samples server count after one vanilla drop even when HUD is stale; keeps P1 isolation and 3 -> 2 gate. CI pending.
+
+## v0.3.0-sc.dev.17 — Mining and combat foundation
+- Verified dev.16.2 both CI gates. RT hold drives guest-only vanilla start/stop/abort mining and mob attack packets. Local server read-only aim and destroy-rate sample; no direct gameplay mutation. CI creates disposable dirt/cow fixtures, requires actual block removal + guest block delta and mob health loss. No entity rendering or crack overlay yet; CI pending.

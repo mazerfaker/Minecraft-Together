@@ -11,6 +11,7 @@ final class GuestPadInput {
     private int id=-1;
     private boolean armed;
     private int previousActions,edges;
+    boolean attackHeld(){return armed&&(previousActions&8)!=0;}
     int takeEdges(){int value=edges;edges=0;return value;}
     void reset(){id=-1;suspend();}
     void suspend(){armed=false;edges=0;previousActions=0;}

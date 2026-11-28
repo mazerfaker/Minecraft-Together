@@ -3,3 +3,5 @@ sc.dev.15 Windows run 46152112868: 1865 assertions, BUILD SUCCESSFUL 36s, artifa
 sc.dev.16 Windows run 46152871891 success. Runtime run 46152871970 failed at stage 8 after both split layouts (576/576 samples each), server block delta and P2 movement 0.7979900590721731 blocks, yaw 14.700001, P1 unchanged. Inventory gate timed out; exact substage was not logged. sc.dev.16.1 receipt/diagnostic fix pending CI.
 
 sc.dev.16.1 Windows 46153525006 success; runtime 46153525007 failed stage 8, phase 3: fixture count 3, server selected slot 3 confirmed, drop dispatched once, guest count stayed 3. Server post-drop count was not sampled; exact server outcome unknown. Both split layouts 576/576, server block delta and independent motion passed. sc.dev.16.2 CI pending.
+
+sc.dev.16.2 Windows 46154940863 SUCCESS; runtime 46154940857 PASS: both splits 576/576, P2 movement 0.7979900590721731 and yaw 14.700001, server drop 3 -> 2 and guest HUD synchronized, P1 unchanged, clean removal. sc.dev.17 CI pending.

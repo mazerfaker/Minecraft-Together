@@ -14,6 +14,12 @@ final class GuestLiveSession {
     private long sequence;
     private GuestNativeSeed nativeSeed;
     private GuestMovement.Step motion;
+    private long combatUntil;
+    private GuestCombat.Target combatTarget;
+    synchronized void holdCombat(boolean held){if(!held){combatUntil=0;combatTarget=null;}else if(phase==Phase.LIVE)combatUntil=System.nanoTime()+1_000_000_000L;}
+    synchronized boolean combatHeld(){return phase==Phase.LIVE&&System.nanoTime()<combatUntil;}
+    synchronized void publishCombat(GuestCombat.Target value){if(combatHeld())combatTarget=value;}
+    synchronized GuestCombat.Target combatTarget(){return combatHeld()?combatTarget:null;}
     private GuestActions.Hotbar hotbar;
     record PendingAction(GuestActions.Request request,long queuedAt,java.util.concurrent.CompletableFuture<Boolean> sent){}
     private PendingAction action;
@@ -42,7 +48,7 @@ final class GuestLiveSession {
         var step=motion;motion=null;
         return phase==Phase.LIVE&&System.nanoTime()-motionAt<=250_000_000L?step:null;
     }
-    synchronized void clearMotion(){motion=null;cancelAction();}
+    synchronized void clearMotion(){motion=null;cancelAction();holdCombat(false);}
     private final NativeTerrainBridge bridge=new NativeTerrainBridge();
     NativeTerrainBridge bridge(){return bridge;}
     synchronized void nativeSeed(GuestNativeSeed seed){if(phase==Phase.CONNECTING&&nativeSeed==null)nativeSeed=seed;}
@@ -60,6 +66,6 @@ final class GuestLiveSession {
         view=new View(++sequence,state,frame);return true;
     }
     synchronized View view(){return phase==Phase.LIVE?view:null;}
-    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;cancelAction();hotbar=null;bridge.close();}}
-    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;cancelAction();hotbar=null;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
+    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;bridge.close();}}
+    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
 }
