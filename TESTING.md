@@ -171,3 +171,6 @@ Retain all GPU/composite/delta gates. Add pure movement regression test and real
 
 ## sc.dev.16
 Require previous movement and both split gates, exclude HUD pixels from terrain count, verify selected border. Disposable CI fixture seeds 3 cobblestone in slot 3 of guest; select via normal packet path and drop one; require actual server selected slot and inventory 3 -> 2, guest hotbar packet state and P1 slot/count unchanged. No real gamepad, block use, mining or entity attack validation yet.
+
+## sc.dev.16.1
+Retain all sc.dev.16 gates. Track action dispatch separately from queue admission. Expired/cancelled actions may be retried by CI; dispatched drops must never be retried without authoritative confirmation. Record fixture readiness, selected slot, observed count, dispatch and server confirmation. No synthetic client inventory decrement or relaxed P1 isolation assertions.

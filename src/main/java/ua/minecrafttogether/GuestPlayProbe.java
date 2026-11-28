@@ -29,8 +29,8 @@ final class GuestPlayProbe {
     private ClientboundLoginPacket nativeLogin;
     private boolean nativeSeedCaptured;
     private int actionSequence;
-    private void act(GuestActions.Request request){
-        var pose=state.snapshot().pose();if(!request.valid(pose))return;
+    private boolean act(GuestActions.Request request){
+        var pose=state.snapshot().pose();if(!request.valid(pose))return false;
         var hand=net.minecraft.world.InteractionHand.MAIN_HAND;
         switch(request.kind()){
             case SELECT -> {guest.send(new ServerboundSetCarriedItemPacket(request.slot()));state.slot(request.slot());}
@@ -39,6 +39,7 @@ final class GuestPlayProbe {
             case USE_BLOCK -> {guest.send(new ServerboundUseItemOnPacket(hand,request.hit(),++actionSequence));guest.send(new ServerboundSwingPacket(hand));}
             case USE_AIR -> guest.send(new ServerboundUseItemPacket(hand,++actionSequence,pose.yRot(),pose.xRot()));
         }
+        return true;
     }
     private GuestTerrainPreview.Capture capture;
     @FunctionalInterface interface AdmissionCheck { boolean verify(int entityId) throws Exception; }
@@ -170,7 +171,10 @@ final class GuestPlayProbe {
                     }
                 }
                 if(last!=null&&now>=nextAction&&active()){
-                    var action=live.takeAction();if(action!=null){act(action);nextAction=now+TimeUnit.MILLISECONDS.toNanos(100);}
+                    var action=live.takeAction();if(action!=null){
+                        try{action.sent().complete(act(action.request()));}catch(RuntimeException|Error e){action.sent().completeExceptionally(e);throw e;}
+                        nextAction=now+TimeUnit.MILLISECONDS.toNanos(100);
+                    }
                 }
                 if(state.ready())live.publishHotbar(state.hotbar());
                 // Publish predicted pose and any server correction promptly; expensive preview stays throttled.

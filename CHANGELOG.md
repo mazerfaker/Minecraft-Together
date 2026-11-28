@@ -103,3 +103,6 @@
 ## v0.3.0-sc.dev.16 — Guest HUD and item action foundation
 - Separate hotbar count snapshots, health/food bars, crosshair and selected slot GPU HUD. Actual guest slot selection, drop, swing and initial block/air use packets; unsupported menu closes only for P2.
 - Mandatory CI actual slot/drop test, host unchanged; prior split and movement checks retained. Build/runtime pending.
+
+## v0.3.0-sc.dev.16.1 — Action delivery stabilization
+- Distinguish queued, expired/cancelled and dispatched guest commands; preserve bounded queue and cancellation on focus/menu/session loss. Smoke retries only undispatched actions, never a dispatched drop. Add fixture, select, drop and packet count diagnostics; retain real server/host isolation assertions. CI pending.

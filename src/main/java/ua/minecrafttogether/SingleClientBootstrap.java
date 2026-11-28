@@ -246,6 +246,9 @@ final class SingleClientBootstrap {
         private java.util.concurrent.CompletableFuture<Boolean> inventoryVerified;
         private int hostSlot,hostCount,inventoryStage;
         private long inventoryCheck;
+        private java.util.concurrent.CompletableFuture<Boolean> actionSent;
+        private long inventoryLog;
+        private boolean fixtureLogged;
         private void prepareInventory(Minecraft c,int entity){
             var server=c.getSingleplayerServer();var owner=c.player.getUUID();inventoryFixture=new java.util.concurrent.CompletableFuture<>();
             server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
@@ -358,7 +361,7 @@ final class SingleClientBootstrap {
                             if(horizontal(actual.p1(),motionStart.p1())>.10||Math.abs(GuestMovement.wrap(actual.yaw1()-motionStart.yaw1()))>1)throw new IllegalStateException("P1 motion changed during P2 input");
                             if(horizontal(actual.p2(),motionStart.p2())>=.5&&Math.abs(GuestMovement.wrap(actual.yaw2()-motionStart.yaw2()))>=4&&horizontal(actual.p2(),view.state().pose().position())<.35){
                                 org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 vanilla movement verified on server: displacement={}, yaw delta={}, P1 unchanged",horizontal(actual.p2(),motionStart.p2()),GuestMovement.wrap(actual.yaw2()-motionStart.yaw2()));
-                                session.clearMotion();prepareInventory(c,view.state().entityId());next(8,30);return;
+                                session.clearMotion();prepareInventory(c,view.state().entityId());next(8,45);return;
                             }
                         }
                         // Synthetic axis input uses exactly the ordinary collision planner and packet path.
@@ -381,12 +384,32 @@ final class SingleClientBootstrap {
                         var session=connectionProbe.live();var view=session.view();var bar=session.hotbar();
                         if(view==null||bar==null||!inventoryFixture.isDone())return;
                         inventoryFixture.join();
-                        if(inventoryStage==0&&bar.count(3)==3&&session.offerAction(GuestActions.Request.select(3))){inventoryStage=1;}
+                        var logger=org.slf4j.LoggerFactory.getLogger("Minecraft Together");
+                        if(!fixtureLogged){fixtureLogged=true;logger.info("[MCT-SC] Inventory fixture ready; awaiting guest packet count");}
+                        if(System.nanoTime()-inventoryLog>=2_000_000_000L){
+                            inventoryLog=System.nanoTime();
+                            logger.info("[MCT-SC] Inventory smoke phase={}, selected={}, slot3={}, actionPending={}",inventoryStage,bar.selected(),bar.count(3),actionSent!=null&&!actionSent.isDone());
+                        }
+                        if(inventoryStage==0&&bar.count(3)==3){
+                            if(actionSent==null)actionSent=session.offerTrackedAction(GuestActions.Request.select(3));
+                            if(actionSent!=null&&actionSent.isDone()){
+                                boolean sent=actionSent.join();actionSent=null;if(sent){inventoryStage=1;logger.info("[MCT-SC] Guest select packet dispatched");}
+                            }
+                        }
                         if(inventoryStage==1&&bar.selected()==3){
                             if(inventoryVerified==null&&System.nanoTime()-inventoryCheck>250_000_000L)verifyInventory(c,view.state().entityId(),3);
-                            if(inventoryVerified!=null&&inventoryVerified.isDone()){boolean ok=inventoryVerified.join();inventoryVerified=null;if(ok&&session.offerAction(GuestActions.Request.simple(GuestActions.Kind.DROP)))inventoryStage=2;}
+                            if(inventoryVerified!=null&&inventoryVerified.isDone()){
+                                boolean ok=inventoryVerified.join();inventoryVerified=null;
+                                if(ok){inventoryStage=2;logger.info("[MCT-SC] Server confirmed guest selection; P1 unchanged");}
+                            }
                         }
-                        if(inventoryStage==2&&bar.count(3)==2){
+                        if(inventoryStage==2){
+                            if(actionSent==null)actionSent=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.DROP));
+                            if(actionSent!=null&&actionSent.isDone()){
+                                boolean sent=actionSent.join();actionSent=null;if(sent){inventoryStage=3;logger.info("[MCT-SC] Guest drop packet dispatched");}
+                            }
+                        }
+                        if(inventoryStage==3&&bar.count(3)==2){
                             if(inventoryVerified==null&&System.nanoTime()-inventoryCheck>250_000_000L)verifyInventory(c,view.state().entityId(),2);
                             if(inventoryVerified!=null&&inventoryVerified.isDone()){boolean ok=inventoryVerified.join();inventoryVerified=null;if(ok){
                                 org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 hotbar slot 3 selected and vanilla drop verified: 3 -> 2, guest inventory synchronized, P1 unchanged");
