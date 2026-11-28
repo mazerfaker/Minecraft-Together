@@ -207,3 +207,6 @@ Retain all gates. After verified server/native swap and full vanilla screen extr
 
 ## sc.dev.20
 Keep full inventory GPU and prior gameplay gates. Native HUD uses real Gui extraction methods, not custom geometry. Compare P2 terrain before/after HUD draw in both layouts; require >=200 changed bottom HUD pixels, >=8 heart-colored left pixels and >=8 food-colored right pixels, then existing terrain and composition gates. This checks HUD presence and composition, not precise sprite identity or all survival states. P1 camera, hit targets and existing render globals must restore. No readbacks in regular play.
+
+## sc.dev.20.1
+Retain prior gates. Create a real disposable chest in P2 reach, seed emerald x6, send vanilla use packet, require authoritative chest snapshot and original ContainerScreen GPU composition, swap chest slot 0 with selected hotbar gold x4, check real server menu/hotbar, native client slot, and P1 unchanged, send close. Test is synthetic controller intent, not physical input; no crafting/furnace test yet.

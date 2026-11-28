@@ -212,6 +212,14 @@ final class SingleClientBootstrap {
             if(input!=null){
                 var session=connectionProbe.live();var view=session.view();int edges=pad.takeEdges();
                 var bar=session.hotbar();GuestActions.Request action=null;
+                if(session.chestPanel()!=null){
+                    closeStorage();session.suspendLocomotion();
+                    if((edges&(64|32))!=0)action=GuestActions.Request.simple(GuestActions.Kind.CHEST_CLOSE);
+                    else{int dx=((edges&256)!=0?1:0)-((edges&128)!=0?1:0),dy=((edges&4)!=0?1:0)-((edges&512)!=0?1:0);session.chestNavigate(dx,dy);
+                        if((edges&1024)!=0)action=GuestActions.Request.chestSwap(session.chestPanel().cursor());
+                        else if(bar!=null&&(edges&3)!=0)action=GuestActions.Request.select(Math.floorMod(bar.selected()+((edges&1)!=0?-1:1),9));}
+                    if(action!=null)session.offerAction(action);
+                }else{
                 if((edges&32)!=0){if(storageCursor>=9)closeStorage();else if(session.inventory()!=null){storageCursor=9;session.clearMotion();session.inventoryCursor(storageCursor);}edges=0;}
                 if(storageCursor>=9){
                     session.suspendLocomotion();
@@ -230,6 +238,7 @@ final class SingleClientBootstrap {
                     else if((edges&16)!=0)action=nativeWorld.useAction(view);
                 }
                 if(action!=null)session.offerAction(action);
+                }
             }
             else suspendPending();
         }else suspendMotion();
@@ -278,6 +287,11 @@ final class SingleClientBootstrap {
         private java.util.concurrent.CompletableFuture<Integer> storageFixture;
         private java.util.concurrent.CompletableFuture<StorageSample> storageObserved;
         private int storagePhase,hostStorage;
+        private java.util.concurrent.CompletableFuture<net.minecraft.world.phys.BlockHitResult> chestFixture;
+        private java.util.concurrent.CompletableFuture<Boolean> chestAction,chestServer;
+        private int chestPhase;
+        private long chestCheck;
+        private net.minecraft.core.BlockPos chestPos;
         private java.util.concurrent.CompletableFuture<Boolean> storageSent;
         private long storageCheck,storageLog;
         private boolean storageServerOK;
@@ -323,6 +337,20 @@ final class SingleClientBootstrap {
                 if(!level.addFreshEntity(mob))throw new IllegalStateException("Cow admission failed");
                 combatFixture.complete(mob);
             }catch(Exception e){combatFixture.completeExceptionally(e);}});
+        }
+        private void prepareChest(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();var owner=c.player.getUUID();chestFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{
+                var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                if(p1==null||p1==p2||server.isPublished())throw new IllegalStateException("Chest fixture unavailable");
+                var level=p2.level();var eye=p2.getEyePosition();var pos=net.minecraft.core.BlockPos.containing(eye.add(p2.getViewVector(1f).scale(2.5)));
+                chestPos=pos;
+                level.setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+                if(!(level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity chest))throw new IllegalStateException("Chest fixture missing");
+                level.setBlockAndUpdate(pos.above(),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                chest.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD,6));chest.setChanged();
+                chestFixture.complete(new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos).add(0,.49,0),net.minecraft.core.Direction.UP,pos,false));
+            }catch(Exception e){chestFixture.completeExceptionally(e);}});
         }
         private void prepareStorage(Minecraft c,int entity){
             var server=c.getSingleplayerServer();var owner=c.player.getUUID();storageFixture=new java.util.concurrent.CompletableFuture<>();
@@ -603,13 +631,39 @@ final class SingleClientBootstrap {
                     case 13 -> {
                         if(!liveReady(c)||split==null){fail(c,connectionStatus);return;}
                         if(!split.inventoryVerified())return;
-                        connectionProbe.live().inventoryCursor(-1);closeSplit();connectionProbe.stop();next(6,30);
+                        connectionProbe.live().inventoryCursor(-1);prepareChest(c,connectionProbe.live().view().state().entityId());next(14,40);
+                    }
+                    case 14 -> {
+                        if(!liveReady(c)||split==null){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();if(!chestFixture.isDone())return;var hit=chestFixture.join();var panel=session.chestPanel();
+                        if(chestPhase==0){
+                            if(chestAction==null)chestAction=session.offerTrackedAction(GuestActions.Request.use(hit));
+                            if(chestAction!=null&&chestAction.isDone()){if(!chestAction.join())throw new IllegalStateException("Chest open dispatch rejected");chestAction=null;chestPhase=1;}
+                        }else if(chestPhase==1&&panel!=null&&panel.snapshot().item(0).is(net.minecraft.world.item.Items.EMERALD)&&panel.snapshot().item(0).getCount()==6){
+                            split.requestChestReadback();chestPhase=2;
+                        }else if(chestPhase==2&&split.chestVerified()){
+                            if(chestAction==null)chestAction=session.offerTrackedAction(GuestActions.Request.chestSwap(0));
+                            if(chestAction!=null&&chestAction.isDone()){if(!chestAction.join())throw new IllegalStateException("Chest swap rejected");chestAction=null;chestPhase=3;}
+                        }else if(chestPhase==3&&panel!=null&&panel.snapshot().item(0).is(net.minecraft.world.item.Items.GOLD_INGOT)&&panel.snapshot().item(0).getCount()==4&&session.hotbar().count(3)==6&&nativeWorld.vanillaInventory().chestMatches(0,net.minecraft.world.item.Items.GOLD_INGOT,4)){
+                            if(chestServer==null&&System.nanoTime()-chestCheck>250_000_000L){
+                                chestCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();chestServer=answer;var server=c.getSingleplayerServer();var owner=c.player.getUUID();int entity=session.view().state().entityId();
+                                server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                                    var a=p2.containerMenu.getSlot(0).getItem();var b=p2.getInventory().getItem(3);
+                                    if(p1==null||p1.containerMenu!=p1.inventoryMenu||p1.getInventory().getItem(3).getCount()!=hostCount)throw new IllegalStateException("P1 container changed");
+                                    answer.complete(p2.containerMenu instanceof net.minecraft.world.inventory.ChestMenu&&a.is(net.minecraft.world.item.Items.GOLD_INGOT)&&a.getCount()==4&&b.is(net.minecraft.world.item.Items.EMERALD)&&b.getCount()==6);
+                                }catch(Exception e){answer.completeExceptionally(e);}});
+                            }
+                            if(chestServer!=null&&chestServer.isDone()){boolean ok=chestServer.join();chestServer=null;if(ok){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real vanilla chest swap verified on server, native menu and P1 unchanged");chestPhase=4;}}
+                        }else if(chestPhase==4){
+                            if(chestAction==null)chestAction=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.CHEST_CLOSE));
+                            if(chestAction!=null&&chestAction.isDone()){if(!chestAction.join())throw new IllegalStateException("Chest close rejected");chestAction=null;chestPhase=5;}
+                        }else if(chestPhase==5&&panel==null){closeSplit();connectionProbe.stop();next(6,30);}
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

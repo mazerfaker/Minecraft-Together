@@ -139,3 +139,6 @@
 
 ## v0.3.0-sc.dev.20 — Native survival HUD
 - Route vanilla Gui hotbar, health/food/armor and crosshair extraction through the existing P2 GuiRenderer scope, with independent Gui instance, scoped camera entity/hit restoration, actual health/food synchronization and viewport-sized GuiGraphicsExtractor. Replace custom HUD draw, preserve native inventory. Add before/after GPU HUD checks for changed pixels and heart/food colors in both layouts. Still version-specific reflection; XP, status effects, chat, creative/spectator and physical controller not verified. CI pending.
+
+## v0.3.0-sc.dev.20.1 — Vanilla chest containers
+- Native ChestMenu and ContainerScreen for standard 9x1–9x6 menus, authoritative full and delta packets and cursor tracking, P2-only close and number-key swap. LT opens chest, D-pad navigates storage, A swaps with selected hotbar, B/Y closes. Add actual disposable chest open packet, native GPU output and server swap verification. Crafting/furnace and full click routing not yet implemented. CI pending.

@@ -34,13 +34,26 @@ final class GuestPlayProbe {
     private boolean cursorEmpty=true;
     private long lastSwapRejectLog;
     private boolean firstMenuReceived=true;
+    private int chestId=-1,chestRows,chestState=-1;
+    private long chestRevision;
+    private net.minecraft.network.chat.Component chestTitle;
+    private java.util.ArrayList<net.minecraft.world.item.ItemStack> chestItems;
+    private net.minecraft.world.item.ItemStack chestCarried=net.minecraft.world.item.ItemStack.EMPTY;
+    private void publishChest(){if(chestId>0&&chestItems!=null)live.publishChest(new GuestChest.Snapshot(chestId,chestRows,chestState,++chestRevision,chestTitle,chestItems,chestCarried));}
+    private void clearChest(){chestId=-1;chestState=-1;chestItems=null;chestCarried=net.minecraft.world.item.ItemStack.EMPTY;live.publishChest(null);}
     private final GuestCombat combat=new GuestCombat();
     private boolean act(GuestActions.Request request){
         var pose=state.snapshot().pose();if(!request.valid(pose))return false;
         var hand=net.minecraft.world.InteractionHand.MAIN_HAND;
+        if(chestId>0&&request.kind()!=GuestActions.Kind.CHEST_SWAP&&request.kind()!=GuestActions.Kind.CHEST_CLOSE&&request.kind()!=GuestActions.Kind.SELECT)return false;
         switch(request.kind()){
             case SELECT -> {guest.send(new ServerboundSetCarriedItemPacket(request.slot()));state.slot(request.slot());}
             case DROP -> guest.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.DROP_ITEM,net.minecraft.core.BlockPos.ZERO,net.minecraft.core.Direction.DOWN));
+            case CHEST_SWAP -> {
+                if(chestId<=0||chestState<0||chestItems==null||request.slot()>=chestRows*9||!chestCarried.isEmpty())return false;
+                guest.send(new ServerboundContainerClickPacket(chestId,chestState,(short)request.slot(),(byte)state.snapshot().slot(),net.minecraft.world.inventory.ContainerInput.SWAP,new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<net.minecraft.network.HashedStack>(),net.minecraft.network.HashedStack.EMPTY));
+            }
+            case CHEST_CLOSE -> {if(chestId<=0)return false;guest.send(new ServerboundContainerClosePacket(chestId));clearChest();}
             case SWAP_STORAGE -> {
                 if(inventoryStateId<0||!cursorEmpty){
                     long now=System.nanoTime();
@@ -114,14 +127,23 @@ final class GuestPlayProbe {
                     org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest received vanilla inventory menu: state={}, slots={}, cursorEmpty={}",inventoryStateId,p.items().size(),cursorEmpty);
                 }
                 for(int i=9;i<=44&&i<p.items().size();i++)if(!state.menuHotbar(i,p.items().get(i)))return false;
+            }else if(p.containerId()==chestId){
+                if(p.items().size()!=chestRows*9+36)return false;
+                chestState=p.stateId();chestCarried=p.carriedItem().copy();chestItems=new java.util.ArrayList<>();for(var stack:p.items())chestItems.add(stack.copy());
+                for(int i=0;i<36;i++)if(!state.inventory(i<27?i+9:i-27,chestItems.get(chestRows*9+i)))return false;
+                publishChest();
             }
         }else if(packet instanceof ClientboundContainerSetSlotPacket p){
             if(p.getContainerId()==0){inventoryStateId=p.getStateId();if(!state.menuHotbar(p.getSlot(),p.getItem()))return false;}
+            else if(p.getContainerId()==chestId&&chestItems!=null){int i=p.getSlot();if(i<0||i>=chestItems.size())return false;chestState=p.getStateId();chestItems.set(i,p.getItem().copy());int n=i-chestRows*9;if(n>=0&&!state.inventory(n<27?n+9:n-27,p.getItem()))return false;publishChest();}
         }else if(packet instanceof ClientboundSetCursorItemPacket p){
-            cursorEmpty=p.contents().isEmpty();
+            cursorEmpty=p.contents().isEmpty();if(chestId>0){chestCarried=p.contents().copy();publishChest();}
         }else if(packet instanceof ClientboundOpenScreenPacket p){
-            // Container UI not implemented yet; close only the guest menu, never P1's.
-            guest.send(new ServerboundContainerClosePacket(p.getContainerId()));
+            clearChest();int rows=GuestChest.rows(p.getType());
+            if(rows==0)guest.send(new ServerboundContainerClosePacket(p.getContainerId()));
+            else{chestId=p.getContainerId();chestRows=rows;chestTitle=p.getTitle().copy();live.suspendLocomotion();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 vanilla chest opened id={}, rows={}",chestId,rows);}
+        }else if(packet instanceof ClientboundContainerClosePacket p){
+            if(p.getContainerId()==chestId)clearChest();
         }else if(packet instanceof ClientboundLevelChunkWithLightPacket p){
             if(world==null||!world.load(p)||!state.chunk(p.getX(),p.getZ()))return false;
             if(nativeLogin==null)return false;

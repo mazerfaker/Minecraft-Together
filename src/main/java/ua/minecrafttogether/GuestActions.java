@@ -6,15 +6,17 @@ import net.minecraft.world.phys.Vec3;
 
 /** Narrow guest-only action vocabulary. No inventory mutation or server-side shortcuts. */
 final class GuestActions {
-    enum Kind { SELECT, DROP, SWING, USE_BLOCK, USE_AIR, SWAP_STORAGE }
+    enum Kind { SELECT, DROP, SWING, USE_BLOCK, USE_AIR, SWAP_STORAGE, CHEST_SWAP, CHEST_CLOSE }
     record Request(Kind kind,int slot,BlockHitResult hit){
         Request{java.util.Objects.requireNonNull(kind);}
+        static Request chestSwap(int slot){return new Request(Kind.CHEST_SWAP,slot,null);}
         static Request swapStorage(int slot){return new Request(Kind.SWAP_STORAGE,slot,null);}
         static Request select(int slot){return new Request(Kind.SELECT,slot,null);}
         static Request simple(Kind kind){return new Request(kind,-1,null);}
         static Request use(BlockHitResult hit){return new Request(Kind.USE_BLOCK,-1,hit);}
         boolean valid(PositionMoveRotation pose){
             if(pose==null)return false;
+            if(kind==Kind.CHEST_SWAP)return slot>=0&&slot<54&&hit==null;
             if(kind==Kind.SWAP_STORAGE)return slot>=9&&slot<36&&hit==null;
             if(kind==Kind.SELECT)return slot>=0&&slot<9&&hit==null;
             if(kind!=Kind.USE_BLOCK)return slot==-1&&hit==null;

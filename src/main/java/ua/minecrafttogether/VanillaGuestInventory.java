@@ -30,6 +30,23 @@ final class VanillaGuestInventory implements AutoCloseable {
     private final LocalPlayer player;
     private final MultiPlayerGameMode gameMode;
     private final SeatScreen screen;
+    private ChestScreen chestScreen;
+    private int chestW=-1,chestH=-1;
+    private long chestRevision=-1;
+    private static final class ChestScreen extends net.minecraft.client.gui.screens.inventory.ContainerScreen {
+        ChestScreen(net.minecraft.world.inventory.ChestMenu menu,LocalPlayer player,net.minecraft.network.chat.Component title){super(menu,player.getInventory(),title);}
+        int cursorX(int slot){return leftPos+getMenu().getSlot(slot).x+8;}
+        int cursorY(int slot){return topPos+getMenu().getSlot(slot).y+8;}
+        Bounds bounds(int scale){return new Bounds(leftPos*scale,topPos*scale,imageWidth*scale,imageHeight*scale);}
+    }
+    private void syncChest(GuestChest.Snapshot data){
+        if(chestScreen==null||chestScreen.getMenu().containerId!=data.id){
+            var menu=switch(data.rows){case 1->net.minecraft.world.inventory.ChestMenu.oneRow(data.id,player.getInventory());case 2->net.minecraft.world.inventory.ChestMenu.twoRows(data.id,player.getInventory());case 3->net.minecraft.world.inventory.ChestMenu.threeRows(data.id,player.getInventory());case 4->net.minecraft.world.inventory.ChestMenu.fourRows(data.id,player.getInventory());case 5->net.minecraft.world.inventory.ChestMenu.fiveRows(data.id,player.getInventory());case 6->net.minecraft.world.inventory.ChestMenu.sixRows(data.id,player.getInventory());default->throw new IllegalStateException("Chest rows");};
+            chestScreen=new ChestScreen(menu,player,data.title);chestW=-1;chestH=-1;chestRevision=-1;
+        }
+        if(chestRevision!=data.revision){chestScreen.getMenu().initializeContents(data.state,data.copies(),data.carried());chestRevision=data.revision;}
+    }
+    boolean chestMatches(int slot,net.minecraft.world.item.Item item,int count){return chestScreen!=null&&chestScreen.getMenu().getSlot(slot).getItem().is(item)&&chestScreen.getMenu().getSlot(slot).getItem().getCount()==count;}
     private GuiRenderer guiRenderer;
     private net.minecraft.client.gui.Gui guestHud;
     private java.lang.reflect.Method hotbarMethod,healthMethod,crosshairMethod;
@@ -98,12 +115,13 @@ final class VanillaGuestInventory implements AutoCloseable {
             client.gameRenderer.getFeatureRenderDispatcher(),List.of(new GuiEntityRenderer(source,client.getEntityRenderDispatcher())));
     }
     static int guiScale(RenderTarget target){return Math.max(1,Math.min(3,Math.min(target.width/190,target.height/180)));}
-    Bounds renderTo(RenderTarget target,int cursor){return renderSeat(target,cursor,false);}
-    Bounds renderHud(RenderTarget target){return renderSeat(target,-1,true);}
-    private Bounds renderSeat(RenderTarget target,int cursor,boolean hudOnly){
-        if(!client.isSameThread()||client.screen!=null||target==client.getMainRenderTarget()||!target.useDepth||(!hudOnly&&(cursor<9||cursor>35)))
+    Bounds renderTo(RenderTarget target,int cursor){return renderSeat(target,cursor,false,null);}
+    Bounds renderHud(RenderTarget target){return renderSeat(target,-1,true,null);}
+    Bounds renderChest(RenderTarget target,GuestChest.Panel panel){return renderSeat(target,panel.cursor(),false,panel.snapshot());}
+    private Bounds renderSeat(RenderTarget target,int cursor,boolean hudOnly,GuestChest.Snapshot chest){
+        if(!client.isSameThread()||client.screen!=null||target==client.getMainRenderTarget()||!target.useDepth||(!hudOnly&&(chest==null?(cursor<9||cursor>35):(cursor<0||cursor>=chest.rows*9))))
             throw new IllegalStateException("Invalid P2 GUI scope");
-        int scale=guiScale(target);
+        int scale=chest==null?guiScale(target):Math.max(1,Math.min(3,Math.min(target.width/190,target.height/(114+chest.rows*18+8))));
         int width=target.width/scale,height=target.height/scale;
         if(width<176||height<166)throw new IllegalStateException("P2 viewport too small for vanilla inventory");
         prepareRenderer();
@@ -134,6 +152,12 @@ final class VanillaGuestInventory implements AutoCloseable {
                 graphics.nextStratum();
                 hotbarMethod.invoke(guestHud,graphics,net.minecraft.client.DeltaTracker.ZERO);
                 healthMethod.invoke(guestHud,graphics);
+            }else if(chest!=null){
+                syncChest(chest);
+                if(chestW!=width||chestH!=height){chestScreen.init(width,height);chestW=width;chestH=height;}
+                int x=chestScreen.cursorX(cursor),y=chestScreen.cursorY(cursor);
+                var graphics=new SeatGraphics(client,drawState,x,y,width,height);
+                chestScreen.extractRenderStateWithTooltipAndSubtitles(graphics,x,y,0f);
             }else{
                 if(screenW!=width||screenH!=height){screen.init(width,height);screenW=width;screenH=height;}
                 if(client.screen!=screen1||screen.getMenu()!=player.inventoryMenu)throw new IllegalStateException("Native GUI scope changed active screen");
@@ -145,7 +169,7 @@ final class VanillaGuestInventory implements AutoCloseable {
             client.gameRenderer.getLighting().setupFor(Lighting.Entry.ITEMS_3D);
             var noFog=fog.getBuffer(FogRenderer.FogMode.NONE);RenderSystem.setShaderFog(noFog);
             guiRenderer.render(noFog);guiRenderer.endFrame();
-            return hudOnly?new Bounds((width/2-93)*scale,(height-43)*scale,186*scale,43*scale):screen.bounds(scale);
+            return hudOnly?new Bounds((width/2-93)*scale,(height-43)*scale,186*scale,43*scale):chest!=null?chestScreen.bounds(scale):screen.bounds(scale);
         }catch(ReflectiveOperationException e){throw new IllegalStateException("P2 GUI target scope failed",e);}
         finally{
             client.player=p1;client.level=world1;client.gameMode=mode1;

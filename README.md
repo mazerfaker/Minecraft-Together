@@ -81,3 +81,6 @@ Y opens native InventoryScreen drawn by GuiRenderer in P2's existing target inst
 
 ## sc.dev.20 — Vanilla survival HUD prototype
 The original Minecraft hotbar, hearts, food, armor and crosshair now use native Gui extraction and P2's GuiRenderer. The actual guest stack, selected slot, health and food drive the detached player. No custom HUD mesh is drawn. Viewport dimensions are supplied by a scoped extractor; camera entity/hit data and P1 globals restore in finally. Native inventory remains. XP/effects/armor data beyond current synchronized inventory, non-survival game modes, crafting and full click routing remain pending. CI pending; exact-version reflection still experimental.
+
+## sc.dev.20.1 — Vanilla chest prototype
+Open a chest with LT; standard generic chest menus display the original ContainerScreen in P2 viewport. D-pad selects a chest slot, LB/RB selects hotbar, A swaps, B/Y closes. Unsupported menu types are closed only for P2. Uses real server packets, not direct gameplay inventory mutations. Test fixture creates a disposable chest and verifies native screen GPU output and item exchange; physical controls, crafting, furnace, arbitrary menu clicks and server close acknowledgement remain pending. CI pending.
