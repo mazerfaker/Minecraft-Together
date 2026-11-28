@@ -12,6 +12,9 @@ final class GuestLiveSession {
     private Phase phase=Phase.CONNECTING;
     private View view;
     private long sequence;
+    private GuestNativeSeed nativeSeed;
+    synchronized void nativeSeed(GuestNativeSeed seed){if(phase==Phase.CONNECTING&&nativeSeed==null)nativeSeed=seed;}
+    synchronized GuestNativeSeed nativeSeed(){return phase==Phase.LIVE?nativeSeed:null;}
     GuestLiveSession(UUID world,UUID seat){identity=new Identity(world,seat);}
     Identity identity(){return identity;}
     synchronized Phase phase(){return phase;}
@@ -25,6 +28,6 @@ final class GuestLiveSession {
         view=new View(++sequence,state,frame);return true;
     }
     synchronized View view(){return phase==Phase.LIVE?view:null;}
-    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;}}
-    synchronized void finish(boolean clean){view=null;phase=clean?Phase.CLOSED:Phase.FAILED;}
+    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;}}
+    synchronized void finish(boolean clean){view=null;nativeSeed=null;phase=clean?Phase.CLOSED:Phase.FAILED;}
 }

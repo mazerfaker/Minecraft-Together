@@ -228,6 +228,7 @@ final class SingleClientBootstrap {
                         var view=session.view();
                         if(view==null)return;
                         NativeRenderProbe.run(c,view);
+                        NativeClientLevelProbe.run(c,session.nativeSeed(),guest);
                         firstSequence=view.sequence();liveSince=System.nanoTime();next(5,45);
                     }
                     case 5 -> {
@@ -241,7 +242,7 @@ final class SingleClientBootstrap {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

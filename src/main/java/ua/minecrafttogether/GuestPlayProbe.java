@@ -25,6 +25,8 @@ final class GuestPlayProbe {
     private volatile boolean failed;
     private RegistryAccess registries;
     private GuestChunkWorld world;
+    private ClientboundLoginPacket nativeLogin;
+    private boolean nativeSeedCaptured;
     private GuestTerrainPreview.Capture capture;
     @FunctionalInterface interface AdmissionCheck { boolean verify(int entityId) throws Exception; }
     private final GuestLiveSession live;
@@ -58,6 +60,7 @@ final class GuestPlayProbe {
             for(var p:bundle.subPackets())if(++count>512||!handle(p,depth+1))return false;
         }else if(packet instanceof ClientboundLoginPacket p){
             if(!state.login(p.playerId(),p.commonPlayerSpawnInfo().dimension().identifier().toString()))return false;
+            nativeLogin=p;
             var dimension=p.commonPlayerSpawnInfo().dimensionType().value();
             world=new GuestChunkWorld(registries,dimension.minY(),dimension.height());
             return true;
@@ -71,7 +74,12 @@ final class GuestPlayProbe {
         }else if(packet instanceof ClientboundSetPlayerInventoryPacket p){
             return state.inventory(p.slot(),p.contents());
         }else if(packet instanceof ClientboundLevelChunkWithLightPacket p){
-            return world!=null&&world.load(p)&&state.chunk(p.getX(),p.getZ());
+            if(world==null||!world.load(p)||!state.chunk(p.getX(),p.getZ()))return false;
+            if(!nativeSeedCaptured&&nativeLogin!=null){
+                var seed=GuestNativeSeed.from(nativeLogin,p,world);
+                if(seed!=null){live.nativeSeed(seed);nativeSeedCaptured=true;}
+            }
+            return true;
         }else if(packet instanceof ClientboundForgetLevelChunkPacket p){
             state.forget(p.pos().x(),p.pos().z());
             if(world!=null)world.forget(p.pos().x(),p.pos().z());

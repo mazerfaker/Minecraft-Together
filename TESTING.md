@@ -144,3 +144,6 @@ On single-client push, `Minecraft integrated runtime smoke` launches one actual 
 
 ### sc.dev.10.1 launcher correction
 Runtime run 46143513252 stopped at Gradle task creation because Java 8 was missing. Install Java 8 for the launcher task and Java 25 as default in CI. Both Java versions are checked before the game launch. Existing runtime PASS gate remains mandatory.
+
+## sc.dev.11
+Mandatory integrated smoke additionally creates native guest ClientLevel/LevelRenderer and imports one real P2 chunk, compares a sample block with decoded cache, locally mutates native guest section and verifies host sample unchanged, drops guest chunk, checks host references. Requires explicit log and PASS. No native terrain drawing. Prior dev.10.1 runtime passed on Mesa llvmpipe; no physical GPU performance result.

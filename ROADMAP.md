@@ -26,3 +26,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.9 Windows CI passed 1853 assertions; actual runtime not confirmed.
 - sc.dev.10 native camera/target resource probe + real integrated client smoke workflow. Before further native renderer work, require actual runtime evidence; native ClientLevel/terrain draws and split compositor remain unfinished. Runtime and Windows CI pending.
+
+- sc.dev.10.1 verified actual local admission, 12+ seconds, native GPU resource isolation and cleanup; 1853 assertions passed.
+- sc.dev.11 isolated native ClientLevel/LevelRenderer construction and real chunk import/mutation gate, CI pending. Next: continuous native chunk/lighting bridge, actual offscreen vanilla terrain draw, compositor; independent controls and HUD still outstanding.

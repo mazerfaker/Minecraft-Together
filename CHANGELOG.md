@@ -59,3 +59,8 @@
 ## v0.3.0-sc.dev.10.1 — Runtime launcher toolchain hotfix
 - Install both Temurin JDK 8 and 25 in Linux runtime workflow. ForgeGradle SlimeLauncherExec requires Java 8; Minecraft compile/runtime target remains 25. Verify installed toolchains before launching; mask smoke token.
 - dev.10 Windows build passed 1853 assertions; runtime failed before launch, no in-game proof. Hotfix CI pending.
+
+## v0.3.0-sc.dev.11 — Native ClientLevel initialization
+- Verified previous runtime gate (real guest join/leave and GPU probe, 12+ seconds).
+- Owned guest chunk handoff, native ClientLevel and LevelRenderer initialization in CI, separate buffers and state, compare block and test guest-only mutation, unload.
+- No native render pass or continuous native world yet; build/runtime pending.
