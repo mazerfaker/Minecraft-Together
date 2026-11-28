@@ -147,3 +147,6 @@ Runtime run 46143513252 stopped at Gradle task creation because Java 8 was missi
 
 ## sc.dev.11
 Mandatory integrated smoke additionally creates native guest ClientLevel/LevelRenderer and imports one real P2 chunk, compares a sample block with decoded cache, locally mutates native guest section and verifies host sample unchanged, drops guest chunk, checks host references. Requires explicit log and PASS. No native terrain drawing. Prior dev.10.1 runtime passed on Mesa llvmpipe; no physical GPU performance result.
+
+## sc.dev.12
+Integrated smoke retains previous native isolation check. Requires >=4 native loaded chunks and light imports, nonzero mesh vertices from vanilla section compiler, actual server-side block mutation in disposable world delivered via guest PLAY packets to persistent native ClientLevel, >=12s live and clean guest departure. Native mesh is generated and released, not submitted to screen. Inspect explicit runtime marker and log; Windows build alone is insufficient.

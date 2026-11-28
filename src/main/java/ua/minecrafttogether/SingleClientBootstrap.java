@@ -29,6 +29,9 @@ final class SingleClientBootstrap {
     private String connectionStatus="local_connection_idle";
     private long connectionDeadline;
     private RuntimeSmoke smoke;
+    private NativeGuestWorld nativeWorld;
+    private String nativeError;
+    private void closeNative(){if(nativeWorld!=null){try{nativeWorld.close();}finally{nativeWorld=null;}}}
     private boolean smokeChecked;
     private String connectionStatus(){return connectionStatus;}
     private boolean liveReady(Minecraft c){return connectionProbe!=null&&connectionProbe.live().view()!=null&&local(c)&&!c.getSingleplayerServer().isPublished();}
@@ -57,6 +60,7 @@ final class SingleClientBootstrap {
     }
     private String status(){return probeStatus;}
     private void resetConnection(){
+        closeNative();nativeError=null;
         if(connectionProbe!=null){connectionProbe.cancel();connectionProbe=null;}
         preview=null;
         admission.reset();
@@ -157,8 +161,24 @@ final class SingleClientBootstrap {
             catch(Exception ex){return false;}
         },()->probe(c),this::status,()->probeConnection(c),this::connectionStatus,() -> liveReady(c),()->{if(liveReady(c)){var session=connectionProbe.live();c.setScreen(new GuestPreviewScreen(c.screen,session::view));}}));
     }
+    private void updateNative(Minecraft c){
+        if(!liveReady(c)){closeNative();return;}
+        var session=connectionProbe.live();var view=session.view();
+        if(view==null)return;
+        try{
+            if(nativeWorld==null||nativeWorld.session()!=session){
+                closeNative();var seed=session.nativeSeed();if(seed==null)return;
+                nativeWorld=new NativeGuestWorld(c,session,seed,guest);
+            }
+            nativeWorld.tick(view);
+        }catch(Exception|LinkageError ex){
+            nativeError=ex.toString();
+            org.slf4j.LoggerFactory.getLogger("Minecraft Together").error("[MCT-SC] Native terrain bridge failed",ex);
+            closeNative();connectionProbe.stop();
+        }
+    }
     private void tick(Minecraft c){
-        bindWorld(c);pollConnection(c);
+        bindWorld(c);pollConnection(c);updateNative(c);
         if(!smokeChecked){smokeChecked=true;smoke=createSmoke(c);}
         if(smoke!=null){smoke.tick(c);return;}
         if(seat.phase()==LocalSeatLifecycle.Phase.CHECKING&&System.nanoTime()>=deadline){seat.reset();seat.bind(worldToken,guest);probeStatus="local_probe_timeout";diagnosticView=null;resetConnection();}
@@ -178,6 +198,10 @@ final class SingleClientBootstrap {
         private int stage;
         private long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(180);
         private long liveSince,firstSequence;
+        private int deltaBaseline;
+        private net.minecraft.core.BlockPos changed;
+        private net.minecraft.world.level.block.state.BlockState expectedChange;
+        private java.util.concurrent.CompletableFuture<Boolean> serverChange;
         private boolean finished;
         private void next(int value,int seconds){stage=value;deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(seconds);}
         private void fail(Minecraft c,String detail){
@@ -189,6 +213,7 @@ final class SingleClientBootstrap {
         void tick(Minecraft c){
             if(finished)return;
             try{
+                if(nativeError!=null){fail(c,nativeError);return;}
                 if(System.nanoTime()>=deadline){fail(c,"timeout; "+probeStatus+" / "+connectionStatus);return;}
                 switch(stage){
                     case 0 -> {
@@ -234,7 +259,22 @@ final class SingleClientBootstrap {
                     case 5 -> {
                         if(!liveReady(c)){fail(c,connectionStatus);return;}
                         var view=connectionProbe.live().view();
-                        if(view!=null&&System.nanoTime()-liveSince>=java.util.concurrent.TimeUnit.SECONDS.toNanos(12)&&view.sequence()>=firstSequence+3){
+                        if(view==null||nativeWorld==null||nativeWorld.loadedCount()<4||nativeWorld.lightUpdates()<4)return;
+                        if(changed==null){
+                            int vertices=nativeWorld.compileTerrain();
+                            if(vertices<=0){fail(c,"No native mesh vertices");return;}
+                            changed=nativeWorld.testSample();
+                            if(changed==null){fail(c,"No native sample");return;}
+                            expectedChange=nativeWorld.blockAt(changed).is(net.minecraft.world.level.block.Blocks.STONE)?net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState():net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+                            deltaBaseline=nativeWorld.blockUpdates();
+                            var server=c.getSingleplayerServer();var key=c.level.dimension();
+                            serverChange=new java.util.concurrent.CompletableFuture<>();
+                            server.execute(()->{try{serverChange.complete(server.getLevel(key).setBlockAndUpdate(changed,expectedChange));}catch(Exception e){serverChange.completeExceptionally(e);}});
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native terrain mesh: {} vertices, {} imported chunks, {} light updates",vertices,nativeWorld.imports(),nativeWorld.lightUpdates());
+                        }
+                        if(serverChange.isDone()&&!serverChange.join()){fail(c,"Server block change rejected");return;}
+                        if(serverChange.isDone()&&nativeWorld.blockUpdates()>deltaBaseline&&nativeWorld.blockAt(changed).equals(expectedChange)&&System.nanoTime()-liveSince>=java.util.concurrent.TimeUnit.SECONDS.toNanos(12)&&view.sequence()>=firstSequence+3){
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real server block delta reached persistent native guest world");
                             connectionProbe.stop();next(6,30);
                         }
                     }
@@ -242,7 +282,7 @@ final class SingleClientBootstrap {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native ClientLevel chunk isolation, native terrain mesh and server block delta, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

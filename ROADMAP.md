@@ -29,3 +29,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.10.1 verified actual local admission, 12+ seconds, native GPU resource isolation and cleanup; 1853 assertions passed.
 - sc.dev.11 isolated native ClientLevel/LevelRenderer construction and real chunk import/mutation gate, CI pending. Next: continuous native chunk/lighting bridge, actual offscreen vanilla terrain draw, compositor; independent controls and HUD still outstanding.
+
+- sc.dev.11 verified Windows build 1853 checks and native one-chunk isolation in real game.
+- sc.dev.12 persistent native chunk/light/delta bridge and real vanilla mesh generation gate; build/runtime pending. Next: actual native draw, then split compositor. No full second view yet.

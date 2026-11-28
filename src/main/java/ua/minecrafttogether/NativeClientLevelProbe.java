@@ -19,7 +19,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 /** CI-only detached vanilla ClientLevel. No handleLogin, no host state swap, no new network connection. */
 final class NativeClientLevelProbe {
-    private static CommonListenerCookie cookie(Minecraft c,GameProfile profile)throws Exception{
+    static CommonListenerCookie cookie(Minecraft c,GameProfile profile)throws Exception{
         var type=CommonListenerCookie.class;
         var parts=type.getRecordComponents();
         var types=new Class<?>[parts.length];var args=new Object[parts.length];

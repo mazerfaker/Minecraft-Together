@@ -75,20 +75,25 @@ final class GuestPlayProbe {
             return state.inventory(p.slot(),p.contents());
         }else if(packet instanceof ClientboundLevelChunkWithLightPacket p){
             if(world==null||!world.load(p)||!state.chunk(p.getX(),p.getZ()))return false;
-            if(!nativeSeedCaptured&&nativeLogin!=null){
-                var seed=GuestNativeSeed.from(nativeLogin,p,world);
-                if(seed!=null){live.nativeSeed(seed);nativeSeedCaptured=true;}
-            }
-            return true;
+            if(nativeLogin==null)return false;
+            var seed=GuestNativeSeed.from(nativeLogin,p,world);
+            if(seed==null)return false;
+            if(!nativeSeedCaptured){live.nativeSeed(seed);nativeSeedCaptured=true;}
+            return live.bridge().offer(new NativeTerrainBridge.Chunk(seed,NativeTerrainBridge.Light.from(p.getX(),p.getZ(),p.getLightData())));
         }else if(packet instanceof ClientboundForgetLevelChunkPacket p){
             state.forget(p.pos().x(),p.pos().z());
             if(world!=null)world.forget(p.pos().x(),p.pos().z());
+            if(!live.bridge().offer(new NativeTerrainBridge.Forget(p.pos().x(),p.pos().z())))return false;
         }else if(packet instanceof ClientboundLightUpdatePacket p){
             if(world!=null&&!world.light(p))return false;
+            if(!live.bridge().offer(NativeTerrainBridge.Light.from(p.getX(),p.getZ(),p.getLightData())))return false;
         }else if(packet instanceof ClientboundBlockUpdatePacket p){
             if(world!=null)world.block(p.getPos(),p.getBlockState());
+            if(!live.bridge().offer(new NativeTerrainBridge.Block(p.getPos(),p.getBlockState())))return false;
         }else if(packet instanceof ClientboundSectionBlocksUpdatePacket p){
-            if(world!=null)p.runUpdates(world::block);
+            var ok=new boolean[]{true};
+            p.runUpdates((pos,block)->{if(world!=null)world.block(pos,block);if(!live.bridge().offer(new NativeTerrainBridge.Block(pos,block)))ok[0]=false;});
+            if(!ok[0])return false;
         }else if(packet instanceof ClientboundAddEntityPacket p){
             if(world!=null&&!world.add(p))return false;
         }else if(packet instanceof ClientboundEntityPositionSyncPacket p){

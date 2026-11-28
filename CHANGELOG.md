@@ -64,3 +64,8 @@
 - Verified previous runtime gate (real guest join/leave and GPU probe, 12+ seconds).
 - Owned guest chunk handoff, native ClientLevel and LevelRenderer initialization in CI, separate buffers and state, compare block and test guest-only mutation, unload.
 - No native render pass or continuous native world yet; build/runtime pending.
+
+## v0.3.0-sc.dev.12 — Native terrain streaming and mesh foundation
+- Persistent native ClientLevel on client thread; bounded ordered chunk/forget/block/light bridge and private lighting application.
+- Mandatory real vanilla SectionCompiler geometry and server delta runtime test.
+- sc.dev.11 actual native isolation confirmed; dev.12 tests pending. No native draw or compositor yet.

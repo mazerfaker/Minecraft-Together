@@ -1,0 +1,154 @@
+package ua.minecrafttogether;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import io.netty.buffer.Unpooled;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.*;
+import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.chunk.*;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.state.GameRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.network.Connection;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.chunk.DataLayer;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** Client-thread owned, persistent native terrain context. No global renderer substitution. */
+final class NativeGuestWorld implements AutoCloseable {
+    private final Minecraft client;
+    private final GuestLiveSession session;
+    private final ClientLevel level;
+    private final LevelRenderer renderer;
+    private final FeatureRenderDispatcher features;
+    private final Set<ChunkPos> loaded=new HashSet<>();
+    private int imports,blockUpdates,lightUpdates,centerX=Integer.MIN_VALUE,centerZ=Integer.MIN_VALUE;
+    private boolean closed;
+    NativeGuestWorld(Minecraft c,GuestLiveSession session,GuestNativeSeed seed,LocalGuestProfile profile)throws Exception{
+        if(!c.isSameThread())throw new IllegalStateException("Wrong thread");
+        client=c;this.session=session;
+        var spawn=seed.login().commonPlayerSpawnInfo();
+        var listener=new ClientPacketListener(c,new Connection(PacketFlow.CLIENTBOUND),NativeClientLevelProbe.cookie(c,new GameProfile(profile.localId(),profile.name())));
+        var buffers=new RenderBuffers(1);var state=new GameRenderState();
+        features=new FeatureRenderDispatcher(new SubmitNodeStorage(),c.getModelManager(),buffers.bufferSource(),c.getAtlasManager(),buffers.outlineBufferSource(),buffers.crumblingBufferSource(),c.font,state);
+        LevelRenderer created=null;
+        try{
+            created=new LevelRenderer(c,c.getEntityRenderDispatcher(),c.getBlockEntityRenderDispatcher(),buffers,state,features);
+            level=new ClientLevel(listener,new ClientLevel.ClientLevelData(Difficulty.NORMAL,seed.login().hardcore(),spawn.isFlat()),spawn.dimension(),spawn.dimensionType(),4,4,created,spawn.isDebug(),spawn.seed(),spawn.seaLevel());
+            renderer=created;
+        }catch(RuntimeException|Error ex){if(created!=null)created.close();features.close();throw ex;}
+        if(level==c.level||level.getChunkSource()==c.level.getChunkSource()){close();throw new IllegalStateException("Aliased native world");}
+    }
+    GuestLiveSession session(){return session;}
+    int imports(){return imports;}
+    int blockUpdates(){return blockUpdates;}
+    int lightUpdates(){return lightUpdates;}
+    int loadedCount(){return level.getChunkSource().getLoadedChunksCount();}
+    BlockState blockAt(BlockPos p){return level.getBlockState(p);}
+    private boolean loaded(ChunkPos pos){return level.getChunkSource().getChunk(pos.x(),pos.z(),ChunkStatus.FULL,false)!=null;}
+    void tick(GuestLiveSession.View view){
+        if(closed||!client.isSameThread()||view==null)throw new IllegalStateException("Native tick unavailable");
+        var cache=level.getChunkSource();
+        var pos=view.state().pose().position();
+        int x=((int)Math.floor(pos.x))>>4,z=((int)Math.floor(pos.z))>>4;
+        if(x!=centerX||z!=centerZ){
+            centerX=x;centerZ=z;cache.updateViewCenter(x,z);
+            for(var it=loaded.iterator();it.hasNext();){var p=it.next();if(Math.abs((long)p.x()-x)>5||Math.abs((long)p.z()-z)>5){cache.drop(p);it.remove();}}
+        }
+        int chunks=0;
+        for(int i=0;i<256&&chunks<6;i++){
+            var event=session.bridge().poll();if(event==null)break;
+            if(event instanceof NativeTerrainBridge.Chunk c){
+                chunks++;
+                var seed=c.seed();var p=new ChunkPos(seed.x(),seed.z());
+                if(Math.abs((long)p.x()-centerX)>5||Math.abs((long)p.z()-centerZ)>5)continue;
+                var buf=new FriendlyByteBuf(Unpooled.wrappedBuffer(seed.sections()));
+                try{
+                    var chunk=cache.replaceWithPacketData(p.x(),p.z(),buf,seed.heightmaps(),output->{});
+                    if(chunk==null||buf.isReadable())throw new IllegalStateException("Guest native chunk decode");
+                    if(!level.getBlockState(seed.sample()).equals(seed.expected()))throw new IllegalStateException("Guest native block mismatch");
+                    loaded.add(p);imports++;
+                    var engine=cache.getLightEngine();
+                    for(int n=0;n<chunk.getSectionsCount();n++)engine.updateSectionStatus(SectionPos.of(p.x(),level.getMinSectionY()+n,p.z()),chunk.getSection(n).hasOnlyAir());
+                    light(c.light());
+                }finally{buf.release();}
+            }else if(event instanceof NativeTerrainBridge.Forget drop){
+                var p=new ChunkPos(drop.x(),drop.z());cache.drop(p);loaded.remove(p);
+            }else if(event instanceof NativeTerrainBridge.Block b){
+                var p=b.pos();var chunk=cache.getChunk(p.getX()>>4,p.getZ()>>4,ChunkStatus.FULL,false);
+                if(chunk!=null&&!level.isOutsideBuildHeight(p)){
+                    int section=level.getSectionIndex(p.getY());
+                    var s=chunk.getSection(section);
+                    boolean wasEmpty=s.hasOnlyAir();
+                    s.setBlockState(p.getX()&15,p.getY()&15,p.getZ()&15,b.state());
+                    if(wasEmpty!=s.hasOnlyAir())cache.getLightEngine().updateSectionStatus(SectionPos.of(p),s.hasOnlyAir());
+                    blockUpdates++;
+                }
+            }else if(event instanceof NativeTerrainBridge.Light l){light(l);}
+        }
+        cache.getLightEngine().runLightUpdates();
+    }
+    private void light(NativeTerrainBridge.Light l){
+        var p=new ChunkPos(l.x(),l.z());if(!loaded(p))return;
+        var engine=level.getChunkSource().getLightEngine();
+        layers(l,LightLayer.SKY,l.sky(),l.emptySky(),l.skyData());
+        layers(l,LightLayer.BLOCK,l.block(),l.emptyBlock(),l.blockData());
+        engine.setLightEnabled(p,true);lightUpdates++;
+    }
+    private void layers(NativeTerrainBridge.Light l,LightLayer layer,BitSet data,BitSet empty,List<byte[]> bytes){
+        var engine=level.getChunkSource().getLightEngine();int n=0;
+        if(data.intersects(empty)||data.cardinality()!=bytes.size()||Math.max(data.length(),empty.length())>engine.getLightSectionCount())throw new IllegalStateException("Invalid native lighting");
+        for(int i=0;i<engine.getLightSectionCount();i++){
+            if(data.get(i)||empty.get(i))engine.queueSectionData(layer,SectionPos.of(l.x(),engine.getMinLightSection()+i,l.z()),data.get(i)?new DataLayer(bytes.get(n++).clone()):new DataLayer());
+        }
+    }
+    /** Use vanilla model/region/section compiler; require actual nonempty mesh and release native buffers. */
+    int compileTerrain(){
+        if(closed||!client.isSameThread())throw new IllegalStateException("Native mesh unavailable");
+        var model=client.getModelManager();
+        var compiler=new SectionCompiler(true,true,model.getBlockStateModelSet(),model.getFluidStateModelSet(),client.getBlockColors(),client.getBlockEntityRenderDispatcher());
+        var ordered=new ArrayList<>(loaded);
+        ordered.sort(Comparator.comparingLong(p->Math.abs((long)p.x()-centerX)+Math.abs((long)p.z()-centerZ)));
+        try(var pack=new SectionBufferBuilderPack()){
+            for(var p:ordered){
+                var chunk=level.getChunkSource().getChunk(p.x(),p.z(),ChunkStatus.FULL,false);
+                if(chunk==null)continue;
+                // Start with highest occupied section; do not compile entire world in a single tick.
+                for(int i=chunk.getSectionsCount()-1;i>=0;i--){
+                    if(chunk.getSection(i).hasOnlyAir())continue;
+                    var section=SectionPos.of(p.x(),level.getMinSectionY()+i,p.z());
+                    var region=new RenderRegionCache().createRegion(level,section.asLong());
+                    if(region==null)continue;
+                    var results=compiler.compile(section,region,VertexSorting.DISTANCE_TO_ORIGIN,pack);
+                    try{
+                        int vertices=results.renderedLayers.values().stream().mapToInt(m->m.drawState().vertexCount()).sum();
+                        if(vertices>0)return vertices;
+                    }finally{results.release();pack.clearAll();}
+                    break;
+                }
+            }
+        }
+        return 0;
+    }
+    BlockPos testSample(){
+        if(loaded.isEmpty())return null;
+        var p=loaded.stream().min(Comparator.comparingLong(v->Math.abs((long)v.x()-centerX)+Math.abs((long)v.z()-centerZ))).orElseThrow();
+        return new BlockPos(p.x()*16+8,level.getMinY()+3,p.z()*16+8);
+    }
+    @Override public void close(){
+        if(closed)return;closed=true;
+        try{
+            for(var p:loaded)level.getChunkSource().drop(p);
+            loaded.clear();
+            net.minecraftforge.event.ForgeEventFactory.onLevelUnload(level);
+        }finally{try{renderer.close();}finally{features.close();}}
+    }
+}
