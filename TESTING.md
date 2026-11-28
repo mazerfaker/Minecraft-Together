@@ -132,3 +132,6 @@ GuestPlayStateTest validates actual position packet relative/absolute calculatio
 
 ## sc.dev.7
 GuestWorldCacheTest verifies independent LRU caches, replacement/forget/clear, negative and boundary section indices, nibble decoding, copy isolation, empty and invalid light masks. Real probe requires disposable closed world, then save P2, context test, admission/chunk test. Check [MCT-SC] P2 decoded terrain log, actual admission/removal and unchanged host. Tests do not run actual Minecraft, decode a real saved chunk or render it. Full world sync and sustained session remain pending.
+
+## sc.dev.8
+GuestTerrainPreviewTest verifies wall/floor ray direction, yaw/pitch, sky vs unknown, immutable pixel ownership, two aspect targets and geometry, oversized frame rejection. Real disposable-world test: save P2, context probe, admission/chunk probe, then open preview. Inspect that P2 view contains actual terrain colors; switch layouts, return to menu, verify P1 remains connected. This is a static diagnostic overlay, not native split rendering. No runtime test in CI.

@@ -25,6 +25,8 @@ final class GuestPlayProbe {
     private volatile boolean failed;
     private RegistryAccess registries;
     private GuestChunkWorld world;
+    private GuestTerrainPreview.Capture capture;
+    GuestTerrainPreview.Capture capture(){return capture;}
     GuestPlayProbe(Connection guest,BooleanSupplier valid){this.guest=guest;this.valid=valid;}
     private boolean active(){return !failed&&valid.getAsBoolean()&&guest.isMemoryConnection()&&guest.isConnected();}
     private Object dispatch(Object proxy,Method method,Object[] args)throws Throwable{
@@ -112,6 +114,8 @@ final class GuestPlayProbe {
                 var p=queue.poll(50,TimeUnit.MILLISECONDS);
                 if(p!=null&&!handle(p,0))return null;
                 if(state.ready()&&active()&&world!=null&&world.hasTerrainAt(state.snapshot().pose().position())){
+                    var pose=state.snapshot().pose();var pos=pose.position();
+                    capture=GuestTerrainPreview.capture(world::previewColor,pos.x,pos.y+1.62,pos.z,pose.yRot(),pose.xRot());
                     var stats=world.stats();
                     org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 decoded terrain: chunks={}, sections={}, entities={}, blockUpdates={}, lightUpdates={}",stats.chunks(),stats.sections(),stats.entities(),stats.blockUpdates(),stats.lightUpdates());
                     return state.snapshot();

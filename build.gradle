@@ -117,3 +117,11 @@ tasks.register('guestWorldCacheTest', JavaExec) {
 }
 check.dependsOn guestWorldCacheTest
 tasks.named('test', Test) { dependsOn tasks.named('guestWorldCacheTest') }
+
+tasks.register('guestTerrainPreviewTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ua.minecrafttogether.GuestTerrainPreviewTest'
+}
+check.dependsOn guestTerrainPreviewTest
+tasks.named('test', Test) { dependsOn tasks.named('guestTerrainPreviewTest') }

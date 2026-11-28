@@ -25,6 +25,8 @@ final class LocalConnectionProbe {
     private final CompletableFuture<Result> result=new CompletableFuture<>();
     private volatile boolean cancelled;
     private volatile Connection guest;
+    private volatile GuestTerrainPreview.Capture capture;
+    GuestTerrainPreview.Capture capture(){return capture;}
     LocalConnectionProbe(IntegratedServer server,Connection host,UUID hostId,LocalEndpointPolicy.Target target,LocalGuestProfile profile,boolean testPlay){
         this.server=server;this.host=host;this.hostId=hostId;this.target=target;this.profile=profile;this.testPlay=testPlay;
     }
@@ -104,7 +106,7 @@ final class LocalConnectionProbe {
             Thread.sleep(50);after=observe(peer);
         }
         if(!after.hostOK()||after.guestSeen()||!hostEndpointStillValid())return Result.CLOSE_NOT_CONFIRMED;
-        if(admitted)org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real guest admission observed; separate inventory; guest removed; host retained");
+        if(admitted&&!cancelled){capture=protocol.capture();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real guest admission observed; separate inventory; guest removed; host retained; terrain preview captured");}
         return switch(stage){
             case SERVER_READY -> Result.CONFIGURATION_READY;
             case PLAY_OBSERVED -> admitted?Result.PLAY_VERIFIED:Result.PLAY_INCOMPLETE;

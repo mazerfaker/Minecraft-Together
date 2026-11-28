@@ -39,3 +39,8 @@
 - Decode real chunk sections into private bounded cache; separate sky/block lighting, block/section changes and basic entity add/absolute sync/remove.
 - Require terrain at P2 pose for diagnostic success. Cache cleanup; new index/light fixtures.
 - dev.6 CI confirmed; dev.7 CI/runtime pending. No full ClientLevel or gameplay.
+
+## v0.3.0-sc.dev.8 — Diagnostic terrain camera
+- Bounded CPU perspective snapshot from actual decoded guest block data, separate yaw/pitch and approximate eye height.
+- Static read-only overlay with horizontal/vertical placement; only available after admission and removal verified. No global renderer swaps.
+- Camera/geometry tests; dev.7 CI confirmed. dev.8 CI and in-game preview pending; native ClientLevel and split rendering not implemented.

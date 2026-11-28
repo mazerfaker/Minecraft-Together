@@ -17,3 +17,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.6: CI passed 1806 checks, real admission not confirmed.
 - sc.dev.7: decoded terrain and lighting cache, block and basic entity updates; CI/runtime pending. Independent renderable ClientLevel, full entity synchronization, inventory and sustained session remain open. Next: runtime evidence before renderer.
+
+- sc.dev.7 CI passed 1828 checks; actual Minecraft probe pending.
+- sc.dev.8 diagnostic P2 terrain camera preview, layout toggle, immutable capture; CI/runtime pending. Full separate ClientLevel, native render targets, viewport composition and sustained playable guest remain outstanding. No claim of split screen gameplay.

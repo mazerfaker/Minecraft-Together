@@ -17,3 +17,6 @@ GuestPlayProbe installs a separate packet listener using the vanilla PLAY protoc
 
 ## sc.dev.7
 GuestChunkWorld worker-owned 64-chunk LRU stores actual decoded block/biome sections and separate light nibble arrays. Reads packet's dimension height and palette factory; rejects oversized, malformed or trailing chunk section payload. Loaded chunks accept block and section updates; unloaded deltas ignored. Entity table bounded to 2048 with add/absolute sync/remove. GuestPlayProbe success now requires decoded terrain at current guest pose. Cache released at end of short diagnostic; no live ClientLevel, mesh or P1 mutations.
+
+## sc.dev.8
+GuestTerrainPreview performs bounded DDA sampling of the private decoded GuestChunkWorld on the worker thread, exports two immutable small pixel buffers. Capture survives only successful server admission and cleanup; client-thread state resets on world/profile/test changes. GuestPreviewScreen draws an explicit static diagnostic overlay via GuiGraphicsExtractor and ViewportManager. No textures, lighting pass, native LevelRenderer or P1 viewport resizing. No singleton swaps or GPU resource changes.

@@ -71,6 +71,15 @@ final class GuestChunkWorld {
         var section=section(p);
         return section==null?null:section.getBlockState(p.getX()&15,p.getY()&15,p.getZ()&15);
     }
+    int previewColor(int x,int y,int z){
+        var p=new BlockPos(x,y,z);
+        var state=blockAt(p);
+        if(state==null)return GuestTerrainPreview.UNKNOWN;
+        if(state.isAir())return GuestTerrainPreview.AIR;
+        var color=state.getMapColor(net.minecraft.world.level.EmptyBlockGetter.INSTANCE,p);
+        if(color==net.minecraft.world.level.material.MapColor.NONE)return 0x777777;
+        return color.col;
+    }
     boolean hasTerrainAt(Vec3 p){return blockAt(BlockPos.containing(p))!=null;}
     boolean add(ClientboundAddEntityPacket p){
         if(p.getId()<0||(!entities.containsKey(p.getId())&&entities.size()>=MAX_ENTITIES))return false;

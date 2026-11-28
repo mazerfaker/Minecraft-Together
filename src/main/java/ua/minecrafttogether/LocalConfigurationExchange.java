@@ -29,6 +29,8 @@ final class LocalConfigurationExchange {
     private final boolean testPlay;
     private UUID acceptedId;
     private GuestPlayState.Snapshot playSnapshot;
+    private GuestTerrainPreview.Capture capture;
+    GuestTerrainPreview.Capture capture(){return capture;}
     UUID acceptedId(){return acceptedId;}
     GuestPlayState.Snapshot playSnapshot(){return playSnapshot;}
     private final LocalConfigurationState state=new LocalConfigurationState();
@@ -85,7 +87,8 @@ final class LocalConfigurationExchange {
                 if(!testPlay)return Result.SERVER_READY;
                 if(!accepting())return Result.CANCELLED;
                 // Explicit diagnostic only; vanilla performs the actual admission.
-                playSnapshot=new GuestPlayProbe(guest,valid).run(registries);
+                var play=new GuestPlayProbe(guest,valid);
+                playSnapshot=play.run(registries);capture=play.capture();
                 return playSnapshot==null?Result.PLAY_INCOMPLETE:Result.PLAY_OBSERVED;
             }else if(packet instanceof ClientboundUpdateTagsPacket||packet instanceof ClientboundServerLinksPacket
                 ||packet instanceof ClientboundCustomReportDetailsPacket||packet instanceof ClientboundResetChatPacket){

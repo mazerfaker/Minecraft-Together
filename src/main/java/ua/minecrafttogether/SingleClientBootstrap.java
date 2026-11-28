@@ -25,6 +25,7 @@ final class SingleClientBootstrap {
     private LocalPlayerContext.View diagnosticView;
     private final AdmissionGate admission=new AdmissionGate();
     private LocalConnectionProbe connectionProbe;
+    private GuestTerrainPreview.Capture preview;
     private String connectionStatus="local_connection_idle";
     private long connectionDeadline;
     private String connectionStatus(){return connectionStatus;}
@@ -54,6 +55,7 @@ final class SingleClientBootstrap {
     private String status(){return probeStatus;}
     private void resetConnection(){
         if(connectionProbe!=null){connectionProbe.cancel();connectionProbe=null;}
+        preview=null;
         admission.reset();
         if(guest!=null&&worldToken!=null)admission.verify(AdmissionGate.Step.PROFILE);
         connectionStatus="local_connection_idle";
@@ -71,6 +73,7 @@ final class SingleClientBootstrap {
         try{
             if(primary.channel()==null)throw new IllegalArgumentException();
             var target=LocalEndpointPolicy.target(worldToken,guest.localId(),!server.isPublished(),primary.isMemoryConnection(),primary.channel().remoteAddress(),primary.channel().localAddress());
+            preview=null;
             connectionProbe=new LocalConnectionProbe(server,primary,c.player.getUUID(),target,guest,true);
             connectionStatus="local_connection_checking";
             connectionDeadline=System.nanoTime()+35_000_000_000L;
@@ -91,6 +94,7 @@ final class SingleClientBootstrap {
             admission.verify(AdmissionGate.Step.MEMORY_CONNECTION);
             admission.verify(AdmissionGate.Step.LOGIN_CONFIGURATION);
             admission.verify(AdmissionGate.Step.PLAY_PACKET_ROUTER);
+            preview=probe.capture();
             connectionStatus="local_play_verified";
         }else if(result==LocalConnectionProbe.Result.CONFIGURATION_READY){
             admission.verify(AdmissionGate.Step.MEMORY_CONNECTION);
@@ -146,7 +150,7 @@ final class SingleClientBootstrap {
         c.setScreen(new LocalGuestScreen(c.screen,guest==null?"Player2":guest.name(),host,value->{
             try{var next=LocalGuestProfile.select(value,host,guest);next.save(file);guest=next;seat.reset();bindWorld(c);resetConnection();probeStatus="local_probe_idle";diagnosticView=null;return true;}
             catch(Exception ex){return false;}
-        },()->probe(c),this::status,()->probeConnection(c),this::connectionStatus));
+        },()->probe(c),this::status,()->probeConnection(c),this::connectionStatus,()->preview!=null&&local(c)&&!c.getSingleplayerServer().isPublished(),()->{if(preview!=null&&local(c)&&!c.getSingleplayerServer().isPublished())c.setScreen(new GuestPreviewScreen(c.screen,preview));}));
     }
     private void tick(Minecraft c){
         bindWorld(c);pollConnection(c);
