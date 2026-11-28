@@ -123,3 +123,6 @@ Forge warning from user screenshot on alpha.1: failed to load a valid ResourcePa
 
 ## sc.dev.4
 Mandatory LocalEndpointTest rejects non-local/duplicate endpoints, host changes, skipped admission prerequisites; LocalChannelTest uses two independent Netty LocalChannels, codec payload round trip and guest close with host active. In real closed disposable world: save P2, run existing context test, then Test P2 memory connection; expect separate connection observed and closed, unchanged P1, no P2 entity. Verify invalidation on world exit, profile changes and LAN publication. Do not use important saves before runtime test. No second Minecraft or external network. CI fixture is not a real integrated server test.
+
+## sc.dev.5
+LocalConfigurationTest covers profile validation, server-supplied local identity, ordered known-pack/registry/features state, reject overflow/duplicate/early ready, no registration, real Hello/known-pack codecs. In a disposable closed world run context test then login/configuration test, inspect [MCT-SC] logs for server ready or explicit reject/unsupported/timeout. Verify host remains connected and guest not registered; no second process. CI does not start integrated Minecraft world. Unsupported Forge/mod payloads and independent PLAY routing remain blockers.

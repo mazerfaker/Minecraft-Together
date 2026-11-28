@@ -105,7 +105,7 @@
   "minecraft_together.local_probe_failed": "Помилка тесту. Див. latest.log.",
   "minecraft_together.local_probe_timeout": "Час очікування тесту вичерпано.",
   "minecraft_together.local_probe_transport_failed": "Помилка локального обміну пакетами.",
-  "minecraft_together.local_connection_button": "Тест внутрішнього з'єднання P2",
+  "minecraft_together.local_connection_button": "Тест входу й конфігурації P2",
   "minecraft_together.local_connection_idle": "З'єднання не перевірено.",
   "minecraft_together.local_connection_require_context": "Спочатку пройди тест контексту P2.",
   "minecraft_together.local_connection_checking": "Перевіряємо локальний канал...",
@@ -114,5 +114,9 @@
   "minecraft_together.local_connection_cancelled": "Тест з'єднання скасовано.",
   "minecraft_together.local_connection_not_seen": "Сервер не підтвердив другий канал.",
   "minecraft_together.local_connection_close_failed": "Не підтверджено очищення каналу.",
-  "minecraft_together.local_connection_failed": "Помилка внутрішнього з'єднання."
+  "minecraft_together.local_connection_failed": "Помилка внутрішнього з'єднання.",
+  "minecraft_together.local_configuration_ready": "Конфігурація готова; P2 ще не у світі.",
+  "minecraft_together.local_configuration_rejected": "Сервер відхилив локальний профіль або протокол.",
+  "minecraft_together.local_configuration_unsupported": "Непідтриманий пакет конфігурації P2.",
+  "minecraft_together.local_configuration_timeout": "Час очікування конфігурації вичерпано."
 }

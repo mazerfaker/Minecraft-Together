@@ -71,9 +71,9 @@ final class SingleClientBootstrap {
         try{
             if(primary.channel()==null)throw new IllegalArgumentException();
             var target=LocalEndpointPolicy.target(worldToken,guest.localId(),!server.isPublished(),primary.isMemoryConnection(),primary.channel().remoteAddress(),primary.channel().localAddress());
-            connectionProbe=new LocalConnectionProbe(server,primary,c.player.getUUID(),target);
+            connectionProbe=new LocalConnectionProbe(server,primary,c.player.getUUID(),target,guest);
             connectionStatus="local_connection_checking";
-            connectionDeadline=System.nanoTime()+12_000_000_000L;
+            connectionDeadline=System.nanoTime()+20_000_000_000L;
             connectionProbe.start();
         }catch(RuntimeException ex){connectionProbe=null;connectionStatus="local_connection_invalid";}
     }
@@ -86,12 +86,16 @@ final class SingleClientBootstrap {
         if(!probe.result().isDone())return;
         connectionProbe=null;
         var result=probe.result().getNow(LocalConnectionProbe.Result.FAILED);
-        if(result==LocalConnectionProbe.Result.VERIFIED){
+        if(result==LocalConnectionProbe.Result.CONFIGURATION_READY){
             admission.verify(AdmissionGate.Step.MEMORY_CONNECTION);
-            connectionStatus="local_connection_verified";
-            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Separate vanilla memory connection observed and closed; host unchanged; no player admitted");
+            admission.verify(AdmissionGate.Step.LOGIN_CONFIGURATION);
+            connectionStatus="local_configuration_ready";
+            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest login/configuration reached server ready and closed; host unchanged; no player admitted");
         }else connectionStatus=switch(result){
             case HOST_CHANGED,INVALID_ENDPOINT -> "local_connection_invalid";
+            case CONFIGURATION_REJECTED -> "local_configuration_rejected";
+            case CONFIGURATION_UNSUPPORTED -> "local_configuration_unsupported";
+            case CONFIGURATION_TIMEOUT -> "local_configuration_timeout";
             case CANCELLED -> "local_connection_cancelled";
             case PEER_NOT_SEEN -> "local_connection_not_seen";
             case CLOSE_NOT_CONFIRMED -> "local_connection_close_failed";

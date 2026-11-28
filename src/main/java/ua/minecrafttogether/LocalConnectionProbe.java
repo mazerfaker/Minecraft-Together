@@ -9,21 +9,23 @@ import net.minecraft.client.server.IntegratedServer;
 
 /**
  * Opens a real vanilla memory connection to the existing integrated server.
- * No handshake/login packet is sent. No new player, port, server or process is created.
+ * Runs guest login/configuration up to server ready; never sends final configuration ACK.
+ * No new player, port, server or process is created.
  * All server list inspection is scheduled on the owning server thread.
  */
 final class LocalConnectionProbe {
-    enum Result { VERIFIED, INVALID_ENDPOINT, HOST_CHANGED, PEER_NOT_SEEN, CLOSE_NOT_CONFIRMED, FAILED, CANCELLED }
+    enum Result { VERIFIED, CONFIGURATION_READY, CONFIGURATION_REJECTED, CONFIGURATION_UNSUPPORTED, CONFIGURATION_TIMEOUT, INVALID_ENDPOINT, HOST_CHANGED, PEER_NOT_SEEN, CLOSE_NOT_CONFIRMED, FAILED, CANCELLED }
     private record Observation(boolean hostOK,boolean guestSeen) {}
     private final IntegratedServer server;
     private final Connection host;
     private final UUID hostId;
+    private final LocalGuestProfile profile;
     private final LocalEndpointPolicy.Target target;
     private final CompletableFuture<Result> result=new CompletableFuture<>();
     private volatile boolean cancelled;
     private volatile Connection guest;
-    LocalConnectionProbe(IntegratedServer server,Connection host,UUID hostId,LocalEndpointPolicy.Target target){
-        this.server=server;this.host=host;this.hostId=hostId;this.target=target;
+    LocalConnectionProbe(IntegratedServer server,Connection host,UUID hostId,LocalEndpointPolicy.Target target,LocalGuestProfile profile){
+        this.server=server;this.host=host;this.hostId=hostId;this.target=target;this.profile=profile;
     }
     CompletableFuture<Result> result(){return result;}
     void start(){Thread.ofVirtual().name("MCT-local-connection-probe").start(this::run);}
@@ -76,9 +78,18 @@ final class LocalConnectionProbe {
         }
         if(cancelled)return Result.CANCELLED;
         if(!observed)return Result.PEER_NOT_SEEN;
+        var protocol=new LocalConfigurationExchange(opened,profile,hostId,()->!cancelled&&!server.isPublished()&&hostEndpointStillValid());
+        var stage=protocol.run();
         if(!opened.channel().close().await(2,TimeUnit.SECONDS)||opened.isConnected())return Result.CLOSE_NOT_CONFIRMED;
         var after=observe(peer);
-        return after.hostOK()&&!after.guestSeen()&&hostEndpointStillValid()?Result.VERIFIED:Result.CLOSE_NOT_CONFIRMED;
+        if(!after.hostOK()||after.guestSeen()||!hostEndpointStillValid())return Result.CLOSE_NOT_CONFIRMED;
+        return switch(stage){
+            case SERVER_READY -> Result.CONFIGURATION_READY;
+            case REJECTED -> Result.CONFIGURATION_REJECTED;
+            case UNSUPPORTED -> Result.CONFIGURATION_UNSUPPORTED;
+            case TIMEOUT -> Result.CONFIGURATION_TIMEOUT;
+            case CANCELLED -> Result.CANCELLED;
+        };
     }
     private void run(){
         Result finalResult;

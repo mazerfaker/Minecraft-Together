@@ -8,3 +8,6 @@ SeatMailbox owns two bounded FIFO queues and validates direction, world/seat and
 
 ## sc.dev.4
 LocalEndpointPolicy admits only LocalAddress endpoints from current P1 memory connection, closed world, distinct peer. LocalConnectionProbe opens actual independent vanilla connection, observes it on integrated server thread and closes it; bounded observation time and cancel on world/profile changes; cannot register a player. A virtual thread prevents render-thread blocking. AdmissionGate enumerates and checks prerequisites. LocalChannelTest is an isolated real transport fixture using the existing packet codecs, not a Minecraft server test. No actual admission claim.
+
+## sc.dev.5
+LocalConfigurationExchange owns guest-only login/config listener with bounded packet queue; a worker processes responses, verifies identity and configuration order, uses vanilla codecs and limited Forge core negotiation on memory. Never sends final configuration ACK, mutates P1 client world, applies resource packs or accepts unsupported prompts. LocalConnectionProbe closes guest channel and checks host after exchange; admission gate advances to login/config only when server ready and cleanup verified. No actual PLAY state or registration.

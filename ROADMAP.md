@@ -8,3 +8,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.3.1: 709 assertions, packaged metadata verified; runtime warning not yet confirmed.
 - sc.dev.4: actual vanilla local connection probe, Netty LocalChannel integration fixture and admission prerequisites. No player registration yet. Next: independent login/configuration and play listener without modifying P1 or authentication. Renderer only after full local gameplay context.
+
+- sc.dev.4: Windows CI passed 155 single-client + 588 historical checks; actual Minecraft probe untested.
+- sc.dev.5: real memory login/configuration exchange up to server ready; final ACK withheld. CI pending, no player admission yet. Next: separate PLAY listener and client world, then actual registration and rendering.

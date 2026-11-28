@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.0-sc.dev.5 — Local login/configuration foundation
+- Real vanilla memory login and independent configuration listener, identity check, bounded packet handling, known packs, registry counts and core Forge negotiation.
+- Explicit readiness/unsupported/rejection/timeout and independent close; no final configuration ACK or world registration.
+- New configuration state and packet tests. dev.4 CI passed; dev.5 CI and real game probe pending.
+
 ## v0.3.0-sc.dev.4 — Local Memory Connection foundation
 - Actual vanilla in-process connection probe to the host's existing memory endpoint, server-thread observation, isolated close and host verification.
 - Real Netty LocalChannel fixture, endpoint policy and fail-closed admission prerequisites. Selected-slot probe reads actual detached player slot.
