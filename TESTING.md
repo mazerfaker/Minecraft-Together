@@ -114,3 +114,6 @@ Mandatory localGuestTest checks name rules, P1 collision, persistent local ID an
 
 ## sc.dev.2
 Mandatory LocalSeatTest verifies request lifecycle, duplicate requests, stale world/profile callbacks, reset and failure. Real test: disposable closed singleplayer world, save name P2, run explicit server probe. Expected distinct server object/inventory, no registered guest, no LAN, no additional process. Exit world and verify result resets. Do not use important saves before validation. CI does not execute the Minecraft probe.
+
+## sc.dev.3
+LocalTransportTest uses real vanilla packet codecs for move/health/held slot, validates payload copy, world and seat isolation, wrong direction, sequence, bounded queue, invalid data, cleanup, independent detached view and 64 messages across two threads in one JVM. Runtime: in disposable closed singleplayer save P2, run context and packets probe; check local [MCT-SC] log and result. P2 is not added to world. CI does not run actual Minecraft.

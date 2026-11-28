@@ -11,15 +11,18 @@ import java.util.UUID;
  * The detached object must never enter the world until a complete client connection exists.
  */
 final class LocalPlayerProbe {
-    enum Result { DETACHED_VERIFIED, HOST_MISSING, LAN_OPEN, COLLISION, NOT_ISOLATED, FAILED }
-    static Result run(MinecraftServer server,UUID hostId,LocalGuestProfile guest){
-        if(!server.isSameThread())return Result.FAILED;
+    enum Result { DETACHED_VERIFIED, HOST_MISSING, LAN_OPEN, COLLISION, NOT_ISOLATED, TRANSPORT_FAILED, FAILED }
+    record Report(Result result,LocalPlayerContext.View view){
+        static Report error(Result result){return new Report(result,null);}
+    }
+    static Report run(MinecraftServer server,UUID hostId,UUID worldToken,LocalGuestProfile guest){
+        if(!server.isSameThread())return Report.error(Result.FAILED);
         var list=server.getPlayerList();
         var host=list.getPlayer(hostId);
-        if(host==null)return Result.HOST_MISSING;
+        if(host==null)return Report.error(Result.HOST_MISSING);
         // Restrict the experiment to a world with only its local host.
-        if(list.getPlayers().size()!=1)return Result.LAN_OPEN;
-        if(list.getPlayer(guest.localId())!=null||list.getPlayers().stream().anyMatch(p->p.getName().getString().equalsIgnoreCase(guest.name())))return Result.COLLISION;
+        if(list.getPlayers().size()!=1)return Report.error(Result.LAN_OPEN);
+        if(list.getPlayer(guest.localId())!=null||list.getPlayers().stream().anyMatch(p->p.getName().getString().equalsIgnoreCase(guest.name())))return Report.error(Result.COLLISION);
         try{
             // This is a local, randomly generated identity, not an authenticated account.
             var candidate=new ServerPlayer(server,host.level(),new GameProfile(guest.localId(),guest.name()),host.clientInformation());
@@ -29,11 +32,19 @@ final class LocalPlayerProbe {
                 &&candidate.level()==host.level()
                 &&list.getPlayer(guest.localId())==null
                 &&list.getPlayers().size()==1;
-            // No retained reference, no registration, no tick or explicit save.
-            return isolated?Result.DETACHED_VERIFIED:Result.NOT_ISOLATED;
+            if(!isolated)return Report.error(Result.NOT_ISOLATED);
+            try{
+                var food=candidate.getFoodData();
+                var view=LocalPlayerContext.probe(worldToken,guest.localId(),candidate.getX(),candidate.getY(),candidate.getZ(),candidate.getYRot(),candidate.getXRot(),candidate.getHealth(),food.getFoodLevel(),food.getSaturationLevel(),0);
+                // No retained ServerPlayer reference, no registration, no tick or explicit save.
+                return new Report(Result.DETACHED_VERIFIED,view);
+            }catch(RuntimeException e){
+                org.slf4j.LoggerFactory.getLogger("Minecraft Together").warn("[MCT-SC] Local packet probe failed: {}",e.getClass().getSimpleName());
+                return Report.error(Result.TRANSPORT_FAILED);
+            }
         }catch(RuntimeException e){
             org.slf4j.LoggerFactory.getLogger("Minecraft Together").warn("[MCT-SC] Detached player probe failed: {}",e.getClass().getSimpleName());
-            return Result.FAILED;
+            return Report.error(Result.FAILED);
         }
     }
 }

@@ -1,1 +1,1 @@
-sc.dev.1 run 46133851301: build successful in 34s, 14 local profile + 509 historical + 79 historical IPC assertions. sc.dev.2 CI pending; runtime probe not tested, no playable second player.
+sc.dev.2 run 46134386130: 14 profile + 14 lifecycle + 509 historical + 79 historical IPC assertions; BUILD SUCCESSFUL in 33s; verified JAR artifact 15259395487. sc.dev.3 CI pending; Minecraft runtime probe and actual P2 gameplay untested.

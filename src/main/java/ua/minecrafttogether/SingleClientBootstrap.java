@@ -22,6 +22,7 @@ final class SingleClientBootstrap {
     private java.util.UUID worldToken;
     private String probeStatus="local_probe_idle";
     private long deadline;
+    private LocalPlayerContext.View diagnosticView;
     void init(){
         file=net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("minecraft-together-local-guest.txt");
         try{guest=LocalGuestProfile.load(file);}catch(Exception e){org.slf4j.LoggerFactory.getLogger("Minecraft Together").warn("Local guest profile could not be loaded");}
@@ -39,7 +40,7 @@ final class SingleClientBootstrap {
         Object server=local(c)?c.getSingleplayerServer():null;
         if(server!=boundServer){
             boundServer=server;worldToken=server==null?null:java.util.UUID.randomUUID();
-            probeStatus="local_probe_idle";
+            probeStatus="local_probe_idle";diagnosticView=null;
         }
         seat.bind(worldToken,guest);
     }
@@ -52,20 +53,24 @@ final class SingleClientBootstrap {
         if(seat.phase()==LocalSeatLifecycle.Phase.CHECKING)return;
         final var request=seat.begin();
         final var hostId=c.player.getUUID();
-        probeStatus="local_probe_checking";
+        probeStatus="local_probe_checking";diagnosticView=null;
         deadline=System.nanoTime()+10_000_000_000L;
         server.execute(()->{
-            var result=server.isPublished()?LocalPlayerProbe.Result.LAN_OPEN:LocalPlayerProbe.run(server,hostId,request.profile());
+            var report=server.isPublished()?LocalPlayerProbe.Report.error(LocalPlayerProbe.Result.LAN_OPEN):LocalPlayerProbe.run(server,hostId,request.worldToken(),request.profile());
+            var result=report.result();
             c.execute(()->{
                 bindWorld(c);
                 if(seat.complete(request,result==LocalPlayerProbe.Result.DETACHED_VERIFIED)){
+                    diagnosticView=report.view();
                     probeStatus=switch(result){
                         case DETACHED_VERIFIED -> "local_probe_verified";
                         case HOST_MISSING -> "local_probe_host";
                         case LAN_OPEN -> "local_probe_lan";
                         case COLLISION -> "local_probe_collision";
+                        case TRANSPORT_FAILED -> "local_probe_transport_failed";
                         default -> "local_probe_failed";
                     };
+                    if(diagnosticView!=null)org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Detached seat packet round-trip verified; no player admitted");
                 }
             });
         });
@@ -75,13 +80,13 @@ final class SingleClientBootstrap {
         bindWorld(c);
         String host=c.player.getName().getString();
         c.setScreen(new LocalGuestScreen(c.screen,guest==null?"Player2":guest.name(),host,value->{
-            try{var next=LocalGuestProfile.select(value,host,guest);next.save(file);guest=next;bindWorld(c);probeStatus="local_probe_idle";return true;}
+            try{var next=LocalGuestProfile.select(value,host,guest);next.save(file);guest=next;seat.reset();bindWorld(c);probeStatus="local_probe_idle";diagnosticView=null;return true;}
             catch(Exception ex){return false;}
         },()->probe(c),this::status));
     }
     private void tick(Minecraft c){
         bindWorld(c);
-        if(seat.phase()==LocalSeatLifecycle.Phase.CHECKING&&System.nanoTime()>=deadline){seat.reset();seat.bind(worldToken,guest);probeStatus="local_probe_timeout";}
+        if(seat.phase()==LocalSeatLifecycle.Phase.CHECKING&&System.nanoTime()>=deadline){seat.reset();seat.bind(worldToken,guest);probeStatus="local_probe_timeout";diagnosticView=null;}
         if(!local(c)||c.screen!=null){armed=false;return;}
         int mask=0;
         try(var stack=MemoryStack.stackPush()){

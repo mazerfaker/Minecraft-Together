@@ -74,3 +74,11 @@ tasks.register('localSeatTest', JavaExec) {
 }
 check.dependsOn localSeatTest
 tasks.named('test', Test) { dependsOn tasks.named('localSeatTest') }
+
+tasks.register('localTransportTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ua.minecrafttogether.LocalTransportTest'
+}
+check.dependsOn localTransportTest
+tasks.named('test', Test) { dependsOn tasks.named('localTransportTest') }

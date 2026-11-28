@@ -1,4 +1,9 @@
 # Changelog
+## v0.3.0-sc.dev.3 — Local Player Context foundation
+- Bounded in-memory two-direction mailbox, seat/world/sequence checks and real vanilla codec round-trip for movement, health and held-slot.
+- Detached P2 view snapshot, independent state and two-thread exchange tests. Existing runtime probe expanded, no world admission or actual gameplay.
+- dev.2 CI confirmed, dev.3 CI pending.
+
 ## v0.3.0-sc.dev.2 — detached Local Player System probe
 - Explicit integrated-server thread construction of detached vanilla ServerPlayer; inventory/identity isolation check, no registration or tick.
 - Per-world seat lifecycle, stale callback protection and timeout; local profile screen test action.
