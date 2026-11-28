@@ -31,11 +31,12 @@ final class LocalSessionManager {
         }
         return args;
     }
-    void start(Path commandFile,int port) throws IOException {
+    void start(Path commandFile,int port,InputAssignment inputs) throws IOException {
         if(active()) throw new IllegalStateException("A local session is already active");
         var command=readCommand(commandFile);
         SessionTicket created=SessionTicket.create(port);
         try {
+            created.writeInputs(inputs);
             ProcessBuilder builder=new ProcessBuilder(command);
             builder.directory(Path.of(command.getFirst()).getParent().toFile());
             builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);

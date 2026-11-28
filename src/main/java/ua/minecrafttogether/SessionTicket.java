@@ -39,6 +39,21 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
         if(!t.canJoin()) throw new IllegalArgumentException("Expired local session");
         return t;
     }
+    public void writeInputs(InputAssignment inputs) throws IOException {
+        if(!inputs.ready())throw new IllegalArgumentException("Two devices required");
+        Files.writeString(directory.resolve("inputs"),nonce+"\n"+inputs.first()+"\n"+inputs.second()+"\n",StandardOpenOption.CREATE_NEW);
+    }
+    public InputAssignment readInputs() throws IOException {
+        Path file=directory.resolve("inputs");
+        if(Files.size(file)>256)throw new IOException("Invalid input ticket");
+        var lines=Files.readAllLines(file);
+        if(lines.size()!=3||!nonce.equals(lines.getFirst()))throw new IOException("Invalid input ticket nonce");
+        try{
+            var a=new InputAssignment(Integer.parseInt(lines.get(1)),Integer.parseInt(lines.get(2)));
+            if(!a.ready())throw new IllegalArgumentException();
+            return a;
+        }catch(IllegalArgumentException e){throw new IOException("Invalid input assignment",e);}
+    }
     public boolean canJoin() {
         long age=System.currentTimeMillis()-issuedAt;
         return age>=0 && age<=MAX_WAIT_MS && hostAlive();
@@ -75,6 +90,7 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
     public void close() throws IOException {
         Files.deleteIfExists(directory.resolve("host"));
         Files.deleteIfExists(directory.resolve("guest"));
+        Files.deleteIfExists(directory.resolve("inputs"));
         Files.deleteIfExists(directory.resolve("display"));
         Files.deleteIfExists(directory.resolve("display-ack"));
         // Never recursively delete arbitrary user data.

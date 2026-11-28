@@ -1,0 +1,43 @@
+name: Windows Forge prototype build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  forge:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.8'
+      - run: gradle -p forge --no-daemon clean build
+      - name: Verify Forge JAR
+        shell: pwsh
+        run: |
+          $jars = @(Get-ChildItem forge/build/libs/*.jar)
+          if ($jars.Count -ne 1) { throw "Expected one Forge JAR" }
+          $entries = @(& jar tf $jars[0].FullName)
+          if ($LASTEXITCODE -ne 0) { throw "Cannot read Forge JAR" }
+          foreach ($entry in @('META-INF/mods.toml','ua/minecrafttogether/ForgeEntrypoint.class','ua/minecrafttogether/TogetherClient.class','ua/minecrafttogether/JoinDevicesScreen.class','ua/minecrafttogether/InputAssignment.class','assets/minecraft_together/lang/uk_ua.json')) {
+            if ($entries -notcontains $entry) { throw "Missing JAR entry: $entry" }
+          }
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist-forge | Out-Null
+          Copy-Item forge/build/libs/*.jar dist-forge/
+          git archive --format=zip --output=dist-forge/minecraft-together-source.zip HEAD
+          git diff-tree --root --no-commit-id -r -p --binary --output=dist-forge/minecraft-together.patch HEAD
+          Get-ChildItem dist-forge -File | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content -Encoding ascii dist-forge/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: minecraft-together-forge-prototype
+          path: dist-forge/
+          if-no-files-found: error

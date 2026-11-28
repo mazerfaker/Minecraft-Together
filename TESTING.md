@@ -1,4 +1,6 @@
-# Test evidence — v0.1.0-dev.5
+# Test evidence — v0.1.0-dev.6
+
+Confirmed dev.5 CI: 429 assertions, JAR verified, run 46125327693.
 
 ## Confirmed dev.4 CI
 Run 46124870441: 409 assertions, runtime JAR and artifacts verified. No gameplay validation.
@@ -49,3 +51,8 @@ Pure Java checks: ticket creation/read/nonce rejection, state transitions, clean
 
 ## dev.5 acceptance (pending)
 CI pure Java: display settings, swap/selection, save/reload preserving unknown properties, revision messages, acknowledgements, wrong nonce, cleanup. Windows: F10 menu from title/game; dual monitors right/left, different DPI; F8 switches both windows in managed session; unplug and exclusive fullscreen rejection restore both; guest manual fallback remains independent. No claim of actual gameplay.
+
+## dev.6 acceptance (pending)
+Test keyboard+pad, pad+keyboard, two pads; duplicate START rejection; controller disconnect before launch; session nonce; reset/swap; input ownership and focus in both windows. Forge build and launch separate from Fabric; no runtime claims.
+
+Forge acceptance: separate Windows Forge workflow; reobfuscated JAR metadata/classes, load with Forge 52.1.0; same real-session and input acceptance matrix. No Forge runtime claim.

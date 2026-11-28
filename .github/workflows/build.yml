@@ -25,7 +25,7 @@ jobs:
           if ($jars.Count -ne 1) { throw "Expected exactly one runtime JAR" }
           $entries = @(& jar tf $jars[0].FullName)
           if ($LASTEXITCODE -ne 0) { throw "Cannot read JAR" }
-          foreach ($entry in @('fabric.mod.json','ua/minecrafttogether/TogetherClient.class','ua/minecrafttogether/SplitScreenManager.class','ua/minecrafttogether/ControllerAxes.class','ua/minecrafttogether/SessionTicket.class','ua/minecrafttogether/LocalSessionManager.class','ua/minecrafttogether/DisplaySettings.class','ua/minecrafttogether/DisplayProtocol.class','ua/minecrafttogether/DisplaySettingsScreen.class','assets/minecraft_together/lang/en_us.json','assets/minecraft_together/lang/uk_ua.json')) {
+          foreach ($entry in @('fabric.mod.json','ua/minecrafttogether/TogetherClient.class','ua/minecrafttogether/SplitScreenManager.class','ua/minecrafttogether/ControllerAxes.class','ua/minecrafttogether/SessionTicket.class','ua/minecrafttogether/LocalSessionManager.class','ua/minecrafttogether/DisplaySettings.class','ua/minecrafttogether/DisplayProtocol.class','ua/minecrafttogether/DisplaySettingsScreen.class','ua/minecrafttogether/InputAssignment.class','ua/minecrafttogether/JoinDevicesScreen.class','assets/minecraft_together/lang/en_us.json','assets/minecraft_together/lang/uk_ua.json')) {
             if ($entries -notcontains $entry) { throw "Missing JAR entry: $entry" }
           }
           Write-Host "Runtime JAR verified: $($jars[0].Name)"

@@ -19,5 +19,15 @@
   "minecraft_together.swap_monitors": "Поміняти монітори",
   "minecraft_together.save_display": "Зберегти й застосувати",
   "minecraft_together.display_save_failed": "Не вдалося зберегти налаштування",
-  "minecraft_together.display_peer_failed": "P2 не застосував режим; вікна відновлено."
+  "minecraft_together.display_peer_failed": "P2 не застосував режим; вікна відновлено.",
+  "minecraft_together.join_title": "Локальний кооператив",
+  "minecraft_together.join_hint": "Натисніть ENTER або START на геймпаді",
+  "minecraft_together.join_player": "ГРАВЕЦЬ %s",
+  "minecraft_together.join_wait": "Очікування...",
+  "minecraft_together.join_keyboard": "Клавіатура + миша",
+  "minecraft_together.join_missing": "Від'єднано",
+  "minecraft_together.join_ready": "ГОТОВИЙ",
+  "minecraft_together.join_play": "Приєднатися до гри",
+  "minecraft_together.join_swap": "Поміняти гравців",
+  "minecraft_together.join_reset": "Скинути пристрої"
 }

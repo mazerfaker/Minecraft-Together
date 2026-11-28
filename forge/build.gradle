@@ -1,0 +1,37 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+}
+def rootProps = new Properties()
+file('../gradle.properties').withInputStream { rootProps.load(it) }
+version = rootProps.getProperty('mod_version')
+group = 'ua.minecrafttogether'
+base { archivesName = 'minecraft-together-forge' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+minecraft {
+    mappings channel: 'official', version: '1.21.1'
+    runs {
+        client {
+            workingDirectory project.file('run')
+            mods { minecraft_together { source sourceSets.main } }
+        }
+    }
+}
+repositories { mavenCentral() }
+dependencies { minecraft 'net.minecraftforge:forge:1.21.1-52.1.0' }
+def commonClasses = ["ViewportManager","LocalProfile","ControllerAxes","SessionTicket","LocalSessionManager","DisplaySettings","DisplayProtocol","InputAssignment"]
+def shared = tasks.register('copySharedSources', Sync) {
+    from('../src/main/java') {
+        commonClasses.each { include "ua/minecrafttogether/${it}.java" }
+    }
+    into layout.buildDirectory.dir('generated/shared')
+}
+sourceSets.main.java.srcDir(layout.buildDirectory.dir('generated/shared'))
+tasks.named('compileJava') { dependsOn shared }
+processResources {
+    from('../src/main/resources') { include 'assets/**' }
+    inputs.property 'version', project.version
+    filesMatching('META-INF/mods.toml') { expand version: project.version }
+}
+tasks.withType(JavaCompile).configureEach { options.release=21; options.encoding='UTF-8' }
+tasks.named('jar').configure { finalizedBy 'reobfJar' }

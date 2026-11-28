@@ -118,6 +118,25 @@ public final class PrototypeTest {
             try{protocol.latest();throw new AssertionError("Accepted wrong nonce");}catch(java.io.IOException expected){checks++;}
         }finally{sync.close();}
         check(!Files.exists(sync.directory()));
+        var kbPad=InputAssignment.empty().join(-1).join(0);
+        check(kbPad.ready()&&kbPad.forPlayer(1)==-1&&kbPad.forPlayer(2)==0);
+        check(kbPad.swap().equals(InputAssignment.empty().join(0).join(-1)));
+        check(InputAssignment.empty().join(1).join(2).ready());
+        check(!InputAssignment.empty().join(-1).join(-1).ready());
+        check(!InputAssignment.empty().join(2).join(2).ready());
+        check(kbPad.join(3).equals(kbPad));
+        invalid(()->new InputAssignment(0,0));
+        invalid(()->new InputAssignment(-2,0));
+        invalid(()->InputAssignment.empty().forPlayer(1));
+        invalid(()->InputAssignment.empty().join(16));
+        SessionTicket inputTicket=SessionTicket.create(25565);
+        try{
+            inputTicket.writeInputs(kbPad);
+            check(inputTicket.readInputs().equals(kbPad));
+            Files.writeString(inputTicket.directory().resolve("inputs"),"wrong\n-1\n0\n");
+            try{inputTicket.readInputs();throw new AssertionError("Invalid input nonce accepted");}catch(java.io.IOException expected){checks++;}
+        }finally{inputTicket.close();}
+        check(!Files.exists(inputTicket.directory()));
         System.out.println("PASS: "+checks+" assertions (geometry/settings/controller-axis math and local session file protocol)");
     }
 }

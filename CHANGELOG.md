@@ -1,9 +1,14 @@
 # Changelog
 
+## v0.1.0-dev.6 — Input Join + Forge target
+- Added two-device registration screen (ENTER/START), distinct keyboard/mouse or controller assignments, reset/swap, connected-device checks, explicit launch confirmation.
+- Pass runtime device ownership through the local session ticket; request keyboard window focus once on join; reset on departure. Full keyboard/gamepad isolation and gameplay actions remain pending.
+- Added experimental separate Forge 1.21.1 build target; actual CI/runtime status pending.
+
 ## v0.1.0-dev.5 — Display Manager (experimental)
 - Added F10 vanilla-style display settings, monitor selection/swap and atomic persistence.
 - Added host-authoritative revisioned display synchronization and guest acknowledgement, single-window-mode fallback on failed placement, preserved manual F9.
-- Added protocol and persistence regression checks; dev.5 CI pending. Actual rendering, menu and launcher behavior untested.
+- Added protocol and persistence regression checks; dev.5 Windows CI passed 429 assertions. Actual rendering, menu and launcher behavior untested.
 
 ## v0.1.0-dev.4 — Session Manager (experimental)
 - Added explicit F6 launcher invocation with validated local command configuration, no shell or credential copying.

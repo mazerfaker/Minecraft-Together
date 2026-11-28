@@ -35,3 +35,6 @@ P1 explicitly opens LAN and invokes F6; LocalSessionManager starts only the loca
 
 ## ADR-004 — Shared display settings (dev.5)
 Host publishes revisioned display state to the existing session directory with nonce validation and atomic file replacement. Guest applies newer revisions on its client thread and acknowledges success or rejection. Host is authoritative; failure returns both to SINGLE. F10 saves local preferences atomically, preserving unknown properties. No network auth changes; manual F9 without managed ticket is not synchronized. Polling is 250 ms, not frame-perfect; runtime tests required.
+
+## ADR-005 — Device ownership
+InputAssignment supports exactly two distinct devices; keyboard/mouse is ID -1, mapped GLFW gamepads 0..15. JoinDevicesScreen registers ENTER/START, validates presence and passes runtime assignments in nonce-bound local ticket. Keyboard window requests focus once; complete input isolation and all gamepad actions require further work. Persistent base profiles are retained. Forge uses a separate adapter and shared dependency-free code.

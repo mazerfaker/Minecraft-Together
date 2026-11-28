@@ -12,6 +12,7 @@ public record LocalProfile(int player, int port, int controller, int gap, int mo
         if (player < 1 || player > 2 || port < 1024 || port > 65535 || controller < -1 || controller > 15 || gap < 0 || gap > 32 || monitor1 < 0 || monitor2 < 0 || monitor1 == monitor2 || startLayout == null || startLayout == ViewportManager.Layout.SINGLE)
             throw new IllegalArgumentException("Invalid Minecraft Together settings");
     }
+    LocalProfile withController(int id){return new LocalProfile(player,port,id,gap,monitor1,monitor2,startLayout);}
     public void save(Path file) throws IOException {
         Properties p=new Properties();
         if(Files.exists(file)) try(var r=Files.newBufferedReader(file)){p.load(r);}

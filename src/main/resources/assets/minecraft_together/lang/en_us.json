@@ -19,5 +19,15 @@
   "minecraft_together.swap_monitors": "Swap monitors",
   "minecraft_together.save_display": "Save and apply",
   "minecraft_together.display_save_failed": "Cannot save display settings",
-  "minecraft_together.display_peer_failed": "P2 could not apply layout; restored windows."
+  "minecraft_together.display_peer_failed": "P2 could not apply layout; restored windows.",
+  "minecraft_together.join_title": "Local Co-op",
+  "minecraft_together.join_hint": "Press ENTER on keyboard or START on a gamepad",
+  "minecraft_together.join_player": "PLAYER %s",
+  "minecraft_together.join_wait": "Waiting...",
+  "minecraft_together.join_keyboard": "Keyboard + Mouse",
+  "minecraft_together.join_missing": "Disconnected",
+  "minecraft_together.join_ready": "READY",
+  "minecraft_together.join_play": "Join game",
+  "minecraft_together.join_swap": "Swap players",
+  "minecraft_together.join_reset": "Reset devices"
 }
