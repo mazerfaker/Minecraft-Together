@@ -73,7 +73,8 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
     void releaseClaim()throws IOException{
         Path file=directory.resolve("claim");
         if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))return;
-        if(Files.readString(file).equals(nonce+"\n"+ProcessHandle.current().pid()+"\n"))Files.deleteIfExists(file);
+        var lines=SessionFiles.read(file,256);
+        if(lines!=null&&lines.equals(java.util.List.of(nonce,Long.toString(ProcessHandle.current().pid()))))SessionFiles.delete(file);
     }
     static java.util.List<SessionTicket> discover(Path config)throws IOException{
         var result=new java.util.ArrayList<SessionTicket>();
@@ -103,9 +104,8 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
     Long claimPid() throws IOException {
         Path file=directory.resolve("claim");
         if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))return null;
-        if(Files.size(file)>256)throw new IOException("Invalid guest claim");
-        var lines=Files.readAllLines(file);
-        if(lines.size()!=2)return null; // CREATE_NEW writer may still be writing.
+        var lines=SessionFiles.read(file,256);
+        if(lines==null||lines.size()!=2)return null; // CREATE_NEW writer may still be writing.
         if(!nonce.equals(lines.getFirst()))throw new IOException("Wrong guest claim nonce");
         try{long pid=Long.parseLong(lines.get(1));if(pid<=0||pid==hostPid)throw new IllegalArgumentException();return pid;}
         catch(IllegalArgumentException e){throw new IOException("Invalid guest claim PID",e);}
@@ -115,13 +115,12 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
         return pid!=null&&ProcessHandle.of(pid).filter(ProcessHandle::isAlive).isEmpty();
     }
     State claimedState()throws IOException{
-        State state=state();
-        if(state==State.WAITING)return state;
+        var lines=SessionFiles.read(directory.resolve("guest"),256);
+        if(lines==null)return State.WAITING;
         Long claimed=claimPid();
-        var lines=Files.readAllLines(directory.resolve("guest"));
         if(claimed==null||lines.size()!=3||!nonce.equals(lines.getFirst())||!Long.toString(claimed).equals(lines.get(2)))
             throw new IOException("Guest status is not from claimed process");
-        return state;
+        return parseState(lines);
     }
     public boolean canJoin() {
         long age=System.currentTimeMillis()-issuedAt;
@@ -139,14 +138,16 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
         Path file=Files.createTempFile(directory,"status-",".tmp");
         try {
             Files.writeString(file,data);
-            try { Files.move(file,directory.resolve("guest"),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING); }
-            catch(AtomicMoveNotSupportedException e) { Files.move(file,directory.resolve("guest"),StandardCopyOption.REPLACE_EXISTING); }
-        } finally { Files.deleteIfExists(file); }
+            SessionFiles.replace(file,directory.resolve("guest"));
+        } finally { SessionFiles.delete(file); }
     }
     public State state() throws IOException {
         Path file=directory.resolve("guest");
-        if(!Files.isRegularFile(file)) return State.WAITING;
-        var lines=Files.readAllLines(file);
+        var lines=SessionFiles.read(file,256);
+        if(lines==null)return State.WAITING;
+        return parseState(lines);
+    }
+    private State parseState(java.util.List<String> lines)throws IOException{
         if(lines.size()!=3 || !nonce.equals(lines.get(0))) throw new IOException("Invalid guest status");
         try {
             State state=State.valueOf(lines.get(1));
@@ -157,17 +158,17 @@ public record SessionTicket(Path directory, String nonce, long hostPid, int port
         } catch(IllegalArgumentException e) { throw new IOException("Invalid guest status",e); }
     }
     public void close() throws IOException {
-        Files.deleteIfExists(directory.resolve("host"));
-        Files.deleteIfExists(directory.resolve("guest"));
-        Files.deleteIfExists(directory.resolve("inputs"));
-        Files.deleteIfExists(directory.resolve("host-config"));
-        Files.deleteIfExists(directory.resolve("claim"));
-        Files.deleteIfExists(directory.resolve("display"));
-        Files.deleteIfExists(directory.resolve("display-ack"));
+        SessionFiles.delete(directory.resolve("host"));
+        SessionFiles.delete(directory.resolve("guest"));
+        SessionFiles.delete(directory.resolve("inputs"));
+        SessionFiles.delete(directory.resolve("host-config"));
+        SessionFiles.delete(directory.resolve("claim"));
+        SessionFiles.delete(directory.resolve("display"));
+        SessionFiles.delete(directory.resolve("display-ack"));
         // Never recursively delete arbitrary user data.
         try(var files=Files.newDirectoryStream(directory,"status-*.tmp")) {
-            for(Path p:files) Files.deleteIfExists(p);
+            for(Path p:files) SessionFiles.delete(p);
         } catch(NoSuchFileException ignored) {}
-        Files.deleteIfExists(directory);
+        SessionFiles.delete(directory);
     }
 }

@@ -16,15 +16,13 @@ final class DisplayProtocol {
         Path tmp=Files.createTempFile(ticket.directory(),"status-",".tmp");
         try {
             Files.writeString(tmp,ticket.nonce()+"\n"+payload+"\n");
-            try {Files.move(tmp,ticket.directory().resolve(name),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}
-            catch(AtomicMoveNotSupportedException e){Files.move(tmp,ticket.directory().resolve(name),StandardCopyOption.REPLACE_EXISTING);}
-        } finally {Files.deleteIfExists(tmp);}
+            SessionFiles.replace(tmp,ticket.directory().resolve(name));
+        } finally {SessionFiles.delete(tmp);}
     }
     private String[] read(String name) throws IOException {
         Path file=ticket.directory().resolve(name);
-        if(!Files.isRegularFile(file)) return null;
-        if(Files.size(file)>1024) throw new IOException("Invalid display message");
-        var lines=Files.readAllLines(file);
+        var lines=SessionFiles.read(file,1024);
+        if(lines==null)return null;
         if(lines.size()!=2 || !ticket.nonce().equals(lines.getFirst())) throw new IOException("Wrong display session");
         return lines.get(1).split(" ",-1);
     }

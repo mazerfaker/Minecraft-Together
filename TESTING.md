@@ -99,3 +99,6 @@ Run 46130936911: full success, 509 assertions; artifact 15257750834. Runtime unt
 
 ## dev.13 acceptance (pending)
 Mandatory sessionProcessTest starts separate real JVMs; verifies same-directory and duplicate claim rejection, claim-bound guest state, display ACK, orderly exit and pending guest exit. Real Minecraft tests remain required: F6 end host/guest restores windows and inputs without killing the other process; normal disconnect; failed connection releases claim; focus only requested after ACK or timeout; TLauncher manual F9, distinct authorized instances. No automatic game runtime or FPS claims. Inspect [MCT] codes in logs/latest.log; no credentials in diagnostic codes.
+
+## dev.13 Windows failure and hotfix
+Run 46131366135: Java compilation/JAR and 509 prototype assertions passed. sessionProcessTest failed at DisplayProtocol.publish (SessionProcessTest line 50), Windows AccessDeniedException replacing display. Likely transient file sharing conflict; exact lock owner unknown. Added bounded retries (8 attempts, max 140 ms backoff) on access denial only, for shared atomic replacement/read/delete, and single-snapshot guest validation. Strengthened cross-process test to 65 acknowledged revisions and deterministic transient/persistent denial checks. No test disabled. Rebuild pending.

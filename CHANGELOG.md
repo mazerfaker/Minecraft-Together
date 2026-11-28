@@ -1,6 +1,7 @@
 # Changelog
 
 ## v0.1.0-dev.13 — Runtime Stabilization
+- Hotfix: handle transient Windows file-sharing denial during atomic session message replacement, reads and cleanup; strengthen cross-process tests to 65 display revisions. Original run 46131366135 failed IPC test; retest pending.
 - Guest claim validation and pending guest exit detection; failed connection recovery.
 - Display ACK-aware one-shot keyboard focus, timeout fallback; explicit F6 end-coop confirmation and local cleanup.
 - Fixed-code local diagnostics and mandatory separate-JVM session protocol integration tests.

@@ -1,1 +1,1 @@
-dev.12 run 46130936911: full success, 509/509 assertions, verified Forge JAR. dev.13 mandatory cross-process tests and compile pending; game runtime and TLauncher untested.
+dev.13 run 46131366135: compile and 509/509 prototype assertions passed; cross-process test failed on Windows AccessDeniedException replacing display. Hotfix adds bounded shared-file retries and 65-revision stress exchange; new CI pending. No published dev.13 artifact yet. Minecraft runtime untested.

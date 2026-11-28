@@ -29,10 +29,20 @@ public final class SessionProcessTest {
             var protocol=new DisplayProtocol(ticket);
             waitFor(()->{try{return protocol.latest()!=null;}catch(Exception e){throw new RuntimeException(e);}});
             var update=protocol.latest();protocol.acknowledge(update.revision(),true);
-            waitFor(()->{try{var u=protocol.latest();return u!=null&&u.revision()==2;}catch(Exception e){throw new RuntimeException(e);}});
+            for(long revision=2;revision<=65;revision++){
+                final long expected=revision;
+                waitFor(()->{try{var u=protocol.latest();return u!=null&&u.revision()==expected;}catch(Exception e){throw new RuntimeException(e);}});
+                protocol.acknowledge(revision,true);
+            }
             ticket.report(SessionTicket.State.LEFT);
             return;
         }
+        var attempts=new java.util.concurrent.atomic.AtomicInteger();
+        check(SessionFiles.retry(()->{if(attempts.incrementAndGet()<3)throw new AccessDeniedException("test sharing violation");return 7;})==7);
+        check(attempts.get()==3);
+        attempts.set(0);
+        try{SessionFiles.retry(()->{attempts.incrementAndGet();throw new AccessDeniedException("persistent test denial");});throw new AssertionError("Persistent denial ignored");}
+        catch(AccessDeniedException expected){check(attempts.get()==8);}
         Path root=Files.createTempDirectory("mct-process-test-"),host=Files.createDirectory(root.resolve("host")),guest=Files.createDirectory(root.resolve("guest"));
         var manager=new LocalSessionManager();Process child=null;
         try{
@@ -47,7 +57,12 @@ public final class SessionProcessTest {
             protocol.publish(new DisplayProtocol.Update(1,new DisplaySettings(Layout.DUAL_MONITOR,0,1,2)));
             waitFor(()->{try{return Boolean.TRUE.equals(protocol.acknowledgement(1));}catch(Exception e){throw new RuntimeException(e);}});
             check(!protocol.rejected(1));check(protocol.acknowledgement(2)==null);
-            protocol.publish(new DisplayProtocol.Update(2,new DisplaySettings(Layout.SINGLE,0,1,2)));
+            for(long revision=2;revision<=65;revision++){
+                final long expected=revision;
+                protocol.publish(new DisplayProtocol.Update(revision,new DisplaySettings(revision%2==0?Layout.SINGLE:Layout.HORIZONTAL,0,1,2)));
+                waitFor(()->{try{return Boolean.TRUE.equals(protocol.acknowledgement(expected));}catch(Exception e){throw new RuntimeException(e);}});
+                check(!protocol.rejected(revision));
+            }
             check(child.waitFor(15,TimeUnit.SECONDS)&&child.exitValue()==0);
             check(ticket.claimedState()==SessionTicket.State.LEFT);
             Thread.sleep(550);check(manager.poll()==LocalSessionManager.Event.LEFT);check(!Files.exists(ticket.directory()));
