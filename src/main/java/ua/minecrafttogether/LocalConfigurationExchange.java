@@ -17,20 +17,26 @@ import net.minecraftforge.common.ForgeHooks;
 /**
  * Real vanilla login/configuration exchange over an already checked memory channel.
  * No vanilla client singleton listener, external authentication, login credentials,
- * registry replacement, resource download or final configuration acknowledgement.
+ * registry replacement or resource download. Explicit PLAY test only after server ready.
  */
 final class LocalConfigurationExchange {
-    enum Result { SERVER_READY, REJECTED, UNSUPPORTED, TIMEOUT, CANCELLED }
+    enum Result { SERVER_READY, PLAY_OBSERVED, PLAY_INCOMPLETE, REJECTED, UNSUPPORTED, TIMEOUT, CANCELLED }
     private final Connection guest;
     private final LocalGuestProfile profile;
     private final UUID hostId;
     private final BooleanSupplier valid;
+    private final net.minecraft.core.RegistryAccess registries;
+    private final boolean testPlay;
+    private UUID acceptedId;
+    private GuestPlayState.Snapshot playSnapshot;
+    UUID acceptedId(){return acceptedId;}
+    GuestPlayState.Snapshot playSnapshot(){return playSnapshot;}
     private final LocalConfigurationState state=new LocalConfigurationState();
     private final CompletableFuture<ClientboundLoginFinishedPacket> login=new CompletableFuture<>();
     private final ArrayBlockingQueue<Packet<?>> incoming=new ArrayBlockingQueue<>(256);
     private volatile boolean failed;
-    LocalConfigurationExchange(Connection guest,LocalGuestProfile profile,UUID hostId,BooleanSupplier valid){
-        this.guest=guest;this.profile=profile;this.hostId=hostId;this.valid=valid;
+    LocalConfigurationExchange(Connection guest,LocalGuestProfile profile,UUID hostId,BooleanSupplier valid,net.minecraft.core.RegistryAccess registries,boolean testPlay){
+        this.guest=guest;this.profile=profile;this.hostId=hostId;this.valid=valid;this.registries=registries;this.testPlay=testPlay;
     }
     private void fail(){failed=true;login.completeExceptionally(new IllegalStateException("Guest protocol rejected"));}
     private boolean accepting(){return !failed&&guest.isConnected()&&guest.isMemoryConnection()&&valid.getAsBoolean();}
@@ -46,6 +52,7 @@ final class LocalConfigurationExchange {
         ClientboundLoginFinishedPacket accepted;
         try{accepted=login.getNow(null);}catch(CompletionException e){return Result.REJECTED;}
         if(accepted==null||!state.acceptProfile(profile,hostId,accepted.gameProfile().id(),accepted.gameProfile().name()))return Result.REJECTED;
+        acceptedId=accepted.gameProfile().id();
         guest.setupInboundProtocol(ConfigurationProtocols.CLIENTBOUND,new ConfigurationListener());
         guest.send(ServerboundLoginAcknowledgedPacket.INSTANCE);
         guest.setupOutboundProtocol(ConfigurationProtocols.SERVERBOUND);
@@ -74,9 +81,12 @@ final class LocalConfigurationExchange {
                     ||!ForgeHooks.onCustomPayload(p.payload(),guest))return Result.UNSUPPORTED;
             }else if(packet instanceof ClientboundFinishConfigurationPacket){
                 if(!state.serverReady())return Result.REJECTED;
-                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest configuration ready; registry packets={}, entries={}; final ACK withheld",state.registryPackets(),state.entries());
-                // DO NOT send ServerboundFinishConfigurationPacket until a real PLAY listener and client world exist.
-                return Result.SERVER_READY;
+                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest configuration ready; registry packets={}, entries={}; server ready",state.registryPackets(),state.entries());
+                if(!testPlay)return Result.SERVER_READY;
+                if(!accepting())return Result.CANCELLED;
+                // Explicit diagnostic only; vanilla performs the actual admission.
+                playSnapshot=new GuestPlayProbe(guest,valid).run(registries);
+                return playSnapshot==null?Result.PLAY_INCOMPLETE:Result.PLAY_OBSERVED;
             }else if(packet instanceof ClientboundUpdateTagsPacket||packet instanceof ClientboundServerLinksPacket
                 ||packet instanceof ClientboundCustomReportDetailsPacket||packet instanceof ClientboundResetChatPacket){
                 // Observe but never apply configuration to P1.

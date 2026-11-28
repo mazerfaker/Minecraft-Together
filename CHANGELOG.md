@@ -29,3 +29,8 @@
 - Dedicated bootstrap, old dual-client runtime excluded from JAR.
 - Architecture and acceptance gates for actual second local player and split renderer.
 - No playable P2 yet; CI pending.
+
+## v0.3.0-sc.dev.6 — Experimental PLAY admission
+- Explicit disposable-world test of normal local guest admission, separate PLAY listener and bounded diagnostic projection.
+- Verify actual server guest entity/peer/distinct inventory, close guest and observe host retained. No gameplay or rendering yet.
+- Added play projection tests; dev.5 CI passed, dev.6 CI/runtime pending.

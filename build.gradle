@@ -101,3 +101,11 @@ tasks.register('localConfigurationTest', JavaExec) {
 }
 check.dependsOn localConfigurationTest
 tasks.named('test', Test) { dependsOn tasks.named('localConfigurationTest') }
+
+tasks.register('guestPlayStateTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ua.minecrafttogether.GuestPlayStateTest'
+}
+check.dependsOn guestPlayStateTest
+tasks.named('test', Test) { dependsOn tasks.named('guestPlayStateTest') }

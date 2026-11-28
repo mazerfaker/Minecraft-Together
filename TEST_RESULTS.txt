@@ -1,1 +1,1 @@
-sc.dev.4 run 46136139893: 155 single-client + 588 historical checks, BUILD SUCCESSFUL in 37s, artifact 15259892762. sc.dev.5 CI pending; actual Minecraft login/config exchange untested. P2 not yet playable.
+sc.dev.5 run 46137318937: 177 Single Client + 588 historical assertions; BUILD SUCCESSFUL in 38s; artifact 15260720019. sc.dev.6 build and real guest admission test pending. No real-world runtime or playable P2 confirmed.

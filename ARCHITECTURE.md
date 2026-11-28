@@ -11,3 +11,6 @@ LocalEndpointPolicy admits only LocalAddress endpoints from current P1 memory co
 
 ## sc.dev.5
 LocalConfigurationExchange owns guest-only login/config listener with bounded packet queue; a worker processes responses, verifies identity and configuration order, uses vanilla codecs and limited Forge core negotiation on memory. Never sends final configuration ACK, mutates P1 client world, applies resource packs or accepts unsupported prompts. LocalConnectionProbe closes guest channel and checks host after exchange; admission gate advances to login/config only when server ready and cleanup verified. No actual PLAY state or registration.
+
+## sc.dev.6
+GuestPlayProbe installs a separate packet listener using the vanilla PLAY protocol before final config ACK in an explicit disposable-world test. GuestPlayState retains position, health, slot, copied inventory updates and bounded chunk coordinate set; no P1 state mutation. Server confirms actual guest entity ID, distinct inventory, memory peer and two players. Close guest and wait for one host to remain. This diagnostic deliberately does not mark full gameplay admitted. No client world rendering or movement simulation. Vanilla admission may write guest data; test world only.

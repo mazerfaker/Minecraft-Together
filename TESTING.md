@@ -126,3 +126,6 @@ Mandatory LocalEndpointTest rejects non-local/duplicate endpoints, host changes,
 
 ## sc.dev.5
 LocalConfigurationTest covers profile validation, server-supplied local identity, ordered known-pack/registry/features state, reject overflow/duplicate/early ready, no registration, real Hello/known-pack codecs. In a disposable closed world run context test then login/configuration test, inspect [MCT-SC] logs for server ready or explicit reject/unsupported/timeout. Verify host remains connected and guest not registered; no second process. CI does not start integrated Minecraft world. Unsupported Forge/mod payloads and independent PLAY routing remain blockers.
+
+## sc.dev.6
+GuestPlayStateTest validates actual position packet relative/absolute calculations, readiness, independent projections, health/slot and bounded chunk set. Real test (disposable closed world ONLY): save name, run context test, run Test P2 admission. Guest may briefly enter world and vanilla may save guest data. Expect actual two-player server observation, guest removed and P1 retained; if fails inspect latest.log. CI does not start Minecraft. Full chunks/rendering, inventory synchronization and gameplay are not yet implemented.

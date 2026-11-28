@@ -71,9 +71,9 @@ final class SingleClientBootstrap {
         try{
             if(primary.channel()==null)throw new IllegalArgumentException();
             var target=LocalEndpointPolicy.target(worldToken,guest.localId(),!server.isPublished(),primary.isMemoryConnection(),primary.channel().remoteAddress(),primary.channel().localAddress());
-            connectionProbe=new LocalConnectionProbe(server,primary,c.player.getUUID(),target,guest);
+            connectionProbe=new LocalConnectionProbe(server,primary,c.player.getUUID(),target,guest,true);
             connectionStatus="local_connection_checking";
-            connectionDeadline=System.nanoTime()+20_000_000_000L;
+            connectionDeadline=System.nanoTime()+35_000_000_000L;
             connectionProbe.start();
         }catch(RuntimeException ex){connectionProbe=null;connectionStatus="local_connection_invalid";}
     }
@@ -86,7 +86,13 @@ final class SingleClientBootstrap {
         if(!probe.result().isDone())return;
         connectionProbe=null;
         var result=probe.result().getNow(LocalConnectionProbe.Result.FAILED);
-        if(result==LocalConnectionProbe.Result.CONFIGURATION_READY){
+        if(result==LocalConnectionProbe.Result.PLAY_VERIFIED){
+            // Diagnostic registration is not full client-world readiness; never mark gameplay admitted.
+            admission.verify(AdmissionGate.Step.MEMORY_CONNECTION);
+            admission.verify(AdmissionGate.Step.LOGIN_CONFIGURATION);
+            admission.verify(AdmissionGate.Step.PLAY_PACKET_ROUTER);
+            connectionStatus="local_play_verified";
+        }else if(result==LocalConnectionProbe.Result.CONFIGURATION_READY){
             admission.verify(AdmissionGate.Step.MEMORY_CONNECTION);
             admission.verify(AdmissionGate.Step.LOGIN_CONFIGURATION);
             connectionStatus="local_configuration_ready";
@@ -96,6 +102,7 @@ final class SingleClientBootstrap {
             case CONFIGURATION_REJECTED -> "local_configuration_rejected";
             case CONFIGURATION_UNSUPPORTED -> "local_configuration_unsupported";
             case CONFIGURATION_TIMEOUT -> "local_configuration_timeout";
+            case PLAY_INCOMPLETE -> "local_play_incomplete";
             case CANCELLED -> "local_connection_cancelled";
             case PEER_NOT_SEEN -> "local_connection_not_seen";
             case CLOSE_NOT_CONFIRMED -> "local_connection_close_failed";

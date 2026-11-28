@@ -11,3 +11,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.4: Windows CI passed 155 single-client + 588 historical checks; actual Minecraft probe untested.
 - sc.dev.5: real memory login/configuration exchange up to server ready; final ACK withheld. CI pending, no player admission yet. Next: separate PLAY listener and client world, then actual registration and rendering.
+
+- sc.dev.5: CI passed 765 assertions, runtime pending.
+- sc.dev.6: explicit diagnostic real local player admission and PLAY projection; CI/runtime pending. No renderer or full gameplay. Next: verify real admission, implement complete per-seat client level/chunk data and game input.

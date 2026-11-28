@@ -9,23 +9,24 @@ import net.minecraft.client.server.IntegratedServer;
 
 /**
  * Opens a real vanilla memory connection to the existing integrated server.
- * Runs guest login/configuration up to server ready; never sends final configuration ACK.
- * No new player, port, server or process is created.
+ * Explicit diagnostic mode may briefly admit a real guest through vanilla registration.
+ * Never creates a port, server or process. Closes guest and checks server cleanup.
  * All server list inspection is scheduled on the owning server thread.
  */
 final class LocalConnectionProbe {
-    enum Result { VERIFIED, CONFIGURATION_READY, CONFIGURATION_REJECTED, CONFIGURATION_UNSUPPORTED, CONFIGURATION_TIMEOUT, INVALID_ENDPOINT, HOST_CHANGED, PEER_NOT_SEEN, CLOSE_NOT_CONFIRMED, FAILED, CANCELLED }
+    enum Result { VERIFIED, CONFIGURATION_READY, PLAY_VERIFIED, PLAY_INCOMPLETE, CONFIGURATION_REJECTED, CONFIGURATION_UNSUPPORTED, CONFIGURATION_TIMEOUT, INVALID_ENDPOINT, HOST_CHANGED, PEER_NOT_SEEN, CLOSE_NOT_CONFIRMED, FAILED, CANCELLED }
     private record Observation(boolean hostOK,boolean guestSeen) {}
     private final IntegratedServer server;
     private final Connection host;
     private final UUID hostId;
     private final LocalGuestProfile profile;
+    private final boolean testPlay;
     private final LocalEndpointPolicy.Target target;
     private final CompletableFuture<Result> result=new CompletableFuture<>();
     private volatile boolean cancelled;
     private volatile Connection guest;
-    LocalConnectionProbe(IntegratedServer server,Connection host,UUID hostId,LocalEndpointPolicy.Target target,LocalGuestProfile profile){
-        this.server=server;this.host=host;this.hostId=hostId;this.target=target;this.profile=profile;
+    LocalConnectionProbe(IntegratedServer server,Connection host,UUID hostId,LocalEndpointPolicy.Target target,LocalGuestProfile profile,boolean testPlay){
+        this.server=server;this.host=host;this.hostId=hostId;this.target=target;this.profile=profile;this.testPlay=testPlay;
     }
     CompletableFuture<Result> result(){return result;}
     void start(){Thread.ofVirtual().name("MCT-local-connection-probe").start(this::run);}
@@ -53,6 +54,21 @@ final class LocalConnectionProbe {
         });
         return snapshot.get(2,TimeUnit.SECONDS);
     }
+    private boolean verifyAdmitted(UUID id,int entityId,SocketAddress peer)throws Exception{
+        var answer=new CompletableFuture<Boolean>();
+        server.execute(()->{
+            try{
+                var list=server.getPlayerList();
+                var p1=list.getPlayer(hostId);var p2=id==null?null:list.getPlayer(id);
+                answer.complete(!server.isPublished()&&host.isConnected()&&p1!=null&&p2!=null&&p1!=p2
+                    &&list.getPlayers().size()==2&&p2.getId()==entityId&&p2.connection!=null
+                    &&p2.connection.getConnection().isMemoryConnection()
+                    &&peer.equals(p2.connection.getConnection().getRemoteAddress())
+                    &&p2.getInventory()!=p1.getInventory());
+            }catch(RuntimeException ex){answer.completeExceptionally(ex);}
+        });
+        return answer.get(2,TimeUnit.SECONDS);
+    }
     private boolean hostEndpointStillValid(){
         return host.isConnected()&&host.isMemoryConnection()&&host.channel()!=null
             &&target.address().equals(host.channel().remoteAddress())&&target.hostPeer().equals(host.channel().localAddress());
@@ -78,13 +94,21 @@ final class LocalConnectionProbe {
         }
         if(cancelled)return Result.CANCELLED;
         if(!observed)return Result.PEER_NOT_SEEN;
-        var protocol=new LocalConfigurationExchange(opened,profile,hostId,()->!cancelled&&!server.isPublished()&&hostEndpointStillValid());
+        var protocol=new LocalConfigurationExchange(opened,profile,hostId,()->!cancelled&&!server.isPublished()&&hostEndpointStillValid(),server.registryAccess(),testPlay);
         var stage=protocol.run();
+        boolean admitted=stage==LocalConfigurationExchange.Result.PLAY_OBSERVED&&verifyAdmitted(protocol.acceptedId(),protocol.playSnapshot().entityId(),peer);
         if(!opened.channel().close().await(2,TimeUnit.SECONDS)||opened.isConnected())return Result.CLOSE_NOT_CONFIRMED;
         var after=observe(peer);
+        long cleanupEnd=System.nanoTime()+TimeUnit.SECONDS.toNanos(4);
+        while((!after.hostOK()||after.guestSeen())&&!cancelled&&System.nanoTime()<cleanupEnd){
+            Thread.sleep(50);after=observe(peer);
+        }
         if(!after.hostOK()||after.guestSeen()||!hostEndpointStillValid())return Result.CLOSE_NOT_CONFIRMED;
+        if(admitted)org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real guest admission observed; separate inventory; guest removed; host retained");
         return switch(stage){
             case SERVER_READY -> Result.CONFIGURATION_READY;
+            case PLAY_OBSERVED -> admitted?Result.PLAY_VERIFIED:Result.PLAY_INCOMPLETE;
+            case PLAY_INCOMPLETE -> Result.PLAY_INCOMPLETE;
             case REJECTED -> Result.CONFIGURATION_REJECTED;
             case UNSUPPORTED -> Result.CONFIGURATION_UNSUPPORTED;
             case TIMEOUT -> Result.CONFIGURATION_TIMEOUT;

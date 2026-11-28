@@ -105,10 +105,10 @@
   "minecraft_together.local_probe_failed": "Probe failed. See latest.log.",
   "minecraft_together.local_probe_timeout": "Probe timed out.",
   "minecraft_together.local_probe_transport_failed": "Local packet exchange failed.",
-  "minecraft_together.local_connection_button": "Test P2 login and configuration",
+  "minecraft_together.local_connection_button": "Test P2 admission (disposable world!)",
   "minecraft_together.local_connection_idle": "Connection not tested.",
   "minecraft_together.local_connection_require_context": "Run the P2 context test first.",
-  "minecraft_together.local_connection_checking": "Checking local channel...",
+  "minecraft_together.local_connection_checking": "Testing P2 world admission...",
   "minecraft_together.local_connection_verified": "Channel verified and closed. P2 not in world.",
   "minecraft_together.local_connection_invalid": "Closed integrated server unavailable.",
   "minecraft_together.local_connection_cancelled": "Connection test cancelled.",
@@ -118,5 +118,7 @@
   "minecraft_together.local_configuration_ready": "Configuration ready; P2 not in world.",
   "minecraft_together.local_configuration_rejected": "Local profile or protocol rejected.",
   "minecraft_together.local_configuration_unsupported": "Unsupported P2 configuration packet.",
-  "minecraft_together.local_configuration_timeout": "Configuration timed out."
+  "minecraft_together.local_configuration_timeout": "Configuration timed out.",
+  "minecraft_together.local_play_verified": "P2 admitted and removed; probe passed.",
+  "minecraft_together.local_play_incomplete": "PLAY not verified. See latest.log."
 }
