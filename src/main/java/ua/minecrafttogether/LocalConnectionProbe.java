@@ -31,6 +31,7 @@ final class LocalConnectionProbe {
     // Server-thread-only snapshots; each seat owns its own cache.
     private final net.minecraft.world.item.ItemStack[] sentHotbar=new net.minecraft.world.item.ItemStack[36];
     private long lastFullHotbar;
+    private boolean firstMenuSnapshot=true;
     private void syncGuestHotbar(net.minecraft.server.level.ServerPlayer player){
         long now=System.nanoTime();boolean full=now-lastFullHotbar>=3_000_000_000L||lastFullHotbar==0;
         for(int slot=0;slot<sentHotbar.length;slot++){
@@ -41,7 +42,22 @@ final class LocalConnectionProbe {
                 sentHotbar[slot]=copy.copy();
             }
         }
-        if(full)lastFullHotbar=now;
+        if(full){
+            lastFullHotbar=now;
+            // A player-inventory slot packet has no menu state ID. Supply the
+            // real vanilla menu snapshot as well, only for the admitted guest.
+            // This is read-only except the normal server menu revision counter.
+            var menu=player.inventoryMenu;
+            if(player.containerMenu==menu){
+                var items=menu.getItems().stream().map(net.minecraft.world.item.ItemStack::copy).toList();
+                int stateId=menu.incrementStateId();
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket(menu.containerId,stateId,items,menu.getCarried().copy()));
+                if(firstMenuSnapshot){
+                    firstMenuSnapshot=false;
+                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 authoritative vanilla InventoryMenu snapshot: state={}, slots={}",stateId,items.size());
+                }
+            }
+        }
     }
     GuestTerrainPreview.Capture capture(){return capture;}
     LocalConnectionProbe(IntegratedServer server,Connection host,UUID hostId,LocalEndpointPolicy.Target target,LocalGuestProfile profile,boolean testPlay){

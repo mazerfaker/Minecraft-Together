@@ -279,7 +279,8 @@ final class SingleClientBootstrap {
         private java.util.concurrent.CompletableFuture<Boolean> storageObserved;
         private int storagePhase,hostStorage;
         private java.util.concurrent.CompletableFuture<Boolean> storageSent;
-        private long storageCheck;
+        private long storageCheck,storageLog;
+        private boolean storageServerOK;
         private void prepareInventory(Minecraft c,int entity){
             var server=c.getSingleplayerServer();var owner=c.player.getUUID();inventoryFixture=new java.util.concurrent.CompletableFuture<>();
             server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
@@ -537,6 +538,10 @@ final class SingleClientBootstrap {
                         var session=connectionProbe.live();var inv=session.inventory();var bar=session.hotbar();
                         if(!storageFixture.isDone()||inv==null||bar==null)return;
                         storageFixture.join();session.inventoryCursor(9);
+                        if(System.nanoTime()-storageLog>=2_000_000_000L){
+                            storageLog=System.nanoTime();
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Storage smoke phase={}, selected={}, storage9={}, hotbar3={}, serverSwap={}, pending={}",storagePhase,bar.selected(),inv.count(9),bar.count(3),storageServerOK,storageSent!=null&&!storageSent.isDone());
+                        }
                         if(storagePhase==0&&inv.count(9)==4&&bar.count(3)==2&&bar.selected()==3){
                             if(storageSent==null)storageSent=session.offerTrackedAction(GuestActions.Request.swapStorage(9));
                             if(storageSent!=null&&storageSent.isDone()){boolean sent=storageSent.join();storageSent=null;if(sent){storagePhase=1;org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest storage swap dispatched");}}
@@ -553,8 +558,9 @@ final class SingleClientBootstrap {
                                 }catch(Exception e){answer.completeExceptionally(e);}});
                             }
                             if(storageObserved!=null&&storageObserved.isDone()){
-                                boolean ok=storageObserved.join();storageObserved=null;
+                                boolean ok=storageObserved.join();storageObserved=null;storageServerOK=ok;
                                 if(ok&&inv.count(9)==2&&bar.count(3)==4&&session.inventoryPanel()!=null&&nativeWorld!=null&&nativeWorld.vanillaInventory().matches(9,3,net.minecraft.world.item.Items.COBBLESTONE,2,net.minecraft.world.item.Items.DIRT,4)){
+                                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real server swap and native P2 menu contents confirmed; starting vanilla GUI extraction");
                                     nativeWorld.vanillaInventory().verifyNativeScreen();
                                     org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 real storage/hotbar swap verified: server item types and guest counts synchronized, P1 unchanged");
                                     session.inventoryCursor(-1);closeSplit();connectionProbe.stop();next(6,30);

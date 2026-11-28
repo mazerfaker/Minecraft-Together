@@ -121,3 +121,6 @@
 
 ## v0.3.0-sc.dev.19 — Vanilla architecture refactor, phase 1
 - Persistent native LocalPlayer created by MultiPlayerGameMode for isolated guest ClientLevel; native Inventory/InventoryMenu/InventoryScreen bound to P2. Authoritative ItemStack copies published across worker/client boundary with revision tracking, retaining item identity and components. CI requires real vanilla menu contents after swap and actual screen extraction of items and player preview in a synchronous P2 context; host restored in finally. Existing split renderer and storage UI retained as fallback until vanilla GUI output target/input routing verified. No claim that native screen is visible during gameplay yet. CI pending.
+
+## v0.3.0-sc.dev.19.1 — Native menu synchronization hotfix
+- sc.dev.18 and sc.dev.19 compiled but runtime timed out before swap dispatch (stage 11). Send authoritative vanilla container-0 content with actual menu state ID and carried stack in addition to inventory slot packets. Handle cursor updates, log fixture, dispatch preconditions and server result separately. Preserve native LocalPlayer/menu/screen and all runtime gates; GUI output not yet connected. CI pending.

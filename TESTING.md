@@ -189,3 +189,6 @@ Retain mining/mob attack and all prior gates. Seed P2 storage slot 9 with dirt x
 
 ## sc.dev.19
 Retain all sc.dev.18 gates. Validate native guest InventoryMenu slot 9 cobblestone x2 and slot 39 dirt x4 after real swap; require actual vanilla InventoryScreen extraction emits at least two item render states and one player picture-in-picture state while a narrowly scoped P2 context is active; restore P1 player/level/gameMode in finally and verify P1 listener/renderer/screen unchanged. This is extraction only, not GPU proof of displayed vanilla inventory; old overlay remains until next milestone. Do not tick or send packets through detached LocalPlayer.
+
+## sc.dev.19.1
+Retain every runtime gate, require actual menu content/state ID reception and real swap before vanilla GUI extraction. Log storage phase, guest selected slot and counts, server result and dispatch status. No automatic gameplay retry after a successful dispatch; no relaxing server verification. Physical pad and native GUI GPU output still pending.

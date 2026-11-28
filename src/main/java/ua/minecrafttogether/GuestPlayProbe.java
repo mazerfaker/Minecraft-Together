@@ -32,6 +32,8 @@ final class GuestPlayProbe {
     private long nativeInventoryPublished=-1;
     private int inventoryStateId=-1;
     private boolean cursorEmpty=true;
+    private long lastSwapRejectLog;
+    private boolean firstMenuReceived=true;
     private final GuestCombat combat=new GuestCombat();
     private boolean act(GuestActions.Request request){
         var pose=state.snapshot().pose();if(!request.valid(pose))return false;
@@ -40,7 +42,14 @@ final class GuestPlayProbe {
             case SELECT -> {guest.send(new ServerboundSetCarriedItemPacket(request.slot()));state.slot(request.slot());}
             case DROP -> guest.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.DROP_ITEM,net.minecraft.core.BlockPos.ZERO,net.minecraft.core.Direction.DOWN));
             case SWAP_STORAGE -> {
-                if(inventoryStateId<0||!cursorEmpty)return false;
+                if(inventoryStateId<0||!cursorEmpty){
+                    long now=System.nanoTime();
+                    if(now-lastSwapRejectLog>=2_000_000_000L){
+                        lastSwapRejectLog=now;
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").warn("[MCT-SC] Guest swap not sent: menuState={}, cursorEmpty={}",inventoryStateId,cursorEmpty);
+                    }
+                    return false;
+                }
                 // No speculative inventory write. The server performs the ordinary
                 // number-key swap and the guest receives authoritative updates.
                 guest.send(new ServerboundContainerClickPacket(0,inventoryStateId,(short)request.slot(),(byte)state.snapshot().slot(),net.minecraft.world.inventory.ContainerInput.SWAP,new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<net.minecraft.network.HashedStack>(),net.minecraft.network.HashedStack.EMPTY));
@@ -98,9 +107,18 @@ final class GuestPlayProbe {
         }else if(packet instanceof ClientboundSetPlayerInventoryPacket p){
             return state.inventory(p.slot(),p.contents());
         }else if(packet instanceof ClientboundContainerSetContentPacket p){
-            if(p.containerId()==0){inventoryStateId=p.stateId();cursorEmpty=p.carriedItem().isEmpty();for(int i=9;i<=44&&i<p.items().size();i++)if(!state.menuHotbar(i,p.items().get(i)))return false;}
+            if(p.containerId()==0){
+                inventoryStateId=p.stateId();cursorEmpty=p.carriedItem().isEmpty();
+                if(firstMenuReceived){
+                    firstMenuReceived=false;
+                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest received vanilla inventory menu: state={}, slots={}, cursorEmpty={}",inventoryStateId,p.items().size(),cursorEmpty);
+                }
+                for(int i=9;i<=44&&i<p.items().size();i++)if(!state.menuHotbar(i,p.items().get(i)))return false;
+            }
         }else if(packet instanceof ClientboundContainerSetSlotPacket p){
             if(p.getContainerId()==0){inventoryStateId=p.getStateId();if(!state.menuHotbar(p.getSlot(),p.getItem()))return false;}
+        }else if(packet instanceof ClientboundSetCursorItemPacket p){
+            cursorEmpty=p.contents().isEmpty();
         }else if(packet instanceof ClientboundOpenScreenPacket p){
             // Container UI not implemented yet; close only the guest menu, never P1's.
             guest.send(new ServerboundContainerClosePacket(p.getContainerId()));

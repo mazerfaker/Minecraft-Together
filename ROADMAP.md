@@ -54,3 +54,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.20: vanilla HUD and container/game-mode context, crafting/chests; validate packets and host independence.
 - sc.dev.21: vanilla movement and native entity/world rendering; performance and physical controllers.
 - Alpha only after actual two-player end-to-end verification. Version numbers after dev.19 provisional.
+
+- sc.dev.19.1 stabilization required before native GUI output (renumber that subsequent milestone sc.dev.19.2). Both dev.18/dev.19 runtime stopped at storage swap; native screen extraction still unverified.
