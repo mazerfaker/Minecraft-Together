@@ -1,1 +1,1 @@
-sc.dev.5 run 46137318937: 177 Single Client + 588 historical assertions; BUILD SUCCESSFUL in 38s; artifact 15260720019. sc.dev.6 build and real guest admission test pending. No real-world runtime or playable P2 confirmed.
+sc.dev.6 run 46141636135: 1218 Single Client + 588 historical assertions, BUILD SUCCESSFUL in 36s, artifact 15262010567. sc.dev.7 CI pending. Actual Minecraft admission and chunk decoding not tested.

@@ -14,3 +14,6 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 
 - sc.dev.5: CI passed 765 assertions, runtime pending.
 - sc.dev.6: explicit diagnostic real local player admission and PLAY projection; CI/runtime pending. No renderer or full gameplay. Next: verify real admission, implement complete per-seat client level/chunk data and game input.
+
+- sc.dev.6: CI passed 1806 checks, real admission not confirmed.
+- sc.dev.7: decoded terrain and lighting cache, block and basic entity updates; CI/runtime pending. Independent renderable ClientLevel, full entity synchronization, inventory and sustained session remain open. Next: runtime evidence before renderer.

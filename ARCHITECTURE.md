@@ -14,3 +14,6 @@ LocalConfigurationExchange owns guest-only login/config listener with bounded pa
 
 ## sc.dev.6
 GuestPlayProbe installs a separate packet listener using the vanilla PLAY protocol before final config ACK in an explicit disposable-world test. GuestPlayState retains position, health, slot, copied inventory updates and bounded chunk coordinate set; no P1 state mutation. Server confirms actual guest entity ID, distinct inventory, memory peer and two players. Close guest and wait for one host to remain. This diagnostic deliberately does not mark full gameplay admitted. No client world rendering or movement simulation. Vanilla admission may write guest data; test world only.
+
+## sc.dev.7
+GuestChunkWorld worker-owned 64-chunk LRU stores actual decoded block/biome sections and separate light nibble arrays. Reads packet's dimension height and palette factory; rejects oversized, malformed or trailing chunk section payload. Loaded chunks accept block and section updates; unloaded deltas ignored. Entity table bounded to 2048 with add/absolute sync/remove. GuestPlayProbe success now requires decoded terrain at current guest pose. Cache released at end of short diagnostic; no live ClientLevel, mesh or P1 mutations.

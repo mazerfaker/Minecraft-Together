@@ -34,3 +34,8 @@
 - Explicit disposable-world test of normal local guest admission, separate PLAY listener and bounded diagnostic projection.
 - Verify actual server guest entity/peer/distinct inventory, close guest and observe host retained. No gameplay or rendering yet.
 - Added play projection tests; dev.5 CI passed, dev.6 CI/runtime pending.
+
+## v0.3.0-sc.dev.7 — Independent terrain cache foundation
+- Decode real chunk sections into private bounded cache; separate sky/block lighting, block/section changes and basic entity add/absolute sync/remove.
+- Require terrain at P2 pose for diagnostic success. Cache cleanup; new index/light fixtures.
+- dev.6 CI confirmed; dev.7 CI/runtime pending. No full ClientLevel or gameplay.

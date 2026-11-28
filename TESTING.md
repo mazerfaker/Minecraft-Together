@@ -129,3 +129,6 @@ LocalConfigurationTest covers profile validation, server-supplied local identity
 
 ## sc.dev.6
 GuestPlayStateTest validates actual position packet relative/absolute calculations, readiness, independent projections, health/slot and bounded chunk set. Real test (disposable closed world ONLY): save name, run context test, run Test P2 admission. Guest may briefly enter world and vanilla may save guest data. Expect actual two-player server observation, guest removed and P1 retained; if fails inspect latest.log. CI does not start Minecraft. Full chunks/rendering, inventory synchronization and gameplay are not yet implemented.
+
+## sc.dev.7
+GuestWorldCacheTest verifies independent LRU caches, replacement/forget/clear, negative and boundary section indices, nibble decoding, copy isolation, empty and invalid light masks. Real probe requires disposable closed world, then save P2, context test, admission/chunk test. Check [MCT-SC] P2 decoded terrain log, actual admission/removal and unchanged host. Tests do not run actual Minecraft, decode a real saved chunk or render it. Full world sync and sustained session remain pending.

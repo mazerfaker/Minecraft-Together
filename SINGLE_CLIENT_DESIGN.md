@@ -29,3 +29,6 @@ Replace the open/close-only probe with actual guest login and configuration prot
 
 ## sc.dev.6 — supersedes earlier no-admission scope for explicit diagnostic only
 Real local admission experiment: separate PLAY listener installed before normal final config ACK, bound to server registry access on memory transport. Own bounded queue and guest-only diagnostic projection, vanilla server registration, server-thread check of guest entity/connection/inventory, then close and wait for vanilla removal. No authentication settings changes or external connection. No full independent ClientLevel; chunk coordinates only, ignored packets not applied. World may be mutated/saved by vanilla admission; disposable closed world required. Full gameplay remains gated. Runtime not verified.
+
+## sc.dev.7
+Private GuestChunkWorld decodes LevelChunkSection data with dimension minY/height and the existing memory registry access, bounds 64 resident chunks and 64 sections per chunk. Own sky/block arrays; no P1 cache or light engine. Handles block/section updates, entity spawn/absolute position/removal; readiness requires actual decoded block at guest pose. LRU eviction, no full ClientLevel or rendering. Diagnostic closes after success and releases cache. No claim of real runtime success. APIs checked against 26.1.x javadocs; Forge CI remains compile authority.
