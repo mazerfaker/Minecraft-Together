@@ -60,3 +60,6 @@ CI pure Java: display settings, swap/selection, save/reload preserving unknown p
 Test keyboard+pad, pad+keyboard, two pads; duplicate START rejection; controller disconnect before launch; session nonce; reset/swap; input ownership and focus in both windows. Forge build and launch required; no runtime claims.
 
 Forge acceptance: single Windows Forge workflow; runtime JAR metadata/classes, load with Forge 64.1.6; same real-session and input acceptance matrix. No Forge runtime claim.
+
+## dev.8 first compile
+Run 46125976962: dependency resolution and Mavenizer completed; compileJava reported five errors for two removed methods. Replaced Window.getWindow() with handle() and LocalPlayer.displayClientMessage with Gui.setOverlayMessage. Artifact cleanup succeeded for all five retired artifacts. Removed the one-shot cleanup job from the workflow. New CI pending.

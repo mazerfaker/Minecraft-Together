@@ -64,7 +64,7 @@ final class SplitScreenManager {
         Rect target;
         try { target=calculate(next==Layout.DUAL_MONITOR?display.bounds():display.workarea(),next,p.player(),p.gap()); }
         catch (IllegalArgumentException e) { return false; }
-        long window=c.getWindow().getWindow();
+        long window=c.getWindow().handle();
         try (MemoryStack s=MemoryStack.stackPush()) {
             var x=s.mallocInt(1); var y=s.mallocInt(1); var w=s.mallocInt(1); var h=s.mallocInt(1);
             if (!active()) {
@@ -97,7 +97,7 @@ final class SplitScreenManager {
     }
     void restore(Minecraft c) {
         if (!active()) return;
-        long window=c.getWindow().getWindow();
+        long window=c.getWindow().handle();
         GLFW.glfwSetWindowAttrib(window,GLFW.GLFW_DECORATED,decorated);
         if (!c.getWindow().isFullscreen()) {
             var all=displays();

@@ -43,31 +43,3 @@ jobs:
           name: minecraft-together-26.1.2-forge-64.1.6
           path: dist-forge/
           if-no-files-found: error
-
-  remove-retired-artifacts:
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      github.event.head_commit.message == 'Fix dev.8 workflow syntax and retire old artifacts'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - name: Remove five verified legacy artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          for pair in 46124133137:15254628417 46124502886:15255027071 46124870441:15255113753 46125327693:15255252898 46125608527:15254898732; do
-            run_id="${pair%:*}"
-            artifact_id="${pair#*:}"
-            found="$(gh api "repos/$GH_REPO/actions/runs/$run_id/artifacts" --jq ".artifacts[] | select(.id == $artifact_id and .name == \"minecraft-together-prototype\") | .id")"
-            if [[ "$found" == "$artifact_id" ]]; then
-              gh api --method DELETE "repos/$GH_REPO/actions/artifacts/$artifact_id"
-              echo "Removed retired artifact $artifact_id"
-            else
-              echo "Artifact $artifact_id not present; skipping"
-            fi
-          done

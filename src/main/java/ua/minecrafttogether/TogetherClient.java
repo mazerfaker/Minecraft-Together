@@ -38,7 +38,7 @@ public final class TogetherClient {
             if(localJoin && c.getCurrentServer()!=null && ("127.0.0.1:"+joinPort).equals(c.getCurrentServer().ip)) {
                 boolean managed=guest!=null && attempted && guest.port()==joinPort;
                 c.execute(()->{
-                    if(managed) { guestJoined=true; guestRevision=0; report(SessionTicket.State.JOINED); pollGuestDisplay(c); if(sessionController==InputAssignment.KEYBOARD) GLFW.glfwFocusWindow(c.getWindow().getWindow()); }
+                    if(managed) { guestJoined=true; guestRevision=0; report(SessionTicket.State.JOINED); pollGuestDisplay(c); if(sessionController==InputAssignment.KEYBOARD) GLFW.glfwFocusWindow(c.getWindow().handle()); }
                     else applyPreferred(c);
                 });
             }
@@ -61,7 +61,7 @@ public final class TogetherClient {
         try { guest.report(state); } catch(Exception e) { LoggerFactory.getLogger("Minecraft Together").warn("Could not report local session state"); }
     }
     private void message(Minecraft c,String key) {
-        if(c.player!=null) c.player.displayClientMessage(Component.translatable("minecraft_together."+key),true);
+        if(c.player!=null) c.gui.setOverlayMessage(Component.translatable("minecraft_together."+key),false);
     }
     private boolean applyDisplay(Minecraft c,DisplaySettings s) {
         boolean ok=split.apply(c,s.forPlayer(profile),s.layout());
@@ -133,7 +133,7 @@ public final class TogetherClient {
         ConnectScreen.startConnecting(c.screen,c,ServerAddress.parseString(address),new ServerData("Minecraft Together",address,ServerData.Type.OTHER),false,null);
     }
     private void tick(Minecraft c) {
-        long w=c.getWindow().getWindow();
+        long w=c.getWindow().handle();
         boolean launch=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F6)==GLFW.GLFW_PRESS;
         boolean preferred=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F7)==GLFW.GLFW_PRESS;
         boolean a=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F8)==GLFW.GLFW_PRESS;

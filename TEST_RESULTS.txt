@@ -1,1 +1,1 @@
-dev.8: Minecraft 26.1.2 / Forge 64.1.6 / Java 25 / FG7 migration, CI pending. Old results are historical only; real gameplay untested.
+dev.8: run 46125976962 successfully resolved Forge 64.1.6 and Java 25 dependencies, then failed compileJava (5 references to 2 obsolete methods). All five legacy Fabric artifacts removed successfully in the same run. Fixed Window.handle() and Gui.setOverlayMessage(); new CI pending. Gameplay untested.
