@@ -63,3 +63,6 @@ Forge acceptance: single Windows Forge workflow; runtime JAR metadata/classes, l
 
 ## dev.8 first compile
 Run 46125976962: dependency resolution and Mavenizer completed; compileJava reported five errors for two removed methods. Replaced Window.getWindow() with handle() and LocalPlayer.displayClientMessage with Gui.setOverlayMessage. Artifact cleanup succeeded for all five retired artifacts. Removed the one-shot cleanup job from the workflow. New CI pending.
+
+## dev.8 second compile (run 46127119968)
+compileJava, processResources, jar, compileTestJava and prototypeTest succeeded against Minecraft 26.1.2 / Forge 64.1.6. All 442 standalone assertions passed. Gradle 9.5.0 :test failed because the suite is a Java main rather than a discovered JUnit test. The fix explicitly allows empty standard test discovery while making :test depend on :prototypeTest; check also depends on prototypeTest. No assertions are skipped. Artifact packaging was skipped on the failed run; new CI pending. Minecraft gameplay remains untested.

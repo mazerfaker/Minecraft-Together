@@ -34,3 +34,10 @@ tasks.register('prototypeTest', JavaExec) {
     mainClass = 'ua.minecrafttogether.PrototypeTest'
 }
 check.dependsOn prototypeTest
+
+// The regression suite is a standalone Java main, not a JUnit test class.
+// Gradle 9 rejects empty test discovery by default. Keep the real suite mandatory.
+tasks.named('test', Test) {
+    dependsOn tasks.named('prototypeTest')
+    failOnNoDiscoveredTests = false
+}

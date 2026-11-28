@@ -3,7 +3,7 @@
 ## v0.1.0-dev.8 — Minecraft 26.1.2 / Forge 64.1.6
 - New sole target, Java 25, Gradle 9.5.0 and ForgeGradle 7.0.29.
 - Updated event registration and screen rendering/input APIs for 26.1.2; retained co-op features and tests.
-- Removed all five obsolete Fabric distribution artifacts via successful CI cleanup; retired the one-shot job. Historical commits retained. Fixed five compile errors caused by Window.getWindow() and LocalPlayer.displayClientMessage changes. New compile and gameplay validation pending.
+- Removed all five obsolete Fabric distribution artifacts via successful CI cleanup; retired the one-shot job. Historical commits retained. Fixed five compile errors caused by Window.getWindow() and LocalPlayer.displayClientMessage changes. Compile and 442 standalone assertions passed on run 46127119968; Gradle standard test discovery failed. Configured :test to depend on the mandatory prototypeTest suite and allow no discovered JUnit tests. New CI and gameplay validation pending.
 
 ## v0.1.0-dev.7 — Forge only
 - Consolidated ForgeGradle, Mojang mappings, client adapters, common modules, assets and regression tests into the root project.
