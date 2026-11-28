@@ -93,5 +93,15 @@
   "minecraft_together.local_guest_saved": "Profile saved. Second player is not implemented yet.",
   "minecraft_together.local_guest_invalid": "Invalid name or matches P1.",
   "minecraft_together.local_guest_failed": "Could not save profile.",
-  "minecraft_together.local_guest_no_auth": "Local profile — no online authentication."
+  "minecraft_together.local_guest_no_auth": "Local profile — no online authentication.",
+  "minecraft_together.local_probe_button": "Test P2 server context",
+  "minecraft_together.local_probe_idle": "Not tested. Use a disposable world.",
+  "minecraft_together.local_probe_save_first": "Save P2 name first.",
+  "minecraft_together.local_probe_checking": "Checking server object...",
+  "minecraft_together.local_probe_verified": "Separate object and inventory; P2 not in world.",
+  "minecraft_together.local_probe_host": "Host missing.",
+  "minecraft_together.local_probe_lan": "Only test in a closed singleplayer world.",
+  "minecraft_together.local_probe_collision": "Name or ID already in use.",
+  "minecraft_together.local_probe_failed": "Probe failed. See latest.log.",
+  "minecraft_together.local_probe_timeout": "Probe timed out."
 }

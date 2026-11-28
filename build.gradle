@@ -66,3 +66,11 @@ tasks.named('jar', Jar) {
         exclude "ua/minecrafttogether/${n}\$*.class"
     }
 }
+
+tasks.register('localSeatTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'ua.minecrafttogether.LocalSeatTest'
+}
+check.dependsOn localSeatTest
+tasks.named('test', Test) { dependsOn tasks.named('localSeatTest') }

@@ -14,3 +14,6 @@ P2 is a local guest seat, not an authenticated account. Enter a local display na
 - Alpha only after actual simultaneous gameplay is verified.
 
 Vanilla Java has a single client context; Forge does not provide a ready second local client abstraction. Major renderer, input and network integration is required; feasibility is not guaranteed. Preserve verified old prototype on main, but do not use its dual-client path for the new design.
+
+## sc.dev.2 implementation note
+Compile-time API checked against 26.1.2 ServerPlayer and PlayerList signatures; actual runtime construction remains to be tested. Explicit detached probe on integrated server thread, only closed world with one host. No player admission until independent client connection and packet lifecycle exists. A client-thread generation guard rejects stale callbacks. No world registration/tick/save is requested by the probe; vanilla constructor side effects are unverified. Use disposable world. Next: investigate local memory transport and per-seat packet dispatch with isolated client state, not an NPC or synthetic online login.

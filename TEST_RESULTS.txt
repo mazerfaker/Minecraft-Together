@@ -1,1 +1,1 @@
-Historical main alpha.1: 588 assertions passed, run 46132072829. Single-client sc.dev.1 CI pending; actual second player/rendering not implemented.
+sc.dev.1 run 46133851301: build successful in 34s, 14 local profile + 509 historical + 79 historical IPC assertions. sc.dev.2 CI pending; runtime probe not tested, no playable second player.

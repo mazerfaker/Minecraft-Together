@@ -93,5 +93,15 @@
   "minecraft_together.local_guest_saved": "Профіль збережено. Другий гравець ще не реалізований.",
   "minecraft_together.local_guest_invalid": "Некоректне ім'я або збігається з P1.",
   "minecraft_together.local_guest_failed": "Не вдалося зберегти профіль.",
-  "minecraft_together.local_guest_no_auth": "Локальний профіль — без онлайн-авторизації."
+  "minecraft_together.local_guest_no_auth": "Локальний профіль — без онлайн-авторизації.",
+  "minecraft_together.local_probe_button": "Тест серверного контексту P2",
+  "minecraft_together.local_probe_idle": "Тест ще не проведено. Використай тестовий світ.",
+  "minecraft_together.local_probe_save_first": "Спочатку збережи ім'я P2.",
+  "minecraft_together.local_probe_checking": "Перевірка серверного об'єкта...",
+  "minecraft_together.local_probe_verified": "Об'єкт та інвентар окремі; P2 не у світі.",
+  "minecraft_together.local_probe_host": "Хост відсутній.",
+  "minecraft_together.local_probe_lan": "Тест лише в закритому одиночному світі.",
+  "minecraft_together.local_probe_collision": "Ім'я або ID вже зайняті.",
+  "minecraft_together.local_probe_failed": "Помилка тесту. Див. latest.log.",
+  "minecraft_together.local_probe_timeout": "Час очікування тесту вичерпано."
 }

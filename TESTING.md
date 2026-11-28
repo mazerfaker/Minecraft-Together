@@ -111,3 +111,6 @@ Mandatory existing checks retained. Real runtime acceptance in ALPHA_TEST_UK.md.
 
 ## Single-client foundation
 Mandatory localGuestTest checks name rules, P1 collision, persistent local ID and corrupt config rejection. Historical regression suites retained but are not evidence of single-client gameplay. JAR verifies absence of legacy launcher/dual-client classes. Runtime test: open local world, START or pause menu, enter name, save, reopen and verify persistence. No second player expected yet.
+
+## sc.dev.2
+Mandatory LocalSeatTest verifies request lifecycle, duplicate requests, stale world/profile callbacks, reset and failure. Real test: disposable closed singleplayer world, save name P2, run explicit server probe. Expected distinct server object/inventory, no registered guest, no LAN, no additional process. Exit world and verify result resets. Do not use important saves before validation. CI does not execute the Minecraft probe.
