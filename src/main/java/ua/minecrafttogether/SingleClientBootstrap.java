@@ -296,6 +296,23 @@ final class SingleClientBootstrap {
         private java.util.concurrent.CompletableFuture<net.minecraft.world.phys.BlockHitResult> craftFixture;
         private java.util.concurrent.CompletableFuture<Boolean> craftAction,craftServer;
         private int craftPhase,plankBaseline;
+        private java.util.concurrent.CompletableFuture<net.minecraft.world.phys.BlockHitResult> furnaceFixture;
+        private java.util.concurrent.CompletableFuture<Boolean> furnaceAction,furnaceServer;
+        private int furnacePhase,ironBaseline;
+        private long furnaceCheck;
+        private void prepareFurnace(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();var owner=c.player.getUUID();furnaceFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{
+                var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                if(p1==null||p1==p2||server.isPublished())throw new IllegalStateException("Furnace fixture unavailable");
+                if(p2.containerMenu!=p2.inventoryMenu){furnaceFixture.complete(null);return;}
+                var pos=chestPos;p2.level().setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.FURNACE.defaultBlockState());
+                p2.getInventory().setItem(3,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON,1));
+                p2.getInventory().setItem(4,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL,1));p2.inventoryMenu.broadcastChanges();
+                ironBaseline=inventoryCount(p2.getInventory(),net.minecraft.world.item.Items.IRON_INGOT);
+                furnaceFixture.complete(new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos).add(0,.49,0),net.minecraft.core.Direction.UP,pos,false));
+            }catch(Exception e){furnaceFixture.completeExceptionally(e);}});
+        }
         private long craftCheck;
         private int inventoryCount(net.minecraft.world.entity.player.Inventory inv,net.minecraft.world.item.Item item){int count=0;for(int i=0;i<36;i++){var stack=inv.getItem(i);if(stack.is(item))count+=stack.getCount();}return count;}
         private void prepareCraft(Minecraft c,int entity){
@@ -727,13 +744,44 @@ final class SingleClientBootstrap {
                             craftAction=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.CHEST_CLOSE));if(craftAction!=null)craftPhase=8;
                         }else if(craftPhase==8){
                             if(!craftAction.isDone())return;if(!craftAction.join())throw new IllegalStateException("Craft close rejected");craftAction=null;craftPhase=9;
-                        }else if(craftPhase==9&&panel==null){closeSplit();connectionProbe.stop();next(6,30);}
+                        }else if(craftPhase==9&&panel==null){prepareFurnace(c,session.view().state().entityId());next(16,70);}
+                    }
+                    case 16 -> {
+                        if(!liveReady(c)||split==null){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();if(!furnaceFixture.isDone())return;var hit=furnaceFixture.join();if(hit==null){prepareFurnace(c,session.view().state().entityId());return;}
+                        var panel=session.chestPanel();var bar=session.hotbar();
+                        if(furnaceAction!=null){if(!furnaceAction.isDone())return;if(!furnaceAction.join())throw new IllegalStateException("Furnace action rejected phase="+furnacePhase);furnaceAction=null;furnacePhase++;}
+                        switch(furnacePhase){
+                            case 0 -> furnaceAction=session.offerTrackedAction(GuestActions.Request.use(hit));
+                            case 1 -> {if(panel!=null&&panel.snapshot().furnace()&&panel.snapshot().item(33).is(net.minecraft.world.item.Items.RAW_IRON)&&bar!=null&&bar.selected()==3)furnaceAction=session.offerTrackedAction(GuestActions.Request.chestSwap(0));}
+                            case 2 -> {if(panel!=null&&panel.snapshot().item(0).is(net.minecraft.world.item.Items.RAW_IRON))furnaceAction=session.offerTrackedAction(GuestActions.Request.select(4));}
+                            case 3 -> {if(panel!=null&&bar!=null&&bar.selected()==4&&panel.snapshot().item(34).is(net.minecraft.world.item.Items.COAL))furnaceAction=session.offerTrackedAction(GuestActions.Request.chestSwap(1));}
+                            case 4 -> {if(panel!=null&&panel.snapshot().furnace()&&nativeWorld.vanillaInventory().furnaceProgress()){split.requestFurnaceReadback();furnacePhase=5;}}
+                            case 5 -> {if(split.furnaceVerified()&&panel!=null&&panel.snapshot().item(2).is(net.minecraft.world.item.Items.IRON_INGOT)&&panel.snapshot().item(2).getCount()==1&&nativeWorld.vanillaInventory().furnaceMatches(2,net.minecraft.world.item.Items.IRON_INGOT,1))furnaceAction=session.offerTrackedAction(GuestActions.Request.chestSwap(2));}
+                            case 6 -> {
+                                if(panel==null||!panel.snapshot().item(0).isEmpty()||!panel.snapshot().item(1).isEmpty()||!panel.snapshot().item(2).isEmpty())return;
+                                int projected=0;for(int i=3;i<39;i++){var stack=panel.snapshot().item(i);if(stack.is(net.minecraft.world.item.Items.IRON_INGOT))projected+=stack.getCount();}
+                                if(projected!=ironBaseline+1)return;
+                                if(furnaceServer==null&&System.nanoTime()-furnaceCheck>250_000_000L){
+                                    furnaceCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();furnaceServer=answer;var server=c.getSingleplayerServer();var owner=c.player.getUUID();int entity=session.view().state().entityId();
+                                    server.execute(()->{try{
+                                        var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                                        if(p1==null||p1.containerMenu!=p1.inventoryMenu||p1.getInventory().getItem(3).getCount()!=hostCount||p1.getInventory().getItem(9).getCount()!=hostStorage)throw new IllegalStateException("P1 changed during smelting");
+                                        answer.complete(p2.containerMenu instanceof net.minecraft.world.inventory.FurnaceMenu&&p2.containerMenu.getSlot(0).getItem().isEmpty()&&p2.containerMenu.getSlot(1).getItem().isEmpty()&&p2.containerMenu.getSlot(2).getItem().isEmpty()&&inventoryCount(p2.getInventory(),net.minecraft.world.item.Items.IRON_INGOT)==ironBaseline+1);
+                                    }catch(Exception e){answer.completeExceptionally(e);}});
+                                }
+                                if(furnaceServer!=null&&furnaceServer.isDone()){boolean ok=furnaceServer.join();furnaceServer=null;if(ok){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real vanilla smelting verified: raw iron and coal consumed, iron ingot delivered to P2, P1 unchanged");furnacePhase=7;}}
+                            }
+                            case 7 -> furnaceAction=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.CHEST_CLOSE));
+                            case 8 -> {if(panel==null){closeSplit();connectionProbe.stop();next(6,30);}}
+                            default -> throw new IllegalStateException("Furnace phase");
+                        }
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

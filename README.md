@@ -90,3 +90,6 @@ LT opens vanilla crafting table. D-pad navigates the nine input slots (left/righ
 
 ## sc.dev.20.2.1 — Combat smoke stabilization
 The previous run stopped before crafting at the earlier combat gate. The disposable test now clears the target corridor and logs raycast selection, line of sight, positions and health. No changes to the game's attack logic or crafting. CI pending.
+
+## sc.dev.20.3 — Vanilla furnace prototype
+LT opens normal furnace. D-pad cycles input, fuel, output; LB/RB chooses hotbar, A swaps input/fuel or quick-moves output, B/Y closes. Server controls smelting and burn progress. Standard FurnaceScreen renders in P2 viewport. Blast furnace, smoker, recipe-book interaction, stack splitting and physical controller testing still pending. CI pending.

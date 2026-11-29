@@ -148,3 +148,6 @@
 
 ## v0.3.0-sc.dev.20.2.1 — Combat fixture isolation
 - dev.20.2 compiled but runtime stopped at the pre-crafting mob attack gate (stage 10). In the disposable test world only, clear the aim corridor and cow collision volume above the guest's supporting floor, place target at 1.8 blocks, log actual raycast target, line of sight, positions and health. Keep real server damage mandatory; no forced health changes, skipped gates or changes to regular gameplay. Crafting unchanged. CI pending.
+
+## v0.3.0-sc.dev.20.3 — Vanilla furnace
+- Extend supported menu transport to native FurnaceMenu/FurnaceScreen with three machine slots and 36 inventory slots. Synchronize four authoritative container data values for flame and progress; native slot swaps and result quick-move. Disposable smoke fixture uses raw iron + coal, checks real burn/cook progress and GUI GPU output, then exact server/guest ingot collection and P1 independence. CI pending.

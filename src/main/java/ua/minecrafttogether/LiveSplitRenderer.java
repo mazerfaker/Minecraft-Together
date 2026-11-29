@@ -33,7 +33,9 @@ final class LiveSplitRenderer implements AutoCloseable {
     private int frames,verticalVerified,horizontalVerified;
     private boolean closed,inventoryRequested,inventoryVerified;
     private InventoryReadback inventoryPending;
-    private boolean chestRequested,chestVerified,craftRequested,craftVerified;
+    private boolean chestRequested,chestVerified,craftRequested,craftVerified,furnaceRequested,furnaceVerified;
+    void requestFurnaceReadback(){furnaceRequested=true;}
+    boolean furnaceVerified(){return furnaceVerified;}
     void requestCraftReadback(){craftRequested=true;}
     boolean craftVerified(){return craftVerified;}
     void requestChestReadback(){chestRequested=true;}
@@ -158,13 +160,13 @@ final class LiveSplitRenderer implements AutoCloseable {
         var p2=ViewportManager.calculate(screen,layout,2,2);
         var panel=world.session().inventoryPanel();var chest=world.session().chestPanel();
         double scale=Math.min(1,640.0/Math.max(p2.width(),p2.height()));
-        scale=Math.max(scale,Math.min(1280.0/Math.max(p2.width(),p2.height()),Math.max(190.0/p2.width(),(chest==null||chest.snapshot().crafting()?170.0:122.0+chest.snapshot().rows*18)/p2.height())));
+        scale=Math.max(scale,Math.min(1280.0/Math.max(p2.width(),p2.height()),Math.max(190.0/p2.width(),(chest==null||chest.snapshot().crafting()||chest.snapshot().furnace()?170.0:122.0+chest.snapshot().rows*18)/p2.height())));
         targets(w,h,Math.max(1,(int)(p2.width()*scale)),Math.max(1,(int)(p2.height()*scale)));
         updateQuads(p1,p2,screen);
         drawGuest(c,view);
         var hotbar=world.session().hotbar();
         GpuBuffer before=null;VanillaGuestInventory.Bounds bounds=null;
-        boolean verify=smoke&&inventoryPending==null&&(chest!=null?(chest.snapshot().crafting()?craftRequested&&!craftVerified:chestRequested&&!chestVerified):panel!=null&&inventoryRequested&&!inventoryVerified);
+        boolean verify=smoke&&inventoryPending==null&&(chest!=null?(chest.snapshot().furnace()?furnaceRequested&&!furnaceVerified:chest.snapshot().crafting()?craftRequested&&!craftVerified:chestRequested&&!chestVerified):panel!=null&&inventoryRequested&&!inventoryVerified);
         boolean verifyHud=smoke&&chest==null&&panel==null&&hotbar!=null&&frames>=3&&pending==null&&(vertical?verticalVerified==0:horizontalVerified==0)&&System.nanoTime()-lastReadback>=500_000_000L;
         try{
         if(chest!=null){if(verify)before=copyPixels(guestTarget,"MCT chest before");bounds=world.vanillaInventory().renderChest(guestTarget,chest);}
@@ -183,7 +185,7 @@ final class LiveSplitRenderer implements AutoCloseable {
             tile(pass,guestTarget.getColorTextureView(),6);
         }
         if(verifyHud){queueReadback(before,composite,p2,guestTarget,vertical,bounds);before=null;}
-        if(verify){queueInventoryReadback(before,main,p1,p2,bounds,chest==null?0:chest.snapshot().crafting()?2:1);before=null;}
+        if(verify){queueInventoryReadback(before,main,p1,p2,bounds,chest==null?0:chest.snapshot().furnace()?3:chest.snapshot().crafting()?2:1);before=null;}
         try(var pass=encoder.createRenderPass(()->"MCT split present",main.getColorTextureView(),OptionalInt.empty())){
             tile(pass,composite.getColorTextureView(),12);
         }
@@ -231,8 +233,8 @@ final class LiveSplitRenderer implements AutoCloseable {
                 int p2=matchingSamples(a,r.gw(),r.gh(),cm.data(),r.w(),r.h(),r.p2());
                 int p1=matchingSamples(hm.data(),r.w(),r.h(),cm.data(),r.w(),r.h(),r.p1());
                 if(changed<500||light<100||p2<244||p1<244)throw new IllegalStateException("Vanilla inventory GPU gate: changed="+changed+", light="+light+", P2="+p2+", P1="+p1);
-                if(r.menuKind()==2)craftVerified=true;else if(r.menuKind()==1)chestVerified=true;else inventoryVerified=true;
-                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Vanilla {} GPU output verified: {} changed panel pixels, {} light pixels, P2 composite {}/256, P1 preserved {}/256",r.menuKind()==2?"CraftingScreen":r.menuKind()==1?"ContainerScreen":"InventoryScreen",changed,light,p2,p1);
+                if(r.menuKind()==3)furnaceVerified=true;else if(r.menuKind()==2)craftVerified=true;else if(r.menuKind()==1)chestVerified=true;else inventoryVerified=true;
+                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Vanilla {} GPU output verified: {} changed panel pixels, {} light pixels, P2 composite {}/256, P1 preserved {}/256",r.menuKind()==3?"FurnaceScreen":r.menuKind()==2?"CraftingScreen":r.menuKind()==1?"ContainerScreen":"InventoryScreen",changed,light,p2,p1);
             }
         }
     }

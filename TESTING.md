@@ -216,3 +216,6 @@ Keep all prior gates. After server chest close, place crafting table in disposab
 
 ## sc.dev.20.2.1
 Isolate combat target in disposable CI terrain, preserve supporting floor, use read-only aim sampling diagnostics and require actual cow health reduction via the existing vanilla attack path. All subsequent chest/crafting gates remain mandatory. No direct damage or gameplay behavior changes.
+
+## sc.dev.20.3
+Keep all gates. After craft closes, create disposable furnace and seed raw iron and coal in slots 3 and 4. Use real block interaction, swap input and fuel through server packets, verify positive native burn and lit progress and native GPU screen; await vanilla completion, quick-move ingot, require exact +1 server and guest ingot, empty machine slots and unchanged P1. No forced cooking or damage. CI pending.

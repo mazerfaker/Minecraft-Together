@@ -36,11 +36,12 @@ final class GuestPlayProbe {
     private boolean firstMenuReceived=true;
     private int chestId=-1,chestRows,chestState=-1;
     private long chestRevision;
+    private final int[] chestData=new int[4];
     private net.minecraft.network.chat.Component chestTitle;
     private java.util.ArrayList<net.minecraft.world.item.ItemStack> chestItems;
     private net.minecraft.world.item.ItemStack chestCarried=net.minecraft.world.item.ItemStack.EMPTY;
-    private void publishChest(){if(chestId>0&&chestItems!=null)live.publishChest(new GuestChest.Snapshot(chestId,chestRows,chestState,++chestRevision,chestTitle,chestItems,chestCarried));}
-    private void clearChest(){chestId=-1;chestState=-1;chestItems=null;chestCarried=net.minecraft.world.item.ItemStack.EMPTY;live.publishChest(null);}
+    private void publishChest(){if(chestId>0&&chestItems!=null)live.publishChest(new GuestChest.Snapshot(chestId,chestRows,chestState,++chestRevision,chestTitle,chestItems,chestCarried,chestData));}
+    private void clearChest(){chestId=-1;chestState=-1;chestItems=null;java.util.Arrays.fill(chestData,0);chestCarried=net.minecraft.world.item.ItemStack.EMPTY;live.publishChest(null);}
     private final GuestCombat combat=new GuestCombat();
     private boolean act(GuestActions.Request request){
         var pose=state.snapshot().pose();if(!request.valid(pose))return false;
@@ -51,7 +52,7 @@ final class GuestPlayProbe {
             case DROP -> guest.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.DROP_ITEM,net.minecraft.core.BlockPos.ZERO,net.minecraft.core.Direction.DOWN));
             case CHEST_SWAP -> {
                 if(chestId<=0||chestState<0||chestItems==null||request.slot()>=GuestChest.menuSlots(chestRows)||!chestCarried.isEmpty())return false;
-                var input=chestRows==0&&request.slot()==0?net.minecraft.world.inventory.ContainerInput.QUICK_MOVE:net.minecraft.world.inventory.ContainerInput.SWAP;
+                var input=(chestRows==0&&request.slot()==0||chestRows==7&&request.slot()==2)?net.minecraft.world.inventory.ContainerInput.QUICK_MOVE:net.minecraft.world.inventory.ContainerInput.SWAP;
                 byte button=input==net.minecraft.world.inventory.ContainerInput.QUICK_MOVE?0:(byte)state.snapshot().slot();
                 guest.send(new ServerboundContainerClickPacket(chestId,chestState,(short)request.slot(),button,input,new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<net.minecraft.network.HashedStack>(),net.minecraft.network.HashedStack.EMPTY));
             }
@@ -138,12 +139,14 @@ final class GuestPlayProbe {
         }else if(packet instanceof ClientboundContainerSetSlotPacket p){
             if(p.getContainerId()==0){inventoryStateId=p.getStateId();if(!state.menuHotbar(p.getSlot(),p.getItem()))return false;}
             else if(p.getContainerId()==chestId&&chestItems!=null){int i=p.getSlot();if(i<0||i>=chestItems.size())return false;chestState=p.getStateId();chestItems.set(i,p.getItem().copy());int n=i-GuestChest.menuSlots(chestRows);if(n>=0&&!state.inventory(n<27?n+9:n-27,p.getItem()))return false;publishChest();}
+        }else if(packet instanceof ClientboundContainerSetDataPacket p){
+            if(p.getContainerId()==chestId&&chestRows==7&&p.getId()>=0&&p.getId()<4){chestData[p.getId()]=p.getValue();publishChest();}
         }else if(packet instanceof ClientboundSetCursorItemPacket p){
             cursorEmpty=p.contents().isEmpty();if(chestId>0){chestCarried=p.contents().copy();publishChest();}
         }else if(packet instanceof ClientboundOpenScreenPacket p){
             clearChest();int rows=GuestChest.rows(p.getType());
             if(rows<0)guest.send(new ServerboundContainerClosePacket(p.getContainerId()));
-            else{chestId=p.getContainerId();chestRows=rows;chestTitle=p.getTitle().copy();live.suspendLocomotion();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 vanilla {} opened id={}, rows={}",rows==0?"crafting table":"chest",chestId,rows);}
+            else{chestId=p.getContainerId();chestRows=rows;chestTitle=p.getTitle().copy();live.suspendLocomotion();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P2 vanilla {} opened id={}, rows={}",rows==0?"crafting table":rows==7?"furnace":"chest",chestId,rows);}
         }else if(packet instanceof ClientboundContainerClosePacket p){
             if(p.getContainerId()==chestId)clearChest();
         }else if(packet instanceof ClientboundLevelChunkWithLightPacket p){
