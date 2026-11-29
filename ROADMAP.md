@@ -78,3 +78,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.20.3 native furnace passed both gates. sc.dev.20.4 expanded external menu controls pending CI. Next personal inventory controls and native physics/world/entity rendering.
 
 - sc.dev.20.4 both gates passed. sc.dev.20.5 personal menu controls, armor and 2x2 crafting pending CI. Next native physics and world/entity rendering.
+
+- sc.dev.20.5 failed compilation; sc.dev.20.5.1 fixes nested test placement and adds diagnostics. Personal inventory remains unverified; native physics follows green CI.

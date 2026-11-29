@@ -225,3 +225,6 @@ After existing chest swap, half-pickup four gold ingots to 2+2; right-place one 
 
 ## sc.dev.20.5
 After furnace closure seed one oak log and iron helmet in disposable guest inventory. Require full 46-slot menu 0, quick-equip helmet, pickup log and place in personal input, verify native result four planks, quick transfer result, exact +4 planks, empty grid/cursor, equipped helmet and unchanged P1. Send inventory close; prior GPU and gameplay gates mandatory. No physical pad or offhand-specific test. CI pending.
+
+## sc.dev.20.5.1
+Verify compile on both runners, then complete stage 14 chest, stage 15 crafting, stage 16 furnace, stage 17 personal inventory and final stage 6. Personal phase diagnostics include helmet, input, result, hotbar, carried item and pending action. No checks skipped.

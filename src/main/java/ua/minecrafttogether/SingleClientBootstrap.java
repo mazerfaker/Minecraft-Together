@@ -315,7 +315,7 @@ final class SingleClientBootstrap {
         private int furnacePhase,ironBaseline;
         private int personalPhase,personalPlanks;
         private java.util.concurrent.CompletableFuture<Boolean> personalFixture,personalAction,personalServer;
-        private long personalCheck;
+        private long personalCheck,personalLog;
         private void preparePersonal(Minecraft c,int entity){
             var server=c.getSingleplayerServer();var owner=c.player.getUUID();personalFixture=new java.util.concurrent.CompletableFuture<>();
             server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
@@ -744,34 +744,7 @@ final class SingleClientBootstrap {
                                 chestAction=null;chestPhase++;
                             }
                             switch(chestPhase){
-                                case 17 -> {
-                        if(!liveReady(c)||nativeWorld==null){fail(c,connectionStatus);return;}
-                        var session=connectionProbe.live();if(!personalFixture.isDone())return;if(!personalFixture.join()){preparePersonal(c,session.view().state().entityId());return;}
-                        session.inventoryCursor(1);var menu=session.personalMenu();if(menu==null)return;
-                        var iron=net.minecraft.world.item.Items.IRON_HELMET;var log=net.minecraft.world.item.Items.OAK_LOG;var planks=net.minecraft.world.item.Items.OAK_PLANKS;
-                        if(personalAction!=null){if(!personalAction.isDone())return;if(!personalAction.join())throw new IllegalStateException("Personal click rejected phase="+personalPhase);personalAction=null;personalPhase++;}
-                        switch(personalPhase){
-                            case 0 -> {if(menu.item(40).is(iron)&&menu.item(39).is(log)&&menu.item(5).isEmpty())personalAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_QUICK,0,40));}
-                            case 1 -> {if(menu.item(5).is(iron)&&nativeWorld.vanillaInventory().personalMatches(5,iron,1))personalAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_PICKUP,0,39));}
-                            case 2 -> {if(menu.carried().is(log)&&menu.item(39).isEmpty())personalAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_PICKUP,0,1));}
-                            case 3 -> {if(menu.item(1).is(log)&&menu.item(0).is(planks)&&menu.item(0).getCount()==4&&nativeWorld.vanillaInventory().personalMatches(0,planks,4))personalAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_QUICK,0,0));}
-                            case 4 -> {
-                                if(!menu.item(0).isEmpty()||!menu.item(1).isEmpty()||!menu.carried().isEmpty()||!nativeWorld.vanillaInventory().personalCarriedEmpty())return;
-                                int n=0;for(int i=9;i<45;i++){var stack=menu.item(i);if(stack.is(planks))n+=stack.getCount();}if(n!=personalPlanks+4)return;
-                                if(personalServer==null&&System.nanoTime()-personalCheck>250_000_000L){personalCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();personalServer=answer;
-                                    var server=c.getSingleplayerServer();var owner=c.player.getUUID();int entity=session.view().state().entityId();
-                                    server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
-                                        if(p1==null||p1.containerMenu!=p1.inventoryMenu||p1.getInventory().getItem(3).getCount()!=hostCount||p1.getInventory().getItem(9).getCount()!=hostStorage)throw new IllegalStateException("P1 changed during personal inventory");
-                                        answer.complete(p2.containerMenu==p2.inventoryMenu&&p2.inventoryMenu.getSlot(5).getItem().is(iron)&&p2.inventoryMenu.getSlot(0).getItem().isEmpty()&&p2.inventoryMenu.getSlot(1).getItem().isEmpty()&&p2.inventoryMenu.getCarried().isEmpty()&&inventoryCount(p2.getInventory(),planks)==personalPlanks+4);
-                                    }catch(Exception e){answer.completeExceptionally(e);}});}
-                                if(personalServer!=null&&personalServer.isDone()){boolean ok=personalServer.join();personalServer=null;if(ok){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native personal inventory verified: helmet equipped, 2x2 recipe log -> 4 planks, empty cursor and P1 unchanged");personalPhase=5;}}
-                            }
-                            case 5 -> personalAction=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.INVENTORY_CLOSE));
-                            case 6 -> {session.inventoryCursor(-1);closeSplit();connectionProbe.stop();next(6,30);}
-                            default -> throw new IllegalStateException("Personal phase");
-                        }
-                    }
-                    case 6 -> {if(snap.item(1).isEmpty()&&snap.item(2).isEmpty()&&snap.carried().isEmpty())chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_HALF,snap.id,0));}
+                                case 6 -> {if(snap.item(1).isEmpty()&&snap.item(2).isEmpty()&&snap.carried().isEmpty())chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_HALF,snap.id,0));}
                                 case 7 -> {if(snap.item(0).is(gold)&&snap.item(0).getCount()==2&&snap.carried().is(gold)&&snap.carried().getCount()==2&&nativeWorld.vanillaInventory().chestCarriedMatches(gold,2)){chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_HALF,snap.id,1));}}
                                 case 8 -> {if(snap.item(1).is(gold)&&snap.item(1).getCount()==1&&snap.carried().is(gold)&&snap.carried().getCount()==1)chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_PICKUP,snap.id,2));}
                                 case 9 -> {if(snap.item(2).is(gold)&&snap.item(2).getCount()==1&&snap.carried().isEmpty())chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_QUICK,snap.id,2));}
@@ -857,6 +830,34 @@ final class SingleClientBootstrap {
                             case 7 -> furnaceAction=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.CHEST_CLOSE));
                             case 8 -> {if(panel==null){preparePersonal(c,session.view().state().entityId());next(17,45);}}
                             default -> throw new IllegalStateException("Furnace phase");
+                        }
+                    }
+                    case 17 -> {
+                        if(!liveReady(c)||nativeWorld==null){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();if(!personalFixture.isDone())return;if(!personalFixture.join()){preparePersonal(c,session.view().state().entityId());return;}
+                        session.inventoryCursor(1);var menu=session.personalMenu();if(menu==null)return;
+                        var iron=net.minecraft.world.item.Items.IRON_HELMET;var log=net.minecraft.world.item.Items.OAK_LOG;var planks=net.minecraft.world.item.Items.OAK_PLANKS;
+                        if(System.nanoTime()-personalLog>=2_000_000_000L){personalLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Personal smoke phase={}, helmet={}, input={}, result={}, hotbar3={}, hotbar4={}, carried={}, pending={}",personalPhase,menu.item(5),menu.item(1),menu.item(0),menu.item(39),menu.item(40),menu.carried(),personalAction!=null);}
+                        if(personalAction!=null){if(!personalAction.isDone())return;if(!personalAction.join())throw new IllegalStateException("Personal click rejected phase="+personalPhase);personalAction=null;personalPhase++;}
+                        switch(personalPhase){
+                            case 0 -> {if(menu.item(40).is(iron)&&menu.item(39).is(log)&&menu.item(5).isEmpty())personalAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_QUICK,0,40));}
+                            case 1 -> {if(menu.item(5).is(iron)&&nativeWorld.vanillaInventory().personalMatches(5,iron,1))personalAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_PICKUP,0,39));}
+                            case 2 -> {if(menu.carried().is(log)&&menu.item(39).isEmpty())personalAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_PICKUP,0,1));}
+                            case 3 -> {if(menu.item(1).is(log)&&menu.item(0).is(planks)&&menu.item(0).getCount()==4&&nativeWorld.vanillaInventory().personalMatches(0,planks,4))personalAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_QUICK,0,0));}
+                            case 4 -> {
+                                if(!menu.item(0).isEmpty()||!menu.item(1).isEmpty()||!menu.carried().isEmpty()||!nativeWorld.vanillaInventory().personalCarriedEmpty())return;
+                                int n=0;for(int i=9;i<45;i++){var stack=menu.item(i);if(stack.is(planks))n+=stack.getCount();}if(n!=personalPlanks+4)return;
+                                if(personalServer==null&&System.nanoTime()-personalCheck>250_000_000L){personalCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();personalServer=answer;
+                                    var server=c.getSingleplayerServer();var owner=c.player.getUUID();int entity=session.view().state().entityId();
+                                    server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                                        if(p1==null||p1.containerMenu!=p1.inventoryMenu||p1.getInventory().getItem(3).getCount()!=hostCount||p1.getInventory().getItem(9).getCount()!=hostStorage)throw new IllegalStateException("P1 changed during personal inventory");
+                                        answer.complete(p2.containerMenu==p2.inventoryMenu&&p2.inventoryMenu.getSlot(5).getItem().is(iron)&&p2.inventoryMenu.getSlot(0).getItem().isEmpty()&&p2.inventoryMenu.getSlot(1).getItem().isEmpty()&&p2.inventoryMenu.getCarried().isEmpty()&&inventoryCount(p2.getInventory(),planks)==personalPlanks+4);
+                                    }catch(Exception e){answer.completeExceptionally(e);}});}
+                                if(personalServer!=null&&personalServer.isDone()){boolean ok=personalServer.join();personalServer=null;if(ok){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native personal inventory verified: helmet equipped, 2x2 recipe log -> 4 planks, empty cursor and P1 unchanged");personalPhase=5;}}
+                            }
+                            case 5 -> personalAction=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.INVENTORY_CLOSE));
+                            case 6 -> {session.inventoryCursor(-1);closeSplit();connectionProbe.stop();next(6,30);}
+                            default -> throw new IllegalStateException("Personal phase");
                         }
                     }
                     case 6 -> {

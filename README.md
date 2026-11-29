@@ -99,3 +99,6 @@ D-pad navigates machine and player inventory slots, A picks up/places stack, X s
 
 ## sc.dev.20.5 — Personal inventory
 Y opens personal InventoryScreen. D-pad navigates all 46 slots; A pickup/place, X half/place one, RT quick move, LT hotbar swap, LB/RB hotbar selection, B/Y close. Native menu 0 synchronizes crafting grid, armor, offhand and carried stack. Server performs clicks and recipes. Recipe book, drag distribution, physical controller testing and additional equipment scenarios remain pending. CI pending.
+
+## sc.dev.20.5.1
+Correct runtime smoke stage nesting, retain all personal inventory controls and tests. CI pending.

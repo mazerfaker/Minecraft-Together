@@ -157,3 +157,6 @@
 
 ## v0.3.0-sc.dev.20.5 — Advanced personal inventory
 - Extend native click path to menu 0 with all 46 slots, native equipment, offhand, personal crafting and cursor packet synchronization; controller uses same advanced controls as external menus. Send real close packet for normal inventory closure. Smoke equips iron helmet and crafts 4 planks in 2x2, checks server/native result and P1 independence. CI pending.
+
+## v0.3.0-sc.dev.20.5.1 — Runtime stage placement fix
+- Fix misplaced stage 17 in the nested chest-phase switch; restore chest phase 6 and place personal inventory stage after furnace stage 16, before final shutdown stage 6. Add bounded per-phase diagnostics. All prior assertions and gameplay changes retained. CI pending.
