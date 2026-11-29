@@ -172,3 +172,6 @@
 
 ## v0.3.0-sc.dev.21.3 — Fall damage and camera
 - Publish native sampled eye height with accepted P2 movement; refresh camera even when feet position is stationary, use it for P2 block targeting and mirror standing/crouch pose on detached player. Release stale input to standing eye height. Add CI platform fixture: check standing/crouching/restored eye heights against server, remove support and use native gravity/movement packets, require real server fall damage and synchronized HUD health. No manual damage. Exact-version implementation; smooth camera transitions, swimming pose, general fall scenarios and physical controller not verified. CI pending.
+
+## v0.3.0-sc.dev.21.3.1 — Environmental fixture isolation
+- confine the CI-only water/ladder fixture in a stone basin 12 blocks from P1; P2-only setup teleport, fixed centered ladder, no teleport during measured ascent; guard setup acknowledgement. Compare P1 position/yaw/health to one baseline throughout water and ladder phases, with exact failure diagnostics. Fall and camera gate retained. No ordinary gameplay changes. CI pending.

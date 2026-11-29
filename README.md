@@ -114,3 +114,6 @@ Native fluid contact/current and liquid jump/descend feed existing LocalPlayer t
 
 ## sc.dev.21.3 — Fall damage and eye-height camera
 P2 terrain camera and block aim use the accepted vanilla pose eye height; crouch and stand are reflected in the detached player. Normal server fall damage is verified by the new runtime fixture (pending CI). This is not yet full vanilla camera interpolation or all environmental/damage cases. CI pending.
+
+## sc.dev.21.3.1
+Isolated CI water and ladder fixture; no changes to ordinary gameplay. Retain all camera/fall and earlier checks. CI pending.

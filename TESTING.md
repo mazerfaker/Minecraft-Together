@@ -240,3 +240,6 @@ After sprint/sneak checks, create disposable 3x3 water fixture at P2 floor. Requ
 
 ## sc.dev.21.3
 After ladder checks create isolated platform away from P1; CI-only teleport P2 to supported platform. Require standing/crouch/release eye heights match actual server eye heights even when stationary. Remove platform 6 blocks above landing floor; no direct damage or position changes during fall. Require normal packet-driven landing, reduced server health, matching guest HUD health and unchanged P1 health/position/yaw. All prior gates retained. CI pending.
+
+## sc.dev.21.3.1
+Use contained environmental basin 12 blocks from P1. Teleport only P2 for setup and require actual packet-driven water ascent and ladder ascent. Preserve P1 horizontal/yaw thresholds, add health equality and keep the same baseline across both phases. All fall/camera and earlier gates remain mandatory. CI pending.

@@ -288,7 +288,8 @@ final class SingleClientBootstrap {
         private long modeLog;
         private double walkSpeed,sprintSpeed,sneakSpeed;
         private java.util.concurrent.CompletableFuture<net.minecraft.core.BlockPos> environmentFixture;
-        private MotionSample environmentStart;
+        private MotionSample environmentStart,environmentHost;
+        private net.minecraft.core.BlockPos environmentAt;
         private int environmentPhase,fallPhase;
         private java.util.concurrent.CompletableFuture<net.minecraft.core.BlockPos> fallFixture;
         private java.util.concurrent.CompletableFuture<Boolean> platformRemoved;
@@ -322,21 +323,35 @@ final class SingleClientBootstrap {
             server.execute(()->{try{
                 var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
                 if(p1==null||p1==p2||server.isPublished())throw new IllegalStateException("Environment fixture");
-                var level=p2.level();var pos=p2.blockPosition();int y=jumpFixture.join().getY()+1;
-                var at=new net.minecraft.core.BlockPos(pos.getX(),y,pos.getZ());
-                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
-                    level.setBlockAndUpdate(at.offset(x,-1,z),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                    for(int h=0;h<4;h++)level.setBlockAndUpdate(at.offset(x,h,z),(ladder?net.minecraft.world.level.block.Blocks.AIR:net.minecraft.world.level.block.Blocks.WATER).defaultBlockState());
+                var level=p2.level();
+                // Disposable CI world only: confine water in a stone basin away from P1.
+                // Only P2 is repositioned for setup; measured ascent stays packet-driven.
+                if(!ladder){
+                    int sign=p2.getX()>=p1.getX()?1:-1;
+                    int y=jumpFixture.join().getY()+1;
+                    environmentAt=new net.minecraft.core.BlockPos(p1.getBlockX()+sign*12,y,p1.getBlockZ());
                 }
-                if(ladder){
-                    // Choose the wall farthest from the current player center.
-                    double fx=p2.getX()-Math.floor(p2.getX()),fz=p2.getZ()-Math.floor(p2.getZ());
-                    var facing=Math.abs(fx-.5)>=Math.abs(fz-.5)?(fx<.5?net.minecraft.core.Direction.WEST:net.minecraft.core.Direction.EAST):(fz<.5?net.minecraft.core.Direction.NORTH:net.minecraft.core.Direction.SOUTH);
-                    for(int h=0;h<4;h++){
-                        var b=at.above(h);level.setBlockAndUpdate(b.relative(facing.getOpposite()),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                        level.setBlockAndUpdate(b,net.minecraft.world.level.block.Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING,facing));
+                var at=java.util.Objects.requireNonNull(environmentAt);
+                if(Math.hypot(at.getX()+.5-p1.getX(),at.getZ()+.5-p1.getZ())<9)throw new IllegalStateException("Environment fixture too close to P1");
+                for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
+                    level.setBlockAndUpdate(at.offset(x,-1,z),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                    for(int h=0;h<5;h++){
+                        boolean wall=Math.abs(x)==2||Math.abs(z)==2;
+                        level.setBlockAndUpdate(at.offset(x,h,z),(wall?net.minecraft.world.level.block.Blocks.STONE:net.minecraft.world.level.block.Blocks.AIR).defaultBlockState());
                     }
                 }
+                if(!ladder){
+                    for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)for(int h=0;h<4;h++)
+                        level.setBlockAndUpdate(at.offset(x,h,z),net.minecraft.world.level.block.Blocks.WATER.defaultBlockState());
+                }else{
+                    for(int h=0;h<4;h++){
+                        var b=at.above(h);
+                        level.setBlockAndUpdate(b.south(),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                        level.setBlockAndUpdate(b,net.minecraft.world.level.block.Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING,net.minecraft.core.Direction.NORTH));
+                    }
+                }
+                p2.connection.teleport(at.getX()+.5,at.getY(),at.getZ()+.5,p2.getYRot(),p2.getXRot());
+                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Isolated environment fixture: ladder={}, center={}, P1={}, P2={}",ladder,at,p1.position(),p2.position());
                 environmentFixture.complete(at);
             }catch(Exception e){environmentFixture.completeExceptionally(e);}});
         }
@@ -976,7 +991,7 @@ final class SingleClientBootstrap {
                         else if(modePhase==2&&sample!=null&&sample.sneak2()&&!sample.sprint2()){modePhase=3;}
                         else if(modePhase==3&&sample!=null&&!sample.sneak2()&&!sample.sprint2()){
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native movement modes verified: walk={}, sprint={}, sneak={}, authoritative sprint/shift/release, P1 unchanged",walkSpeed,sprintSpeed,sneakSpeed);
-                            session.clearMotion();motionSample=null;environmentStart=sample;prepareEnvironment(c,view.state().entityId(),false);next(20,45);return;
+                            session.clearMotion();motionSample=null;environmentHost=sample;environmentStart=sample;prepareEnvironment(c,view.state().entityId(),false);next(20,45);return;
                         }
                         // Move only while establishing sprint. Crouch and release can be stationary.
                         var input=new GuestMovement.Input(0,modePhase==1?1:0,0,0,false,modePhase==1,modePhase==2);
@@ -993,12 +1008,15 @@ final class SingleClientBootstrap {
                         if(!nativeWorld.blockAt(at).is(expected)||!nativeWorld.blockAt(at.above(2)).is(expected))return;
                         MotionSample sample=null;if(motionSample!=null&&motionSample.isDone()){sample=motionSample.join();motionSample=null;}
                         if(motionSample==null&&System.nanoTime()-lastSample>80_000_000L)sampleMotion(c,view.state().entityId());
-                        if(sample!=null&&(horizontal(sample.p1(),environmentStart.p1())>.10||Math.abs(GuestMovement.wrap(sample.yaw1()-environmentStart.yaw1()))>1))throw new IllegalStateException("P1 changed during environment movement");
-                        if(environmentPhase==0&&sample!=null&&sample.water2()){environmentStart=sample;environmentPhase=1;}
+                        if(sample!=null&&(horizontal(sample.p1(),environmentHost.p1())>.10||Math.abs(GuestMovement.wrap(sample.yaw1()-environmentHost.yaw1()))>1||sample.health1()!=environmentHost.health1()))
+                            throw new IllegalStateException("P1 changed during environment movement: phase="+environmentPhase+", start="+environmentHost.p1()+", actual="+sample.p1()+", horizontal="+horizontal(sample.p1(),environmentHost.p1())+", yaw="+GuestMovement.wrap(sample.yaw1()-environmentHost.yaw1())+", health="+environmentHost.health1()+"->"+sample.health1());
+                        boolean centered=Math.abs(pos.x-at.getX()-.5)<.15&&Math.abs(pos.z-at.getZ()-.5)<.15;
+                        if((environmentPhase==0||environmentPhase==2)&&!centered)return;
+                        if(environmentPhase==0&&sample!=null&&sample.water2()&&Math.abs(sample.p2().x-at.getX()-.5)<.15&&Math.abs(sample.p2().z-at.getZ()-.5)<.15){environmentStart=sample;environmentPhase=1;}
                         else if(environmentPhase==1&&sample!=null&&sample.water2()&&sample.p2().y-environmentStart.p2().y>.65&&pos.y-environmentStart.p2().y>.65){
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native water ascent verified: server rise={}, P1 unchanged",sample.p2().y-environmentStart.p2().y);
                             session.clearMotion();motionSample=null;environmentStart=sample;environmentPhase=2;prepareEnvironment(c,view.state().entityId(),true);return;
-                        }else if(environmentPhase==2&&sample!=null&&sample.ladder2()&&!sample.water2()&&Math.abs(pos.y-at.getY())<.08&&Math.abs(sample.p2().y-at.getY())<.08){
+                        }else if(environmentPhase==2&&sample!=null&&sample.ladder2()&&!sample.water2()&&Math.abs(sample.p2().x-at.getX()-.5)<.15&&Math.abs(sample.p2().z-at.getZ()-.5)<.15&&Math.abs(pos.y-at.getY())<.08&&Math.abs(sample.p2().y-at.getY())<.08){
                             environmentStart=sample;environmentPhase=3;
                         }else if(environmentPhase==3&&sample!=null&&sample.ladder2()&&!sample.water2()&&sample.p2().y-environmentStart.p2().y>1.45&&pos.y-environmentStart.p2().y>1.45){
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native ladder climb verified beyond normal jump: server rise={}, P1 unchanged",sample.p2().y-environmentStart.p2().y);
@@ -1017,7 +1035,7 @@ final class SingleClientBootstrap {
                         if(fallPhase>=3&&(platformRemoved==null||!platformRemoved.isDone()||!platformRemoved.join()||!nativeWorld.blockAt(at.above(5)).isAir()))return;
                         MotionSample sample=null;if(motionSample!=null&&motionSample.isDone()){sample=motionSample.join();motionSample=null;}
                         if(motionSample==null&&System.nanoTime()-lastSample>80_000_000L)sampleMotion(c,view.state().entityId());
-                        if(sample!=null&&(horizontal(sample.p1(),fallStart.p1())>.10||Math.abs(GuestMovement.wrap(sample.yaw1()-fallStart.yaw1()))>1||sample.health1()!=fallStart.health1()))throw new IllegalStateException("P1 changed during fall/camera");
+                        if(sample!=null&&(horizontal(sample.p1(),fallStart.p1())>.10||Math.abs(GuestMovement.wrap(sample.yaw1()-fallStart.yaw1()))>1||sample.health1()!=fallStart.health1()))throw new IllegalStateException("P1 changed during fall/camera: start="+fallStart.p1()+", actual="+sample.p1()+", yaw="+GuestMovement.wrap(sample.yaw1()-fallStart.yaw1())+", health="+fallStart.health1()+"->"+sample.health1());
                         double eye=view.frame().y()-pos.y;
                         boolean atTop=Math.abs(pos.y-top)<.03&&Math.abs(pos.x-at.getX()-.5)<.1&&Math.abs(pos.z-at.getZ()-.5)<.1;
                         if(fallPhase==0&&atTop&&sample!=null&&Math.abs(sample.p2().y-top)<.03&&sample.ground2()&&!sample.sneak2()&&Math.abs(eye-sample.eye2())<.03){standEye=eye;fallPhase=1;}

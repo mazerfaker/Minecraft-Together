@@ -88,3 +88,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.21.1 both gates passed, native sprint/sneak. sc.dev.21.2 water/ladder pending CI; next fall damage/camera and native world/entity rendering.
 
 - sc.dev.21.2 both gates passed. sc.dev.21.3 crouch camera and real fall damage pending CI; next native world rendering.
+
+- sc.dev.21.3 compiled; runtime failed before fall/camera. sc.dev.21.3.1 isolated fixture and diagnostics pending CI; world rendering follows green CI.
