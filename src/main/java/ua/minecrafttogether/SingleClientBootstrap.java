@@ -212,12 +212,19 @@ final class SingleClientBootstrap {
             if(input!=null){
                 var session=connectionProbe.live();var view=session.view();int edges=pad.takeEdges();
                 var bar=session.hotbar();GuestActions.Request action=null;
-                if(session.chestPanel()!=null){
+                var openMenu=session.chestPanel();
+                if(openMenu!=null){
                     closeStorage();session.suspendLocomotion();
                     if((edges&(64|32))!=0)action=GuestActions.Request.simple(GuestActions.Kind.CHEST_CLOSE);
                     else{int dx=((edges&256)!=0?1:0)-((edges&128)!=0?1:0),dy=((edges&4)!=0?1:0)-((edges&512)!=0?1:0);session.chestNavigate(dx,dy);
-                        if((edges&1024)!=0)action=GuestActions.Request.chestSwap(session.chestPanel().cursor());
-                        else if(bar!=null&&(edges&3)!=0)action=GuestActions.Request.select(Math.floorMod(bar.selected()+((edges&1)!=0?-1:1),9));}
+                        var activeMenu=session.chestPanel();
+                        if(activeMenu!=null){int menuId=activeMenu.snapshot().id,slot=activeMenu.cursor();
+                            if((edges&1024)!=0)action=GuestActions.Request.menu(GuestActions.Kind.MENU_PICKUP,menuId,slot);
+                            else if((edges&2048)!=0)action=GuestActions.Request.menu(GuestActions.Kind.MENU_HALF,menuId,slot);
+                            else if((edges&8)!=0)action=GuestActions.Request.menu(GuestActions.Kind.MENU_QUICK,menuId,slot);
+                            else if((edges&16)!=0)action=GuestActions.Request.menu(GuestActions.Kind.MENU_HOTBAR,menuId,slot);
+                        }
+                        if(action==null&&bar!=null&&(edges&3)!=0)action=GuestActions.Request.select(Math.floorMod(bar.selected()+((edges&1)!=0?-1:1),9));}
                     if(action!=null)session.offerAction(action);
                 }else{
                 if((edges&32)!=0){if(storageCursor>=9)closeStorage();else if(session.inventory()!=null){storageCursor=9;session.clearMotion();session.inventoryCursor(storageCursor);}edges=0;}
@@ -290,7 +297,8 @@ final class SingleClientBootstrap {
         private int storagePhase,hostStorage;
         private java.util.concurrent.CompletableFuture<net.minecraft.world.phys.BlockHitResult> chestFixture;
         private java.util.concurrent.CompletableFuture<Boolean> chestAction,chestServer;
-        private int chestPhase;
+        private int chestPhase,menuGoldBaseline;
+        private int menuItemCount(GuestChest.Snapshot snapshot,net.minecraft.world.item.Item item,int from,int to){int n=0;for(int i=from;i<to;i++){var stack=snapshot.item(i);if(stack.is(item))n+=stack.getCount();}return n;}
         private long chestCheck;
         private net.minecraft.core.BlockPos chestPos;
         private java.util.concurrent.CompletableFuture<net.minecraft.world.phys.BlockHitResult> craftFixture;
@@ -707,7 +715,35 @@ final class SingleClientBootstrap {
                                     answer.complete(p2.containerMenu instanceof net.minecraft.world.inventory.ChestMenu&&a.is(net.minecraft.world.item.Items.GOLD_INGOT)&&a.getCount()==4&&b.is(net.minecraft.world.item.Items.EMERALD)&&b.getCount()==6);
                                 }catch(Exception e){answer.completeExceptionally(e);}});
                             }
-                            if(chestServer!=null&&chestServer.isDone()){boolean ok=chestServer.join();chestServer=null;if(ok){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real vanilla chest swap verified on server, native menu and P1 unchanged");chestPhase=4;}}
+                            if(chestServer!=null&&chestServer.isDone()){boolean ok=chestServer.join();chestServer=null;if(ok){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real vanilla chest swap verified on server, native menu and P1 unchanged");menuGoldBaseline=menuItemCount(panel.snapshot(),net.minecraft.world.item.Items.GOLD_INGOT,27,63);chestPhase=6;}}
+                        }else if(chestPhase>=6&&chestPhase<=13){
+                            if(panel==null)return;
+                            var snap=panel.snapshot();var gold=net.minecraft.world.item.Items.GOLD_INGOT;
+                            if(chestAction!=null){
+                                if(!chestAction.isDone())return;
+                                if(!chestAction.join())throw new IllegalStateException("Advanced menu action rejected phase="+chestPhase);
+                                chestAction=null;chestPhase++;
+                            }
+                            switch(chestPhase){
+                                case 6 -> {if(snap.item(1).isEmpty()&&snap.item(2).isEmpty()&&snap.carried().isEmpty())chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_HALF,snap.id,0));}
+                                case 7 -> {if(snap.item(0).is(gold)&&snap.item(0).getCount()==2&&snap.carried().is(gold)&&snap.carried().getCount()==2&&nativeWorld.vanillaInventory().chestCarriedMatches(gold,2)){chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_HALF,snap.id,1));}}
+                                case 8 -> {if(snap.item(1).is(gold)&&snap.item(1).getCount()==1&&snap.carried().is(gold)&&snap.carried().getCount()==1)chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_PICKUP,snap.id,2));}
+                                case 9 -> {if(snap.item(2).is(gold)&&snap.item(2).getCount()==1&&snap.carried().isEmpty())chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_QUICK,snap.id,2));}
+                                case 10 -> {
+                                    if(!snap.item(2).isEmpty()||!snap.carried().isEmpty()||menuItemCount(snap,gold,27,63)!=menuGoldBaseline+1||!nativeWorld.vanillaInventory().chestCarriedEmpty())return;
+                                    if(chestServer==null&&System.nanoTime()-chestCheck>250_000_000L){
+                                        chestCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();chestServer=answer;var server=c.getSingleplayerServer();var owner=c.player.getUUID();int entity=session.view().state().entityId();
+                                        server.execute(()->{try{
+                                            var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();var menu=p2.containerMenu;
+                                            if(p1==null||p1.containerMenu!=p1.inventoryMenu||p1.getInventory().getItem(3).getCount()!=hostCount||p1.getInventory().getItem(9).getCount()!=hostStorage)throw new IllegalStateException("P1 changed during advanced menu");
+                                            var a=menu.getSlot(0).getItem();var b=menu.getSlot(1).getItem();
+                                            answer.complete(menu instanceof net.minecraft.world.inventory.ChestMenu&&a.is(gold)&&a.getCount()==2&&b.is(gold)&&b.getCount()==1&&menu.getSlot(2).getItem().isEmpty()&&menu.getCarried().isEmpty()&&inventoryCount(p2.getInventory(),gold)==menuGoldBaseline+1);
+                                        }catch(Exception e){answer.completeExceptionally(e);}});
+                                    }
+                                    if(chestServer!=null&&chestServer.isDone()){boolean ok=chestServer.join();chestServer=null;if(ok){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Advanced vanilla menu verified: split 4 into 2+2, place one, move cursor remainder, quick transfer one to inventory, exact conservation and P1 unchanged");chestPhase=4;}}
+                                }
+                                default -> throw new IllegalStateException("Advanced menu phase "+chestPhase);
+                            }
                         }else if(chestPhase==4){
                             if(chestAction==null)chestAction=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.CHEST_CLOSE));
                             if(chestAction!=null&&chestAction.isDone()){if(!chestAction.join())throw new IllegalStateException("Chest close rejected");chestAction=null;chestPhase=5;}
@@ -781,7 +817,7 @@ final class SingleClientBootstrap {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

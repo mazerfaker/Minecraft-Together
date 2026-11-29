@@ -93,3 +93,6 @@ The previous run stopped before crafting at the earlier combat gate. The disposa
 
 ## sc.dev.20.3 — Vanilla furnace prototype
 LT opens normal furnace. D-pad cycles input, fuel, output; LB/RB chooses hotbar, A swaps input/fuel or quick-moves output, B/Y closes. Server controls smelting and burn progress. Standard FurnaceScreen renders in P2 viewport. Blast furnace, smoker, recipe-book interaction, stack splitting and physical controller testing still pending. CI pending.
+
+## sc.dev.20.4 — Advanced external menus
+D-pad navigates machine and player inventory slots, A picks up/places stack, X splits/paces one, RT quick-moves, LT hotbar swaps, LB/RB selects hotbar, B/Y closes. Ordinary Minecraft server executes all clicks and returns authoritative snapshots (one advanced click in flight; clicks during resync rejected). Native screen displays carried stack. Personal inventory 2x2, drag distribution, recipe book and physical controller testing are still pending. CI pending.

@@ -151,3 +151,6 @@
 
 ## v0.3.0-sc.dev.20.3 — Vanilla furnace
 - Extend supported menu transport to native FurnaceMenu/FurnaceScreen with three machine slots and 36 inventory slots. Synchronize four authoritative container data values for flame and progress; native slot swaps and result quick-move. Disposable smoke fixture uses raw iron + coal, checks real burn/cook progress and GUI GPU output, then exact server/guest ingot collection and P1 independence. CI pending.
+
+## v0.3.0-sc.dev.20.4 — Advanced container controls
+- Native server PICKUP left/right, QUICK_MOVE and hotbar SWAP in chest/crafting/furnace including player inventory slots. Full authoritative snapshot before next advanced click via vanilla stale revision resync; no speculative item mutation. Native carried stack display. D-pad navigation spans full menu. Runtime chest split/placement/transfer and conservation gate, prior furnace/craft gates preserved. CI pending.

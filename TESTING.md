@@ -219,3 +219,6 @@ Isolate combat target in disposable CI terrain, preserve supporting floor, use r
 
 ## sc.dev.20.3
 Keep all gates. After craft closes, create disposable furnace and seed raw iron and coal in slots 3 and 4. Use real block interaction, swap input and fuel through server packets, verify positive native burn and lit progress and native GPU screen; await vanilla completion, quick-move ingot, require exact +1 server and guest ingot, empty machine slots and unchanged P1. No forced cooking or damage. CI pending.
+
+## sc.dev.20.4
+After existing chest swap, half-pickup four gold ingots to 2+2; right-place one into empty slot 1, left-place remaining into slot 2, quick-move slot 2 to player inventory. Check server chest slots 2+1+0, empty cursor, inventory gold +1, original P1 counts unchanged and native carried state. Preserve all later crafting and furnace checks. Unit bounds/navigation checks; synthetic actions, not physical pad. CI pending.

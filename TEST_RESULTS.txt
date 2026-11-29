@@ -31,3 +31,5 @@ sc.dev.20.1 Windows 46190684350 SUCCESS; runtime 46190684335 PASS: real chest id
 sc.dev.20.2 Windows 46240281284 SUCCESS; runtime 46240281379 FAIL stage 10 timeout. Both native HUD and split layouts, movement, drop and mining passed; cow damage not confirmed; chest/craft stages not reached. Obstruction/random fixture is a hypothesis, not confirmed. sc.dev.20.2.1 CI pending.
 
 sc.dev.20.2.1 Windows 46246854150 SUCCESS; runtime 46246854296 PASS: combat gate passed, real crafting table id 2, CraftingScreen 29213 changed pixels, 24715 light pixels, P1/P2 256/256, real recipe oak log -> 4 planks, P1 unchanged. sc.dev.20.3 CI pending.
+
+sc.dev.20.3 Windows 46249940978 SUCCESS; runtime 46249940940 PASS: furnace id 3, 29216 changed panel pixels, 24622 light pixels, P1/P2 256/256, raw iron and coal consumed, iron ingot delivered to P2. sc.dev.20.4 CI pending.

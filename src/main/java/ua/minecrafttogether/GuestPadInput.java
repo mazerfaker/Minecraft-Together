@@ -35,7 +35,7 @@ final class GuestPadInput {
             int actions=(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_LEFT_BUMPER)==GLFW.GLFW_PRESS?1:0)|(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER)==GLFW.GLFW_PRESS?2:0)|(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_DOWN)==GLFW.GLFW_PRESS?4:0)|(p.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER)>.35f?8:0)|(p.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_TRIGGER)>.35f?16:0)
                 |(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_Y)==GLFW.GLFW_PRESS?32:0)|(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_B)==GLFW.GLFW_PRESS?64:0)
                 |(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_LEFT)==GLFW.GLFW_PRESS?128:0)|(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_RIGHT)==GLFW.GLFW_PRESS?256:0)
-                |(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_UP)==GLFW.GLFW_PRESS?512:0)|(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_A)==GLFW.GLFW_PRESS?1024:0);
+                |(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_UP)==GLFW.GLFW_PRESS?512:0)|(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_A)==GLFW.GLFW_PRESS?1024:0)|(p.buttons(GLFW.GLFW_GAMEPAD_BUTTON_X)==GLFW.GLFW_PRESS?2048:0);
             if(!armed){if(input.neutral()&&actions==0){armed=true;previousActions=0;}return null;}
             edges=actions&~previousActions;previousActions=actions;
             return input;

@@ -74,3 +74,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.20.2.1 stabilize pre-crafting combat smoke; crafting still awaits first runtime verification. Furnace follows only after green CI.
 
 - sc.dev.20.2.1 both gates passed including real crafting. sc.dev.20.3 furnace and progress GPU verification pending CI. Next expanded native menu controls and physics/world rendering.
+
+- sc.dev.20.3 native furnace passed both gates. sc.dev.20.4 expanded external menu controls pending CI. Next personal inventory controls and native physics/world/entity rendering.

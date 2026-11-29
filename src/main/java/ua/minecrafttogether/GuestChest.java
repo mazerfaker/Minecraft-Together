@@ -30,5 +30,13 @@ final class GuestChest {
         ItemStack item(int slot){return items.get(slot).copy();}
     }
     record Panel(Snapshot snapshot,int cursor){}
-    static int navigate(int cursor,int dx,int dy,int rows){if(rows==7)return Math.floorMod(cursor+dx+dy,3);if(rows==0){if(dy!=0)return cursor==0?1:1+Math.floorMod(cursor-1+dy*3,9);return Math.floorMod(cursor+dx,10);}return Math.floorMod(cursor/9+dy,rows)*9+Math.floorMod(cursor%9+dx,9);}
+    static int navigate(int cursor,int dx,int dy,int rows){
+        int machine=menuSlots(rows),total=machine+36;
+        if(cursor<0||cursor>=total)throw new IllegalArgumentException("Menu cursor");
+        if(dx!=0)return Math.floorMod(cursor+dx,total);
+        if(dy==0)return cursor;
+        if(rows>=1&&rows<=6)return Math.floorMod(cursor+dy*9,total);
+        if(cursor<machine){if(rows==0&&cursor>0){int next=cursor+dy*3;if(next>=1&&next<10)return next;}return dy>0?machine:total-9;}
+        int next=cursor+dy*9;if(next<machine)return rows==0?1:0;if(next>=total)return 0;return next;
+    }
 }
