@@ -148,7 +148,7 @@ final class NativeGuestWorld implements AutoCloseable {
         }
         return 0;
     }
-    List<LiveSplitRenderer.SectionMesh> buildVisibleMeshes(int x,int y,int z){
+    List<LiveSplitRenderer.SectionMesh> buildVisibleMeshes(int x,int y,int z,double eyeX,double eyeY,double eyeZ){
         var sections=new ArrayList<SectionPos>();
         for(var p:loaded){
             if(Math.abs((long)p.x()-x)>2||Math.abs((long)p.z()-z)>2)continue;
@@ -167,11 +167,10 @@ final class NativeGuestWorld implements AutoCloseable {
         try(var pack=new SectionBufferBuilderPack()){
             for(var section:sections.subList(0,Math.min(20,sections.size()))){
                 var region=regions.createRegion(level,section.asLong());if(region==null)continue;
-                var results=compiler.compile(section,region,VertexSorting.DISTANCE_TO_ORIGIN,pack);
+                var results=compiler.compile(section,region,VertexSorting.byDistance((float)(eyeX-section.x()*16.0),(float)(eyeY-section.y()*16.0),(float)(eyeZ-section.z()*16.0)),pack);
                 try{
                     for(var entry:results.renderedLayers.entrySet()){
-                        if(entry.getKey()==ChunkSectionLayer.TRANSLUCENT)continue;
-                        var m=LiveSplitRenderer.upload(section,entry.getValue());if(m!=null)meshes.add(m);
+                        var m=LiveSplitRenderer.upload(section,entry.getValue(),entry.getKey()==ChunkSectionLayer.TRANSLUCENT);if(m!=null)meshes.add(m);
                     }
                 }finally{results.release();pack.clearAll();}
             }

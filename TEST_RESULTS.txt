@@ -47,3 +47,5 @@ sc.dev.21.1 Windows 46270998430 SUCCESS; runtime 46270998466 PASS: walk 0.098112
 sc.dev.21.2 Windows 46285374544 SUCCESS; runtime 46285374521 PASS: water rise 0.6718006369773093, ladder rise 1.589335990556208, P1 unchanged, all prior gates passed. sc.dev.21.3 CI pending.
 
 sc.dev.21.3 Windows 46286350589 SUCCESS; runtime 46286350582 FAIL stage 20 P1 changed during environment movement after water ascent; ladder and fall/camera not reached. Cause of P1 movement not established; uncontained water and adjacent block edits are possible fixture interference. sc.dev.21.3.1 CI pending.
+
+sc.dev.21.3.1 Windows 46287248277 SUCCESS; runtime 46287248210 PASS: water ascent 0.6718006369773093, ladder 1.4784000074862718, standing 1.62, crouching 1.27, restored 1.62, 6-block fall health 20->17, HUD synchronized and P1 unchanged. sc.dev.22 CI pending.

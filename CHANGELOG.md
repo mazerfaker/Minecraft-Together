@@ -175,3 +175,6 @@
 
 ## v0.3.0-sc.dev.21.3.1 — Environmental fixture isolation
 - confine the CI-only water/ladder fixture in a stone basin 12 blocks from P1; P2-only setup teleport, fixed centered ladder, no teleport during measured ascent; guard setup acknowledgement. Compare P1 position/yaw/health to one baseline throughout water and ladder phases, with exact failure diagnostics. Fall and camera gate retained. No ordinary gameplay changes. CI pending.
+
+## v0.3.0-sc.dev.22 — World rendering: translucent terrain
+- Preserve native SectionCompiler translucent meshes and vanilla sorted index buffers. Compile relative to guest eye; re-sort on bounded rebuild and draw transparent sections far-to-near with alpha blending/depth test and no depth writes, after opaque geometry. Add actual GPU before/after readback gate using server stained glass fixture. Full LevelRenderer, vanilla lighting shader, sky, entities and exact per-frame transparency sorting remain pending. CI pending.

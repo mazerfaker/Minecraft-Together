@@ -117,3 +117,6 @@ P2 terrain camera and block aim use the accepted vanilla pose eye height; crouch
 
 ## sc.dev.21.3.1
 Isolated CI water and ladder fixture; no changes to ordinary gameplay. Retain all camera/fall and earlier checks. CI pending.
+
+## sc.dev.22 — Translucent world layer
+P2 uses actual vanilla section compiler meshes for solid, cutout and translucent geometry. Translucent index buffers use vanilla sort, sections draw far-to-near, separate alpha-blended depth-tested pass. Sort refresh is throttled with mesh rebuild, not per frame. Existing isolated custom shader and compositor remain; not full vanilla LevelRenderer yet. CI pending.

@@ -243,3 +243,6 @@ After ladder checks create isolated platform away from P1; CI-only teleport P2 t
 
 ## sc.dev.21.3.1
 Use contained environmental basin 12 blocks from P1. Teleport only P2 for setup and require actual packet-driven water ascent and ladder ascent. Preserve P1 horizontal/yaw thresholds, add health equality and keep the same baseline across both phases. All fall/camera and earlier gates remain mandatory. CI pending.
+
+## sc.dev.22
+After fall/camera gate, create stained glass around P2 in disposable world, wait for actual native block deltas and mesh rebuild, require >=128 changed GPU pixels between opaque-only and blended translucent pass before HUD. Retain all earlier gates and cleanup. Glass GPU output is tested; dedicated water appearance, exact transparency order, lighting and full renderer remain pending.

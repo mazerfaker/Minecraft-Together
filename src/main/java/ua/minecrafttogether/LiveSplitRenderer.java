@@ -23,13 +23,21 @@ final class LiveSplitRenderer implements AutoCloseable {
     private final NativeGuestWorld world;
     private final List<SectionMesh> meshes=new ArrayList<>();
     private final Map<VertexFormat,RenderPipeline> terrainPipelines=new HashMap<>();
+    private final Map<VertexFormat,RenderPipeline> translucentPipelines=new HashMap<>();
     private TextureTarget guestTarget,composite;
+    private boolean translucentRequested,translucentVerified;
+    private int translucentMinRevision;
+    private LayerReadback layerPending;
+    private record LayerReadback(GpuBuffer before,GpuBuffer after,GpuFence fence,int pixels,long started) implements AutoCloseable{public void close(){try{fence.close();}finally{try{before.close();}finally{after.close();}}}}
+    void requestTranslucentReadback(int minRevision){translucentRequested=true;translucentMinRevision=minRevision;}
+    boolean translucentVerified(){return translucentVerified;}
     private GpuBuffer quad;
     private ViewportManager.Rect quadP1,quadP2,quadScreen;
     private RenderPipeline blit;
     private long lastBuild=Long.MIN_VALUE;
     private int revision=-1;
     private int builtX=Integer.MIN_VALUE,builtY,builtZ;
+    private double builtEyeX,builtEyeY,builtEyeZ;
     private int frames,verticalVerified,horizontalVerified;
     private boolean closed,inventoryRequested,inventoryVerified;
     private InventoryReadback inventoryPending;
@@ -55,35 +63,36 @@ final class LiveSplitRenderer implements AutoCloseable {
     int frames(){return frames;}
     boolean verifiedBoth(){return verticalVerified>0&&horizontalVerified>0;}
     boolean verifiedVertical(){return verticalVerified>0;}
-    record SectionMesh(SectionPos section,VertexFormat format,GpuBuffer vertex,GpuBuffer index,GpuBuffer uniform,int indices) implements AutoCloseable {
+    record SectionMesh(SectionPos section,VertexFormat format,GpuBuffer vertex,GpuBuffer index,GpuBuffer uniform,int indices,VertexFormat.IndexType indexType,boolean translucent) implements AutoCloseable {
         @Override public void close(){try{vertex.close();}finally{try{index.close();}finally{uniform.close();}}}
     }
-    static SectionMesh upload(SectionPos section,MeshData mesh){
+    static SectionMesh upload(SectionPos section,MeshData mesh,boolean translucent){
         var state=mesh.drawState();int n=state.vertexCount(),count=state.indexCount();
         if(n<4||n%4!=0||count!=n/4*6||n>262144)return null;
         var device=RenderSystem.getDevice();
-        var index=ByteBuffer.allocateDirect(count*4).order(ByteOrder.nativeOrder());
-        for(int i=0;i<n;i+=4)index.putInt(i).putInt(i+1).putInt(i+2).putInt(i+2).putInt(i+3).putInt(i);
-        index.flip();
+        ByteBuffer index;VertexFormat.IndexType indexType;
+        if(translucent){if(mesh.indexBuffer()==null)return null;index=mesh.indexBuffer().duplicate();indexType=state.indexType();}
+        else{index=ByteBuffer.allocateDirect(count*4).order(ByteOrder.nativeOrder());for(int i=0;i<n;i+=4)index.putInt(i).putInt(i+1).putInt(i+2).putInt(i+2).putInt(i+3).putInt(i);index.flip();indexType=VertexFormat.IndexType.INT;}
         GpuBuffer v=null,b=null,u=null;
         try{
             v=device.createBuffer(()->"MCT P2 mesh",GpuBuffer.USAGE_VERTEX,mesh.vertexBuffer().duplicate());
             b=device.createBuffer(()->"MCT P2 indices",GpuBuffer.USAGE_INDEX,index);
             u=device.createBuffer(()->"MCT P2 MVP",GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_COPY_DST,64L);
-            return new SectionMesh(section,state.format(),v,b,u,count);
+            return new SectionMesh(section,state.format(),v,b,u,count,indexType,translucent);
         }catch(RuntimeException|Error e){if(u!=null)u.close();if(b!=null)b.close();if(v!=null)v.close();throw e;}
     }
     private void rebuild(GuestLiveSession.View view){
         var pos=view.state().pose().position();
         int x=((int)Math.floor(pos.x))>>4,y=((int)Math.floor(pos.y))>>4,z=((int)Math.floor(pos.z))>>4;
         int rev=world.revision();long now=System.nanoTime();
-        if(!meshes.isEmpty()&&rev==revision&&x==builtX&&y==builtY&&z==builtZ)return;
+        var eye=view.frame();double eyeMove=Math.abs(eye.x()-builtEyeX)+Math.abs(eye.y()-builtEyeY)+Math.abs(eye.z()-builtEyeZ);
+        if(!meshes.isEmpty()&&rev==revision&&x==builtX&&y==builtY&&z==builtZ&&eyeMove<.5)return;
         if(lastBuild!=Long.MIN_VALUE&&now-lastBuild<1_000_000_000L)return;
         lastBuild=now;
-        var fresh=world.buildVisibleMeshes(x,y,z);
+        var fresh=world.buildVisibleMeshes(x,y,z,eye.x(),eye.y(),eye.z());
         if(fresh.isEmpty())return;
         meshes.forEach(SectionMesh::close);meshes.clear();meshes.addAll(fresh);
-        revision=rev;builtX=x;builtY=y;builtZ=z;
+        revision=rev;builtX=x;builtY=y;builtZ=z;builtEyeX=eye.x();builtEyeY=eye.y();builtEyeZ=eye.z();
     }
     private void targets(int w,int h,int gw,int gh){
         if(composite==null)composite=new TextureTarget("MCT split composite",w,h,false);
@@ -97,7 +106,7 @@ final class LiveSplitRenderer implements AutoCloseable {
                 .withSampler("Sampler0").withCull(false).withDepthStencilState(Optional.empty()).build();
         }
     }
-    private void drawGuest(Minecraft c,GuestLiveSession.View view){
+    private void drawGuest(Minecraft c,GuestLiveSession.View view,boolean smoke){
         var device=RenderSystem.getDevice();var encoder=device.createCommandEncoder();
         var atlas=c.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
         var camera=view.frame();
@@ -117,13 +126,38 @@ final class LiveSplitRenderer implements AutoCloseable {
         }
         try(var pass=encoder.createRenderPass(()->"MCT live P2 terrain",guestTarget.getColorTextureView(),OptionalInt.of(SKY),guestTarget.getDepthTextureView(),OptionalDouble.of(1))){
             for(var m:meshes){
+                if(m.translucent())continue;
                 pass.setPipeline(terrainPipelines.computeIfAbsent(m.format(),NativeTerrainDrawProbe::pipeline));
                 pass.setUniform("GuestView",m.uniform());
                 pass.bindTexture("Sampler0",atlas.getTextureView(),atlas.getSampler());
-                pass.setVertexBuffer(0,m.vertex());pass.setIndexBuffer(m.index(),VertexFormat.IndexType.INT);
+                pass.setVertexBuffer(0,m.vertex());pass.setIndexBuffer(m.index(),m.indexType());
                 pass.drawIndexed(0,0,m.indices(),1);
             }
         }
+        var transparent=new ArrayList<SectionMesh>();for(var m:meshes)if(m.translucent())transparent.add(m);
+        if(transparent.isEmpty())return;
+        transparent.sort(Comparator.comparingDouble((SectionMesh m)->{double x=m.section().x()*16.0+8-camera.x(),y=m.section().y()*16.0+8-camera.y(),z=m.section().z()*16.0+8-camera.z();return x*x+y*y+z*z;}).reversed());
+        boolean verify=smoke&&translucentRequested&&!translucentVerified&&layerPending==null&&revision>=translucentMinRevision;
+        GpuBuffer before=verify?copyPixels(guestTarget,"MCT opaque terrain"):null,after=null;GpuFence fence=null;
+        try{
+            try(var pass=encoder.createRenderPass(()->"MCT P2 translucent terrain",guestTarget.getColorTextureView(),OptionalInt.empty(),guestTarget.getDepthTextureView(),OptionalDouble.empty())){
+                for(var m:transparent){
+                    pass.setPipeline(translucentPipelines.computeIfAbsent(m.format(),NativeTerrainDrawProbe::translucentPipeline));
+                    pass.setUniform("GuestView",m.uniform());pass.bindTexture("Sampler0",atlas.getTextureView(),atlas.getSampler());
+                    pass.setVertexBuffer(0,m.vertex());pass.setIndexBuffer(m.index(),m.indexType());pass.drawIndexed(0,0,m.indices(),1);
+                }
+            }
+            if(verify){after=copyPixels(guestTarget,"MCT translucent terrain");fence=RenderSystem.getDevice().createCommandEncoder().createFence();layerPending=new LayerReadback(before,after,fence,guestTarget.width*guestTarget.height,System.nanoTime());before=null;after=null;fence=null;}
+        }finally{if(fence!=null)fence.close();if(after!=null)after.close();if(before!=null)before.close();}
+    }
+    private void pollLayerReadback(){
+        var r=layerPending;if(r==null)return;
+        if(!r.fence().awaitCompletion(0)){if(System.nanoTime()-r.started()>10_000_000_000L)throw new IllegalStateException("Translucent readback timeout");return;}
+        layerPending=null;
+        try(r){var encoder=RenderSystem.getDevice().createCommandEncoder();try(var b=encoder.mapBuffer(r.before(),true,false);var a=encoder.mapBuffer(r.after(),true,false)){
+            int changed=0;for(int i=0;i<r.pixels();i++)if(rgb(b.data(),i*4)!=rgb(a.data(),i*4))changed++;
+            if(changed>=128){translucentVerified=true;org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native translucent terrain GPU verified: {} pixels changed after blended pass",changed);}
+        }}
     }
     private static ViewportManager.Rect fit(ViewportManager.Rect r,int w,int h){
         double s=Math.min((double)r.width()/w,(double)r.height()/h);
@@ -152,7 +186,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(closed||view==null||!c.isSameThread())return;
         var main=c.getMainRenderTarget();int w=main.width,h=main.height;
         if(w<32||h<32)return;
-        if(smoke){pollReadback();pollInventoryReadback();}
+        if(smoke){pollReadback();pollInventoryReadback();pollLayerReadback();}
         rebuild(view);if(meshes.isEmpty())return;
         var screen=new ViewportManager.Rect(0,0,w,h);
         var layout=vertical?ViewportManager.Layout.VERTICAL:ViewportManager.Layout.HORIZONTAL;
@@ -163,7 +197,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         scale=Math.max(scale,Math.min(1280.0/Math.max(p2.width(),p2.height()),Math.max(190.0/p2.width(),(chest==null||chest.snapshot().crafting()||chest.snapshot().furnace()?170.0:122.0+chest.snapshot().rows*18)/p2.height())));
         targets(w,h,Math.max(1,(int)(p2.width()*scale)),Math.max(1,(int)(p2.height()*scale)));
         updateQuads(p1,p2,screen);
-        drawGuest(c,view);
+        drawGuest(c,view,smoke);
         var hotbar=world.session().hotbar();
         GpuBuffer before=null;VanillaGuestInventory.Bounds bounds=null;
         boolean verify=smoke&&inventoryPending==null&&(chest!=null?(chest.snapshot().furnace()?furnaceRequested&&!furnaceVerified:chest.snapshot().crafting()?craftRequested&&!craftVerified:chestRequested&&!chestVerified):panel!=null&&inventoryRequested&&!inventoryVerified);
@@ -311,6 +345,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(closed)return;closed=true;
         if(pending!=null){try{pending.close();}finally{pending=null;}}
         if(inventoryPending!=null){try{inventoryPending.close();}finally{inventoryPending=null;}}
+        if(layerPending!=null){try{layerPending.close();}finally{layerPending=null;}}
         meshes.forEach(SectionMesh::close);meshes.clear();
         if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
     }
