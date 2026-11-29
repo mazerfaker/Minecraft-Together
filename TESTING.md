@@ -213,3 +213,6 @@ Retain prior gates. Create a real disposable chest in P2 reach, seed emerald x6,
 
 ## sc.dev.20.2
 Keep all prior gates. After server chest close, place crafting table in disposable world and seed one oak log in hotbar slot 3. Send real use packet, verify menu contents, swap log into input slot 1, require actual server result four planks and native CraftingMenu result plus CraftingScreen GPU output, quick-move result, require both input/result empty and exact +4 planks in authoritative server and guest menu, P1 unchanged, close. Physical controller and recipe-book clicks not verified.
+
+## sc.dev.20.2.1
+Isolate combat target in disposable CI terrain, preserve supporting floor, use read-only aim sampling diagnostics and require actual cow health reduction via the existing vanilla attack path. All subsequent chest/crafting gates remain mandatory. No direct damage or gameplay behavior changes.

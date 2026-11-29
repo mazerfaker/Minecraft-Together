@@ -87,3 +87,6 @@ Open a chest with LT; standard generic chest menus display the original Containe
 
 ## sc.dev.20.2 — Vanilla crafting
 LT opens vanilla crafting table. D-pad navigates the nine input slots (left/right cycles through result slot too), LB/RB selects hotbar, A exchanges selected input with hotbar or quick-moves result into P2 inventory, B/Y closes. Server computes recipes. Native CraftingScreen uses the verified GUI scope. CI verifies a real oak log recipe; recipe book input, stack splitting, 2x2 inventory crafting, furnaces and physical controller remain pending.
+
+## sc.dev.20.2.1 — Combat smoke stabilization
+The previous run stopped before crafting at the earlier combat gate. The disposable test now clears the target corridor and logs raycast selection, line of sight, positions and health. No changes to the game's attack logic or crafting. CI pending.

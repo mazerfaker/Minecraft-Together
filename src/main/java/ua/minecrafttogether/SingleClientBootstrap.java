@@ -283,7 +283,8 @@ final class SingleClientBootstrap {
         private java.util.concurrent.CompletableFuture<Boolean> combatObserved;
         private net.minecraft.world.entity.Mob testMob;
         private float testMobHealth;
-        private long combatCheck;
+        private long combatCheck,combatLog;
+        private int combatEntity;
         private java.util.concurrent.CompletableFuture<Integer> storageFixture;
         private java.util.concurrent.CompletableFuture<StorageSample> storageObserved;
         private int storagePhase,hostStorage;
@@ -346,12 +347,26 @@ final class SingleClientBootstrap {
             server.execute(()->{try{
                 var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
                 if(server.isPublished()||p2.getUUID().equals(c.player.getUUID()))throw new IllegalStateException("Invalid combat fixture");
-                var eye=p2.getEyePosition();var dir=p2.getViewVector(1f);var level=p2.level();var at=eye.add(dir.scale(2));
+                var eye=p2.getEyePosition();var dir=p2.getViewVector(1f);var level=p2.level();var at=eye.add(dir.scale(1.8));
                 var mob=net.minecraft.world.entity.EntityType.COW.create(level,net.minecraft.world.entity.EntitySpawnReason.COMMAND);
                 if(mob==null)throw new IllegalStateException("Cow fixture failed");
                 mob.setNoAi(true);mob.setNoGravity(true);mob.setPos(at.x,at.y-.7,at.z);
-                testMobHealth=mob.getHealth();
+                // Disposable CI world only. Make the aim corridor and target volume
+                // reproducible independently of random terrain; never clear support
+                // blocks below the guest or mutate damage/attack state.
+                int floor=p2.blockPosition().getY();
+                for(double t=.25;t<=2.2;t+=.1){
+                    var pos=net.minecraft.core.BlockPos.containing(eye.add(dir.scale(t)));
+                    if(pos.getY()>=floor)level.setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                var box=mob.getBoundingBox();
+                for(int x=(int)Math.floor(box.minX);x<=(int)Math.floor(box.maxX);x++)
+                    for(int y=Math.max(floor,(int)Math.floor(box.minY));y<=(int)Math.floor(box.maxY);y++)
+                        for(int z=(int)Math.floor(box.minZ);z<=(int)Math.floor(box.maxZ);z++)
+                            level.setBlockAndUpdate(new net.minecraft.core.BlockPos(x,y,z),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                testMobHealth=mob.getHealth();combatEntity=entity;
                 if(!level.addFreshEntity(mob))throw new IllegalStateException("Cow admission failed");
+                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Combat fixture spawned id={}, eye={}, cow={}, target={}, sight={}",mob.getId(),eye,mob.position(),GuestCombat.sample(p2,server.getTickCount()),p2.hasLineOfSight(mob));
                 combatFixture.complete(mob);
             }catch(Exception e){combatFixture.completeExceptionally(e);}});
         }
@@ -571,7 +586,12 @@ final class SingleClientBootstrap {
                         testMob=combatFixture.join();session.holdCombat(true);
                         if(combatObserved==null&&System.nanoTime()-combatCheck>250_000_000L){
                             combatCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();combatObserved=answer;
-                            c.getSingleplayerServer().execute(()->{try{answer.complete(testMob.getHealth()<testMobHealth);}catch(Exception e){answer.completeExceptionally(e);}});
+                            var server=c.getSingleplayerServer();boolean report=System.nanoTime()-combatLog>=2_000_000_000L;if(report)combatLog=System.nanoTime();
+                            server.execute(()->{try{
+                                var guest=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==combatEntity).findFirst().orElseThrow();
+                                if(report)org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Combat smoke target={}, cowId={}, health={}/{}, eye={}, cow={}, sight={}, removed={}",GuestCombat.sample(guest,server.getTickCount()),testMob.getId(),testMob.getHealth(),testMobHealth,guest.getEyePosition(),testMob.position(),guest.hasLineOfSight(testMob),testMob.isRemoved());
+                                answer.complete(testMob.getHealth()<testMobHealth);
+                            }catch(Exception e){answer.completeExceptionally(e);}});
                         }
                         if(combatObserved!=null&&combatObserved.isDone()){
                             boolean hurt=combatObserved.join();combatObserved=null;

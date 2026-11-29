@@ -70,3 +70,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.20 both gates passed, native HUD GPU output. sc.dev.20.1 vanilla chest containers pending CI. Next crafting, furnace and full container interactions; native physics/world rendering afterward.
 
 - sc.dev.20.1 both CI gates passed. sc.dev.20.2 native crafting table pending CI; next furnace and more complete native menu interactions before physics/world rendering.
+
+- sc.dev.20.2.1 stabilize pre-crafting combat smoke; crafting still awaits first runtime verification. Furnace follows only after green CI.

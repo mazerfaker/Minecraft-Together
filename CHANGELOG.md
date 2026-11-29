@@ -145,3 +145,6 @@
 
 ## v0.3.0-sc.dev.20.2 — Vanilla crafting table
 - Extend authoritative menu transport to CraftingMenu (10 crafting + 36 player slots), original CraftingScreen, native result updates, grid hotbar swaps and quick-move result collection. Reuse P2 GUI target and controller navigation. CI real use/open, oak log -> 4 planks server recipe, native result and GPU panel, consumption and P1 checks. No custom recipes. Recipe-book interaction and furnace not implemented. CI pending.
+
+## v0.3.0-sc.dev.20.2.1 — Combat fixture isolation
+- dev.20.2 compiled but runtime stopped at the pre-crafting mob attack gate (stage 10). In the disposable test world only, clear the aim corridor and cow collision volume above the guest's supporting floor, place target at 1.8 blocks, log actual raycast target, line of sight, positions and health. Keep real server damage mandatory; no forced health changes, skipped gates or changes to regular gameplay. Crafting unchanged. CI pending.
