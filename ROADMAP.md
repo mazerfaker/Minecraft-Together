@@ -84,3 +84,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.20.5.1 both gates passed. sc.dev.21 native standing travel and jump pending CI; next environmental physics and full native world/entity rendering.
 
 - sc.dev.21 both gates passed, real native jump 1.2522 blocks. sc.dev.21.1 sprint/sneak pending CI. Next environmental movement and native world/entity rendering.
+
+- sc.dev.21.1 both gates passed, native sprint/sneak. sc.dev.21.2 water/ladder pending CI; next fall damage/camera and native world/entity rendering.

@@ -166,3 +166,6 @@
 
 ## v0.3.0-sc.dev.21.1 — Native sprint and sneak
 - P2 held L3 sprint and R3 sneak. Native sprint attribute, crouch pose and sneaking speed attribute; vanilla shift input and sprint command packets sent only through guest transport. Release stale input after 350 ms. Add native speed comparison and real server sprint/shift/release checks. Full crouch camera and fluid/ladder/fall damage still pending. CI pending.
+
+## v0.3.0-sc.dev.21.2 — Water and ladder physics
+- Refresh vanilla fluid interaction before native travel, use native liquid jump/descend helpers and jumping flag for ladder motion. Restore sampled pose, velocity and jumping flag and refresh original fluid state. Protected helper reflection is version-specific. Add disposable water ascent and ladder climb beyond ordinary jump height gates with server fluid/climb flags and unchanged P1. Full horizontal swimming pose, underwater breathing, lava damage and physical pad not verified. CI pending.

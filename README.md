@@ -108,3 +108,6 @@ Actual LocalPlayer travel and jump methods drive standing P2 movement, gravity, 
 
 ## sc.dev.21.1 — Sprint and sneak prototype
 Hold L3 (left stick click) to sprint forward if hunger >6; hold R3 (right stick click) to sneak. Vanilla travel uses native attributes and crouch collision shape, and sends ordinary P2 input and sprint commands; stale input releases after 350 ms. Crouch camera, full pose replication, swimming, climbing and fall damage not yet verified. CI pending.
+
+## sc.dev.21.2 — Environmental movement prototype
+Native fluid contact/current and liquid jump/descend feed existing LocalPlayer travel. Hold A for water ascent or ladder climb; R3 descends in water. This is an incremental environmental physics step, not complete swimming pose/animation or breathing/damage replication. Exact-version protected-method reflection, full player ticking, physical controller and lava remain pending. CI pending.

@@ -234,3 +234,6 @@ After all existing checks, create a disposable stone floor with headroom, wait f
 
 ## sc.dev.21.1
 After real native jump/landing, compare local vanilla travel distances for walk, sprint and sneak at same base; require sprint >1.15x walk and sneak <0.65x walk. Send actual P2 movement/commands, independently sample server sprint, shift and release, check P1 position/yaw unchanged. Existing gates retained. Physical controller, camera height and other environmental states not tested.
+
+## sc.dev.21.2
+After sprint/sneak checks, create disposable 3x3 water fixture at P2 floor. Require actual server water contact and >0.65-block ascent via ordinary P2 held jump. Replace water at fixture with ladder and backing wall, settle via neutral input, require native server onClimbable and >1.45-block ascent (beyond prior ordinary jump peak). P1 horizontal position and yaw unchanged; all prior gates retained. No forced movement or damage. CI pending.
