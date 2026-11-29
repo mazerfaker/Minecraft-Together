@@ -98,7 +98,16 @@ final class VanillaGuestInventory implements AutoCloseable {
         int cursorY(int slot){return topPos+getMenu().getSlot(slot).y+8;}
         Bounds bounds(int scale){return new Bounds(leftPos*scale,topPos*scale,imageWidth*scale,imageHeight*scale);}
     }
-    private long revision=-1;
+    private long revision=-1,personalRevision=-1;
+    void syncPersonal(GuestInventory.Menu data){
+        if(data==null||personalRevision==data.revision)return;
+        // The normal 36 slots are synchronized separately from player-inventory packets.
+        // Apply only the native crafting, equipment, offhand and carried slots here.
+        for(int i=0;i<9;i++)player.inventoryMenu.getSlot(i).set(data.item(i));
+        player.inventoryMenu.getSlot(45).set(data.item(45));player.inventoryMenu.setCarried(data.carried());personalRevision=data.revision;
+    }
+    boolean personalMatches(int slot,net.minecraft.world.item.Item item,int count){var s=player.inventoryMenu.getSlot(slot).getItem();return s.is(item)&&s.getCount()==count;}
+    boolean personalCarriedEmpty(){return player.inventoryMenu.getCarried().isEmpty();}
     VanillaGuestInventory(Minecraft client,ClientLevel level,ClientPacketListener listener){
         this.client=client;this.level=level;
         gameMode=new MultiPlayerGameMode(client,listener);
@@ -150,7 +159,7 @@ final class VanillaGuestInventory implements AutoCloseable {
     Bounds renderHud(RenderTarget target){return renderSeat(target,-1,true,null);}
     Bounds renderChest(RenderTarget target,GuestChest.Panel panel){return renderSeat(target,panel.cursor(),false,panel.snapshot());}
     private Bounds renderSeat(RenderTarget target,int cursor,boolean hudOnly,GuestChest.Snapshot chest){
-        if(!client.isSameThread()||client.screen!=null||target==client.getMainRenderTarget()||!target.useDepth||(!hudOnly&&(chest==null?(cursor<9||cursor>35):(cursor<0||cursor>=GuestChest.menuSlots(chest.rows)+36))))
+        if(!client.isSameThread()||client.screen!=null||target==client.getMainRenderTarget()||!target.useDepth||(!hudOnly&&(chest==null?(cursor<0||cursor>=46):(cursor<0||cursor>=GuestChest.menuSlots(chest.rows)+36))))
             throw new IllegalStateException("Invalid P2 GUI scope");
         int scale=chest==null||chest.crafting()||chest.furnace()?guiScale(target):Math.max(1,Math.min(3,Math.min(target.width/190,target.height/(114+chest.rows*18+8))));
         int width=target.width/scale,height=target.height/scale;

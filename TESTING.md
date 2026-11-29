@@ -222,3 +222,6 @@ Keep all gates. After craft closes, create disposable furnace and seed raw iron 
 
 ## sc.dev.20.4
 After existing chest swap, half-pickup four gold ingots to 2+2; right-place one into empty slot 1, left-place remaining into slot 2, quick-move slot 2 to player inventory. Check server chest slots 2+1+0, empty cursor, inventory gold +1, original P1 counts unchanged and native carried state. Preserve all later crafting and furnace checks. Unit bounds/navigation checks; synthetic actions, not physical pad. CI pending.
+
+## sc.dev.20.5
+After furnace closure seed one oak log and iron helmet in disposable guest inventory. Require full 46-slot menu 0, quick-equip helmet, pickup log and place in personal input, verify native result four planks, quick transfer result, exact +4 planks, empty grid/cursor, equipped helmet and unchanged P1. Send inventory close; prior GPU and gameplay gates mandatory. No physical pad or offhand-specific test. CI pending.

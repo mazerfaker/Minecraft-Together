@@ -34,6 +34,9 @@ final class GuestLiveSession {
     synchronized void publishNativeStacks(InventoryStacks value){if(phase==Phase.LIVE||phase==Phase.CONNECTING)nativeStacks=value;}
     synchronized InventoryStacks nativeStacks(){return phase==Phase.LIVE?nativeStacks:null;}
     private int inventoryCursor=-1;
+    private GuestInventory.Menu personalMenu;
+    synchronized void publishPersonalMenu(GuestInventory.Menu menu){if(phase==Phase.CONNECTING||phase==Phase.LIVE)personalMenu=menu;}
+    synchronized GuestInventory.Menu personalMenu(){return phase==Phase.LIVE?personalMenu:null;}
     private GuestChest.Snapshot chest;
     private int chestCursor;
     synchronized void publishChest(GuestChest.Snapshot value){if(phase==Phase.LIVE||phase==Phase.CONNECTING){if(value==null||chest==null||value.id!=chest.id)chestCursor=value!=null&&value.crafting()?1:0;chest=value;if(value!=null){inventoryCursor=-1;motion=null;holdCombat(false);}}}
@@ -41,8 +44,8 @@ final class GuestLiveSession {
     synchronized void chestNavigate(int dx,int dy){if(chest!=null)chestCursor=GuestChest.navigate(chestCursor,dx,dy,chest.rows);}
     synchronized void publishInventory(GuestInventory.Snapshot value){if(phase==Phase.LIVE||phase==Phase.CONNECTING)inventory=value;}
     synchronized GuestInventory.Snapshot inventory(){return phase==Phase.LIVE?inventory:null;}
-    synchronized void inventoryCursor(int slot){inventoryCursor=phase==Phase.LIVE&&slot>=9&&slot<36?slot:-1;}
-    synchronized GuestInventory.Panel inventoryPanel(){return phase==Phase.LIVE&&inventory!=null&&inventoryCursor>=9?new GuestInventory.Panel(inventory,inventoryCursor):null;}
+    synchronized void inventoryCursor(int slot){inventoryCursor=phase==Phase.LIVE&&slot>=0&&slot<46?slot:-1;}
+    synchronized GuestInventory.Panel inventoryPanel(){return phase==Phase.LIVE&&inventory!=null&&inventoryCursor>=0?new GuestInventory.Panel(inventory,inventoryCursor):null;}
     synchronized void suspendLocomotion(){motion=null;holdCombat(false);}
     record PendingAction(GuestActions.Request request,long queuedAt,java.util.concurrent.CompletableFuture<Boolean> sent){}
     private PendingAction action;
@@ -89,6 +92,6 @@ final class GuestLiveSession {
         view=new View(++sequence,state,frame);return true;
     }
     synchronized View view(){return phase==Phase.LIVE?view:null;}
-    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;inventory=null;nativeStacks=null;inventoryCursor=-1;chest=null;chestCursor=0;bridge.close();}}
-    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;inventory=null;nativeStacks=null;inventoryCursor=-1;chest=null;chestCursor=0;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
+    synchronized void stop(){if(phase==Phase.CONNECTING||phase==Phase.LIVE){phase=Phase.STOPPING;view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;inventory=null;nativeStacks=null;personalMenu=null;inventoryCursor=-1;chest=null;chestCursor=0;bridge.close();}}
+    synchronized void finish(boolean clean){view=null;nativeSeed=null;motion=null;cancelAction();holdCombat(false);hotbar=null;inventory=null;nativeStacks=null;personalMenu=null;inventoryCursor=-1;chest=null;chestCursor=0;bridge.close();phase=clean?Phase.CLOSED:Phase.FAILED;}
 }

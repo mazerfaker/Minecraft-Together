@@ -64,6 +64,7 @@ final class NativeGuestWorld implements AutoCloseable {
     void tick(GuestLiveSession.View view){
         if(closed||!client.isSameThread()||view==null)throw new IllegalStateException("Native tick unavailable");
         vanillaInventory.sync(session.nativeStacks(),view,session.hotbar());
+        vanillaInventory.syncPersonal(session.personalMenu());
         var cache=level.getChunkSource();
         var pos=view.state().pose().position();
         int x=((int)Math.floor(pos.x))>>4,z=((int)Math.floor(pos.z))>>4;

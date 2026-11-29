@@ -31,7 +31,11 @@ final class GuestPlayProbe {
     private int actionSequence;
     private long nativeInventoryPublished=-1;
     private int inventoryStateId=-1;
-    private boolean cursorEmpty=true;
+    private boolean cursorEmpty=true,awaitingPersonalSnapshot;
+    private long personalRevision;
+    private java.util.ArrayList<net.minecraft.world.item.ItemStack> personalItems;
+    private net.minecraft.world.item.ItemStack personalCarried=net.minecraft.world.item.ItemStack.EMPTY;
+    private void publishPersonal(){if(personalItems!=null)live.publishPersonalMenu(new GuestInventory.Menu(inventoryStateId,++personalRevision,personalItems,personalCarried));}
     private long lastSwapRejectLog;
     private boolean firstMenuReceived=true;
     private int chestId=-1,chestRows,chestState=-1;
@@ -53,15 +57,17 @@ final class GuestPlayProbe {
             case SELECT -> {guest.send(new ServerboundSetCarriedItemPacket(request.slot()));state.slot(request.slot());}
             case DROP -> guest.send(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.DROP_ITEM,net.minecraft.core.BlockPos.ZERO,net.minecraft.core.Direction.DOWN));
             case MENU_PICKUP,MENU_HALF,MENU_QUICK,MENU_HOTBAR -> {
-                if(chestId<=0||request.menuId()!=chestId||chestState<0||chestItems==null||awaitingMenuSnapshot||request.slot()>=chestItems.size())return false;
+                boolean personal=request.menuId()==0;
+                if(personal){if(chestId>0||inventoryStateId<0||personalItems==null||awaitingPersonalSnapshot||request.slot()>=46)return false;}
+                else if(chestId<=0||request.menuId()!=chestId||chestState<0||chestItems==null||awaitingMenuSnapshot||request.slot()>=chestItems.size())return false;
                 var input=switch(request.kind()){case MENU_QUICK->net.minecraft.world.inventory.ContainerInput.QUICK_MOVE;case MENU_HOTBAR->net.minecraft.world.inventory.ContainerInput.SWAP;default->net.minecraft.world.inventory.ContainerInput.PICKUP;};
-                if(input!=net.minecraft.world.inventory.ContainerInput.PICKUP&&!chestCarried.isEmpty())return false;
+                if(input!=net.minecraft.world.inventory.ContainerInput.PICKUP&&!(personal?personalCarried:chestCarried).isEmpty())return false;
                 byte button=(byte)(request.kind()==GuestActions.Kind.MENU_HALF?1:request.kind()==GuestActions.Kind.MENU_HOTBAR?state.snapshot().slot():0);
                 // No local click prediction or fake stack hashes. Vanilla's stale-state path
                 // applies the click server-side and returns a complete authoritative snapshot.
                 // -1 cannot equal a real 15-bit menu revision. Await that snapshot before another click.
-                awaitingMenuSnapshot=true;
-                guest.send(new ServerboundContainerClickPacket(chestId,-1,(short)request.slot(),button,input,new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<net.minecraft.network.HashedStack>(),net.minecraft.network.HashedStack.EMPTY));
+                if(personal)awaitingPersonalSnapshot=true;else awaitingMenuSnapshot=true;
+                guest.send(new ServerboundContainerClickPacket(request.menuId(),-1,(short)request.slot(),button,input,new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<net.minecraft.network.HashedStack>(),net.minecraft.network.HashedStack.EMPTY));
             }
             case CHEST_SWAP -> {
                 if(chestId<=0||chestState<0||chestItems==null||awaitingMenuSnapshot||request.slot()>=GuestChest.menuSlots(chestRows)||!chestCarried.isEmpty())return false;
@@ -69,6 +75,7 @@ final class GuestPlayProbe {
                 byte button=input==net.minecraft.world.inventory.ContainerInput.QUICK_MOVE?0:(byte)state.snapshot().slot();
                 guest.send(new ServerboundContainerClickPacket(chestId,chestState,(short)request.slot(),button,input,new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<net.minecraft.network.HashedStack>(),net.minecraft.network.HashedStack.EMPTY));
             }
+            case INVENTORY_CLOSE -> {if(chestId>0)return false;guest.send(new ServerboundContainerClosePacket(0));awaitingPersonalSnapshot=false;}
             case CHEST_CLOSE -> {if(chestId<=0)return false;guest.send(new ServerboundContainerClosePacket(chestId));clearChest();}
             case SWAP_STORAGE -> {
                 if(inventoryStateId<0||!cursorEmpty){
@@ -137,7 +144,9 @@ final class GuestPlayProbe {
             return state.inventory(p.slot(),p.contents());
         }else if(packet instanceof ClientboundContainerSetContentPacket p){
             if(p.containerId()==0){
-                inventoryStateId=p.stateId();cursorEmpty=p.carriedItem().isEmpty();
+                if(p.items().size()!=46)return false;
+                inventoryStateId=p.stateId();cursorEmpty=p.carriedItem().isEmpty();awaitingPersonalSnapshot=false;
+                personalItems=new java.util.ArrayList<>();for(var stack:p.items())personalItems.add(stack.copy());personalCarried=p.carriedItem().copy();publishPersonal();
                 if(firstMenuReceived){
                     firstMenuReceived=false;
                     org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Guest received vanilla inventory menu: state={}, slots={}, cursorEmpty={}",inventoryStateId,p.items().size(),cursorEmpty);
@@ -150,12 +159,12 @@ final class GuestPlayProbe {
                 publishChest();
             }
         }else if(packet instanceof ClientboundContainerSetSlotPacket p){
-            if(p.getContainerId()==0){inventoryStateId=p.getStateId();if(!state.menuHotbar(p.getSlot(),p.getItem()))return false;}
+            if(p.getContainerId()==0){inventoryStateId=p.getStateId();int i=p.getSlot();if(i<0||i>=46||!state.menuHotbar(i,p.getItem()))return false;if(personalItems!=null){personalItems.set(i,p.getItem().copy());publishPersonal();}}
             else if(p.getContainerId()==chestId&&chestItems!=null){int i=p.getSlot();if(i<0||i>=chestItems.size())return false;chestState=p.getStateId();chestItems.set(i,p.getItem().copy());int n=i-GuestChest.menuSlots(chestRows);if(n>=0&&!state.inventory(n<27?n+9:n-27,p.getItem()))return false;publishChest();}
         }else if(packet instanceof ClientboundContainerSetDataPacket p){
             if(p.getContainerId()==chestId&&chestRows==7&&p.getId()>=0&&p.getId()<4){chestData[p.getId()]=p.getValue();publishChest();}
         }else if(packet instanceof ClientboundSetCursorItemPacket p){
-            cursorEmpty=p.contents().isEmpty();if(chestId>0){chestCarried=p.contents().copy();publishChest();}
+            cursorEmpty=p.contents().isEmpty();if(chestId>0){chestCarried=p.contents().copy();publishChest();}else{personalCarried=p.contents().copy();publishPersonal();}
         }else if(packet instanceof ClientboundOpenScreenPacket p){
             clearChest();int rows=GuestChest.rows(p.getType());
             if(rows<0)guest.send(new ServerboundContainerClosePacket(p.getContainerId()));

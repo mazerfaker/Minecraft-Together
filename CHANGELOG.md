@@ -154,3 +154,6 @@
 
 ## v0.3.0-sc.dev.20.4 — Advanced container controls
 - Native server PICKUP left/right, QUICK_MOVE and hotbar SWAP in chest/crafting/furnace including player inventory slots. Full authoritative snapshot before next advanced click via vanilla stale revision resync; no speculative item mutation. Native carried stack display. D-pad navigation spans full menu. Runtime chest split/placement/transfer and conservation gate, prior furnace/craft gates preserved. CI pending.
+
+## v0.3.0-sc.dev.20.5 — Advanced personal inventory
+- Extend native click path to menu 0 with all 46 slots, native equipment, offhand, personal crafting and cursor packet synchronization; controller uses same advanced controls as external menus. Send real close packet for normal inventory closure. Smoke equips iron helmet and crafts 4 planks in 2x2, checks server/native result and P1 independence. CI pending.
