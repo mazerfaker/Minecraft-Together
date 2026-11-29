@@ -111,3 +111,6 @@ Hold L3 (left stick click) to sprint forward if hunger >6; hold R3 (right stick 
 
 ## sc.dev.21.2 — Environmental movement prototype
 Native fluid contact/current and liquid jump/descend feed existing LocalPlayer travel. Hold A for water ascent or ladder climb; R3 descends in water. This is an incremental environmental physics step, not complete swimming pose/animation or breathing/damage replication. Exact-version protected-method reflection, full player ticking, physical controller and lava remain pending. CI pending.
+
+## sc.dev.21.3 — Fall damage and eye-height camera
+P2 terrain camera and block aim use the accepted vanilla pose eye height; crouch and stand are reflected in the detached player. Normal server fall damage is verified by the new runtime fixture (pending CI). This is not yet full vanilla camera interpolation or all environmental/damage cases. CI pending.

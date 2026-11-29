@@ -256,7 +256,7 @@ final class GuestPlayProbe {
                     }
                 }
                 if(last!=null&&active()&&now-lastAcceptedMove>350_000_000L){
-                    if(!lastKeys.equals(net.minecraft.world.entity.player.Input.EMPTY)){guest.send(new ServerboundPlayerInputPacket(net.minecraft.world.entity.player.Input.EMPTY));lastKeys=net.minecraft.world.entity.player.Input.EMPTY;}
+                    if(!lastKeys.equals(net.minecraft.world.entity.player.Input.EMPTY)){guest.send(new ServerboundPlayerInputPacket(net.minecraft.world.entity.player.Input.EMPTY));lastKeys=net.minecraft.world.entity.player.Input.EMPTY;state.releaseEye();}
                     if(sprintSent&&stopSprint!=null){guest.send(stopSprint);sprintSent=false;}
                 }
                 if(last!=null&&now>=nextAction&&active()){
@@ -268,9 +268,9 @@ final class GuestPlayProbe {
                 if(last!=null&&active())combat.tick(live.combatHeld(),live.combatTarget(),packet->guest.send(packet),()->++actionSequence);
                 if(state.ready()){live.publishHotbar(state.hotbar());live.publishInventory(state.inventoryView());if(nativeInventoryPublished!=state.inventoryRevision()){live.publishNativeStacks(state.nativeStacks());nativeInventoryPublished=state.inventoryRevision();}}
                 // Publish predicted pose and any server correction promptly; expensive preview stays throttled.
-                if(last!=null&&active()&&state.ready()&&!state.snapshot().pose().equals(last.pose())){
+                if(last!=null&&active()&&state.ready()&&(!state.snapshot().pose().equals(last.pose())||Math.abs(capture.y()-state.snapshot().pose().position().y-state.eyeHeight())>1e-5)){
                     var snapshot=state.snapshot();var pose=snapshot.pose();var pos=pose.position();
-                    capture=new GuestTerrainPreview.Capture(capture.horizontal(),capture.vertical(),pos.x,pos.y+1.62,pos.z,pose.yRot(),pose.xRot());
+                    capture=new GuestTerrainPreview.Capture(capture.horizontal(),capture.vertical(),pos.x,pos.y+state.eyeHeight(),pos.z,pose.yRot(),pose.xRot());
                     if(!live.publish(snapshot,capture))return null;
                     last=snapshot;
                 }
@@ -278,7 +278,7 @@ final class GuestPlayProbe {
                     var snapshot=state.snapshot();
                     if(last==null&&!check.verify(snapshot.entityId()))return null;
                     var pose=snapshot.pose();var pos=pose.position();
-                    capture=GuestTerrainPreview.capture(world::previewColor,pos.x,pos.y+1.62,pos.z,pose.yRot(),pose.xRot());
+                    capture=GuestTerrainPreview.capture(world::previewColor,pos.x,pos.y+state.eyeHeight(),pos.z,pose.yRot(),pose.xRot());
                     if(!active())break;
                     if(last==null){
                         guest.send(new ServerboundPlayerLoadedPacket());

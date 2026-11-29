@@ -275,7 +275,7 @@ final class SingleClientBootstrap {
         private net.minecraft.world.level.block.state.BlockState expectedChange;
         private java.util.concurrent.CompletableFuture<Boolean> serverChange;
         private boolean finished;
-        private record MotionSample(net.minecraft.world.phys.Vec3 p1,float yaw1,net.minecraft.world.phys.Vec3 p2,float yaw2,boolean sprint2,boolean sneak2,boolean water2,boolean ladder2){}
+        private record MotionSample(net.minecraft.world.phys.Vec3 p1,float yaw1,net.minecraft.world.phys.Vec3 p2,float yaw2,boolean sprint2,boolean sneak2,boolean water2,boolean ladder2,float eye2,float health2,float health1,boolean ground2){}
         private java.util.concurrent.CompletableFuture<MotionSample> motionSample;
         private MotionSample motionStart;
         private long lastSample,moveStart;
@@ -289,7 +289,32 @@ final class SingleClientBootstrap {
         private double walkSpeed,sprintSpeed,sneakSpeed;
         private java.util.concurrent.CompletableFuture<net.minecraft.core.BlockPos> environmentFixture;
         private MotionSample environmentStart;
-        private int environmentPhase;
+        private int environmentPhase,fallPhase;
+        private java.util.concurrent.CompletableFuture<net.minecraft.core.BlockPos> fallFixture;
+        private java.util.concurrent.CompletableFuture<Boolean> platformRemoved;
+        private MotionSample fallStart;
+        private double standEye,crouchEye;
+        private long fallLog;
+        private void prepareFall(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();var owner=c.player.getUUID();fallFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{
+                var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                if(p1==null||p1==p2||server.isPublished())throw new IllegalStateException("Fall fixture");
+                var level=p2.level();var at=p2.blockPosition().offset(p2.getX()>=p1.getX()?8:-8,0,0);
+                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+                    level.setBlockAndUpdate(at.offset(x,-1,z),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                    for(int h=0;h<=9;h++)level.setBlockAndUpdate(at.offset(x,h,z),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                    level.setBlockAndUpdate(at.offset(x,5,z),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                }
+                // CI setup only: teleport to a supported platform, never simulate the fall server-side.
+                p2.connection.teleport(at.getX()+.5,at.getY()+6,at.getZ()+.5,p2.getYRot(),0);
+                fallFixture.complete(at);
+            }catch(Exception e){fallFixture.completeExceptionally(e);}});
+        }
+        private void removePlatform(Minecraft c,net.minecraft.core.BlockPos at){
+            var server=c.getSingleplayerServer();var key=c.level.dimension();platformRemoved=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{var level=server.getLevel(key);for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)level.setBlockAndUpdate(at.offset(x,5,z),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());platformRemoved.complete(true);}catch(Exception e){platformRemoved.completeExceptionally(e);}});
+        }
         private double environmentPeak;
         private long environmentLog;
         private void prepareEnvironment(Minecraft c,int entity,boolean ladder){
@@ -496,7 +521,7 @@ final class SingleClientBootstrap {
                 var p1=server.getPlayerList().getPlayer(hostId);
                 var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
                 if(p1==null||p1==p2||server.isPublished()||!p2.connection.getConnection().isMemoryConnection())throw new IllegalStateException("Invalid motion sample");
-                result.complete(new MotionSample(p1.position(),p1.getYRot(),p2.position(),p2.getYRot(),p2.isSprinting(),p2.isShiftKeyDown(),p2.isInWater(),p2.onClimbable()));
+                result.complete(new MotionSample(p1.position(),p1.getYRot(),p2.position(),p2.getYRot(),p2.isSprinting(),p2.isShiftKeyDown(),p2.isInWater(),p2.onClimbable(),p2.getEyeHeight(),p2.getHealth(),p1.getHealth(),p2.onGround()));
             }catch(Exception e){result.completeExceptionally(e);}});
             lastSample=System.nanoTime();
         }
@@ -977,17 +1002,43 @@ final class SingleClientBootstrap {
                             environmentStart=sample;environmentPhase=3;
                         }else if(environmentPhase==3&&sample!=null&&sample.ladder2()&&!sample.water2()&&sample.p2().y-environmentStart.p2().y>1.45&&pos.y-environmentStart.p2().y>1.45){
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native ladder climb verified beyond normal jump: server rise={}, P1 unchanged",sample.p2().y-environmentStart.p2().y);
-                            session.clearMotion();closeSplit();connectionProbe.stop();next(6,30);return;
+                            session.clearMotion();motionSample=null;fallStart=sample;prepareFall(c,view.state().entityId());next(21,45);return;
                         }
                         var step=nativeWorld.planMove(view,new GuestMovement.Input(0,0,0,0,environmentPhase==1||environmentPhase==3));
                         if(step!=null)session.offerMotion(step);
                         if(System.nanoTime()-environmentLog>2_000_000_000L){environmentLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Environment smoke phase={}, y={}, floor={}, water={}, ladder={}, step={}",environmentPhase,pos.y,at.getY(),sample==null?"pending":sample.water2(),sample==null?"pending":sample.ladder2(),step!=null);}
                     }
+                    case 21 -> {
+                        if(!liveReady(c)||nativeWorld==null){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();var view=session.view();if(view==null||!fallFixture.isDone())return;
+                        var at=fallFixture.join();var pos=view.state().pose().position();double top=at.getY()+6,bottom=at.getY();
+                        if(!nativeWorld.blockAt(at.below()).is(net.minecraft.world.level.block.Blocks.STONE))return;
+                        if(fallPhase<3&&!nativeWorld.blockAt(at.above(5)).is(net.minecraft.world.level.block.Blocks.STONE))return;
+                        if(fallPhase>=3&&(platformRemoved==null||!platformRemoved.isDone()||!platformRemoved.join()||!nativeWorld.blockAt(at.above(5)).isAir()))return;
+                        MotionSample sample=null;if(motionSample!=null&&motionSample.isDone()){sample=motionSample.join();motionSample=null;}
+                        if(motionSample==null&&System.nanoTime()-lastSample>80_000_000L)sampleMotion(c,view.state().entityId());
+                        if(sample!=null&&(horizontal(sample.p1(),fallStart.p1())>.10||Math.abs(GuestMovement.wrap(sample.yaw1()-fallStart.yaw1()))>1||sample.health1()!=fallStart.health1()))throw new IllegalStateException("P1 changed during fall/camera");
+                        double eye=view.frame().y()-pos.y;
+                        boolean atTop=Math.abs(pos.y-top)<.03&&Math.abs(pos.x-at.getX()-.5)<.1&&Math.abs(pos.z-at.getZ()-.5)<.1;
+                        if(fallPhase==0&&atTop&&sample!=null&&Math.abs(sample.p2().y-top)<.03&&sample.ground2()&&!sample.sneak2()&&Math.abs(eye-sample.eye2())<.03){standEye=eye;fallPhase=1;}
+                        else if(fallPhase==1&&atTop&&sample!=null&&sample.sneak2()&&standEye-eye>.2&&Math.abs(eye-sample.eye2())<.03){crouchEye=eye;fallPhase=2;}
+                        else if(fallPhase==2&&atTop&&sample!=null&&!sample.sneak2()&&sample.ground2()&&Math.abs(eye-standEye)<.03&&Math.abs(eye-sample.eye2())<.03){
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native camera eye heights verified: standing={}, crouching={}, restored={}, server matches",standEye,crouchEye,eye);
+                            fallStart=sample;session.clearMotion();motionSample=null;removePlatform(c,at);fallPhase=3;return;
+                        }else if(fallPhase==3&&sample!=null&&sample.ground2()&&Math.abs(sample.p2().y-bottom)<.03&&Math.abs(pos.y-bottom)<.03&&sample.health2()<fallStart.health2()&&sample.health2()>0&&session.hotbar()!=null&&Math.abs(session.hotbar().health()-sample.health2())<.01){
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native fall damage verified: drop={}, server health {} -> {}, HUD health synchronized, P1 unchanged",top-bottom,fallStart.health2(),sample.health2());
+                            session.clearMotion();closeSplit();connectionProbe.stop();next(6,30);return;
+                        }
+                        if(fallPhase==0&&!atTop)return;
+                        var step=nativeWorld.planMove(view,new GuestMovement.Input(0,0,0,0,false,false,fallPhase==1));
+                        if(step!=null)session.offerMotion(step);
+                        if(System.nanoTime()-fallLog>2_000_000_000L){fallLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Fall/camera smoke phase={}, y={}, eye={}, serverHealth={}, step={}",fallPhase,pos.y,eye,sample==null?"pending":sample.health2(),step!=null);}
+                    }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

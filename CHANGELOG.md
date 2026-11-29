@@ -169,3 +169,6 @@
 
 ## v0.3.0-sc.dev.21.2 — Water and ladder physics
 - Refresh vanilla fluid interaction before native travel, use native liquid jump/descend helpers and jumping flag for ladder motion. Restore sampled pose, velocity and jumping flag and refresh original fluid state. Protected helper reflection is version-specific. Add disposable water ascent and ladder climb beyond ordinary jump height gates with server fluid/climb flags and unchanged P1. Full horizontal swimming pose, underwater breathing, lava damage and physical pad not verified. CI pending.
+
+## v0.3.0-sc.dev.21.3 — Fall damage and camera
+- Publish native sampled eye height with accepted P2 movement; refresh camera even when feet position is stationary, use it for P2 block targeting and mirror standing/crouch pose on detached player. Release stale input to standing eye height. Add CI platform fixture: check standing/crouching/restored eye heights against server, remove support and use native gravity/movement packets, require real server fall damage and synchronized HUD health. No manual damage. Exact-version implementation; smooth camera transitions, swimming pose, general fall scenarios and physical controller not verified. CI pending.

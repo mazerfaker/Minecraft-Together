@@ -124,6 +124,8 @@ final class VanillaGuestInventory implements AutoCloseable {
         player.setId(view.state().entityId());
         player.setPos(pose.position().x,pose.position().y,pose.position().z);
         player.setYRot(pose.yRot());player.setXRot(pose.xRot());
+        double cameraHeight=view.frame().y()-pose.position().y;
+        player.setPose(cameraHeight<1.5?net.minecraft.world.entity.Pose.CROUCHING:net.minecraft.world.entity.Pose.STANDING);
         if(bar!=null){player.getInventory().setSelectedSlot(bar.selected());player.setHealth(Math.max(0,Math.min(player.getMaxHealth(),bar.health())));player.getFoodData().setFoodLevel(bar.food());}
         if(stacks==null||revision==stacks.revision())return;
         List<ItemStack> copies=stacks.copyStacks();

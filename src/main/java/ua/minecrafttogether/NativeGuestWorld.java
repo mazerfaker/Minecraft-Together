@@ -180,7 +180,7 @@ final class NativeGuestWorld implements AutoCloseable {
     }
     GuestActions.Request useAction(GuestLiveSession.View view){
         if(closed||view==null)return null;
-        var pose=view.state().pose();var eye=pose.position().add(0,1.62,0);
+        var pose=view.state().pose();var eye=new net.minecraft.world.phys.Vec3(view.frame().x(),view.frame().y(),view.frame().z());
         double yaw=Math.toRadians(pose.yRot()),pitch=Math.toRadians(pose.xRot());
         var direction=new net.minecraft.world.phys.Vec3(-Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
         for(double t=0;t<=4.5;t+=.25){var b=BlockPos.containing(eye.add(direction.scale(t)));if(!loaded(new ChunkPos(b.getX()>>4,b.getZ()>>4)))return null;}

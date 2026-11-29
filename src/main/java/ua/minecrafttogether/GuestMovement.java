@@ -24,13 +24,13 @@ final class GuestMovement {
         }
         boolean neutral(){return strafe==0&&forward==0&&lookX==0&&lookY==0&&!jump&&!sprint&&!sneak;}
     }
-    record Controls(net.minecraft.world.entity.player.Input keys,boolean sprinting,net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket startSprint,net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket stopSprint){}
+    record Controls(net.minecraft.world.entity.player.Input keys,boolean sprinting,float eyeHeight,net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket startSprint,net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket stopSprint){}
     record Step(PositionMoveRotation base,PositionMoveRotation next,boolean ground,boolean horizontalCollision,Controls controls){
         Step(PositionMoveRotation base,PositionMoveRotation next,boolean ground,boolean horizontalCollision){this(base,next,ground,horizontalCollision,null);}
         Step{Objects.requireNonNull(base);Objects.requireNonNull(next);}
         boolean valid(){
             var p=next.position();var delta=p.subtract(base.position());var v=next.deltaMovement();
-            return finite(p)&&finite(v)&&Math.abs(p.x)<30_000_000&&Math.abs(p.z)<30_000_000&&Math.abs(p.y)<4096
+            return (controls==null||Float.isFinite(controls.eyeHeight())&&controls.eyeHeight()>.1f&&controls.eyeHeight()<2f)&&finite(p)&&finite(v)&&Math.abs(p.x)<30_000_000&&Math.abs(p.z)<30_000_000&&Math.abs(p.y)<4096
                 &&Math.hypot(delta.x,delta.z)<=.750001&&Math.abs(delta.y)<=4.000001
                 &&Math.hypot(v.x,v.z)<=.750001&&Math.abs(v.y)<=4.000001&&Float.isFinite(next.yRot())&&Float.isFinite(next.xRot())
                 &&Math.abs(next.xRot())<=90&&Math.abs(wrap(next.yRot()-base.yRot()))<=8.001

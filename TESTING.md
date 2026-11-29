@@ -237,3 +237,6 @@ After real native jump/landing, compare local vanilla travel distances for walk,
 
 ## sc.dev.21.2
 After sprint/sneak checks, create disposable 3x3 water fixture at P2 floor. Require actual server water contact and >0.65-block ascent via ordinary P2 held jump. Replace water at fixture with ladder and backing wall, settle via neutral input, require native server onClimbable and >1.45-block ascent (beyond prior ordinary jump peak). P1 horizontal position and yaw unchanged; all prior gates retained. No forced movement or damage. CI pending.
+
+## sc.dev.21.3
+After ladder checks create isolated platform away from P1; CI-only teleport P2 to supported platform. Require standing/crouch/release eye heights match actual server eye heights even when stationary. Remove platform 6 blocks above landing floor; no direct damage or position changes during fall. Require normal packet-driven landing, reduced server health, matching guest HUD health and unchanged P1 health/position/yaw. All prior gates retained. CI pending.

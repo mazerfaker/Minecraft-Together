@@ -14,6 +14,9 @@ final class GuestPlayState {
     private String dimension="";
     private PositionMoveRotation pose=new PositionMoveRotation(Vec3.ZERO,Vec3.ZERO,0,0);
     private float health;
+    private float eyeHeight=1.62f;
+    float eyeHeight(){return eyeHeight;}
+    void releaseEye(){eyeHeight=1.62f;}
     private boolean positioned,healthReceived;
     private final Set<Chunk> chunks=new HashSet<>();
     private final Map<Integer,ItemStack> inventory=new HashMap<>();
@@ -33,7 +36,7 @@ final class GuestPlayState {
     }
     boolean predict(GuestMovement.Step step){
         if(!positioned||step==null||!step.valid()||!pose.equals(step.base()))return false;
-        pose=step.next();return true;
+        pose=step.next();if(step.controls()!=null)eyeHeight=step.controls().eyeHeight();return true;
     }
     boolean health(float value,int hunger){
         if(!Float.isFinite(value)||value<0||hunger<0||hunger>20)return false;

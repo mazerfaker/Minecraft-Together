@@ -54,7 +54,7 @@ final class NativeGuestPhysics {
             if(input.sneak()&&water)invoke(LIQUID_DOWN,player);
             double factor=.98*(sneak?player.getAttributeValue(Attributes.SNEAKING_SPEED):1);
             player.travel(new Vec3(-input.strafe()*factor,0,input.forward()*factor));
-            var controls=new GuestMovement.Controls(keys,sprint,new ServerboundPlayerCommandPacket(player,ServerboundPlayerCommandPacket.Action.START_SPRINTING),new ServerboundPlayerCommandPacket(player,ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
+            var controls=new GuestMovement.Controls(keys,sprint,player.getEyeHeight(),new ServerboundPlayerCommandPacket(player,ServerboundPlayerCommandPacket.Action.START_SPRINTING),new ServerboundPlayerCommandPacket(player,ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
             var step=new GuestMovement.Step(base,new PositionMoveRotation(player.position(),player.getDeltaMovement(),yaw,pitch),player.onGround(),player.horizontalCollision,controls);
             return step.valid()?step:null;
         }finally{
