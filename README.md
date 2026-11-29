@@ -105,3 +105,6 @@ Correct runtime smoke stage nesting, retain all personal inventory controls and 
 
 ## sc.dev.21 — Native physics prototype
 Actual LocalPlayer travel and jump methods drive standing P2 movement, gravity, friction and collision. No full detached player tick. Loaded chunk guard and bounded packets preserve server validation. Environmental states, swimming, sprinting, sneaking, effects, fall damage and physical pad remain unverified. CI pending.
+
+## sc.dev.21.1 — Sprint and sneak prototype
+Hold L3 (left stick click) to sprint forward if hunger >6; hold R3 (right stick click) to sneak. Vanilla travel uses native attributes and crouch collision shape, and sends ordinary P2 input and sprint commands; stale input releases after 350 ms. Crouch camera, full pose replication, swimming, climbing and fall damage not yet verified. CI pending.

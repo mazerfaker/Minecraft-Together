@@ -275,7 +275,7 @@ final class SingleClientBootstrap {
         private net.minecraft.world.level.block.state.BlockState expectedChange;
         private java.util.concurrent.CompletableFuture<Boolean> serverChange;
         private boolean finished;
-        private record MotionSample(net.minecraft.world.phys.Vec3 p1,float yaw1,net.minecraft.world.phys.Vec3 p2,float yaw2){}
+        private record MotionSample(net.minecraft.world.phys.Vec3 p1,float yaw1,net.minecraft.world.phys.Vec3 p2,float yaw2,boolean sprint2,boolean sneak2){}
         private java.util.concurrent.CompletableFuture<MotionSample> motionSample;
         private MotionSample motionStart;
         private long lastSample,moveStart;
@@ -283,7 +283,10 @@ final class SingleClientBootstrap {
         private java.util.concurrent.CompletableFuture<net.minecraft.core.BlockPos> jumpFixture;
         private MotionSample jumpStart;
         private double jumpPeak,serverJumpPeak;
-        private int jumpPhase;
+        private int jumpPhase,modePhase;
+        private MotionSample modeStart;
+        private long modeLog;
+        private double walkSpeed,sprintSpeed,sneakSpeed;
         private long jumpLog;
         private void prepareJump(Minecraft c,int entity){
             var server=c.getSingleplayerServer();var owner=c.player.getUUID();jumpFixture=new java.util.concurrent.CompletableFuture<>();
@@ -465,7 +468,7 @@ final class SingleClientBootstrap {
                 var p1=server.getPlayerList().getPlayer(hostId);
                 var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
                 if(p1==null||p1==p2||server.isPublished()||!p2.connection.getConnection().isMemoryConnection())throw new IllegalStateException("Invalid motion sample");
-                result.complete(new MotionSample(p1.position(),p1.getYRot(),p2.position(),p2.getYRot()));
+                result.complete(new MotionSample(p1.position(),p1.getYRot(),p2.position(),p2.getYRot(),p2.isSprinting(),p2.isShiftKeyDown()));
             }catch(Exception e){result.completeExceptionally(e);}});
             lastSample=System.nanoTime();
         }
@@ -893,7 +896,7 @@ final class SingleClientBootstrap {
                                 if(horizontal(sample.p1(),jumpStart.p1())>.10||Math.abs(GuestMovement.wrap(sample.yaw1()-jumpStart.yaw1()))>1)throw new IllegalStateException("P1 changed during P2 jump");
                                 if(jumpPeak>.75&&serverJumpPeak>.65&&Math.abs(sample.p2().y-floorY)<.03&&Math.abs(pos.y-floorY)<.03&&view.state().pose().deltaMovement().y<=0){
                                     org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native travel jump and landing verified: client peak={}, server peak={}, P1 unchanged",jumpPeak,serverJumpPeak);
-                                    session.clearMotion();closeSplit();connectionProbe.stop();next(6,30);return;
+                                    session.clearMotion();motionSample=null;modeStart=sample;next(19,25);return;
                                 }
                             }
                         }
@@ -901,11 +904,38 @@ final class SingleClientBootstrap {
                         if(step!=null&&session.offerMotion(step)&&jumpPhase==1&&step.next().position().y>pos.y+.2)jumpPhase=2;
                         if(System.nanoTime()-jumpLog>2_000_000_000L){jumpLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native physics smoke phase={}, y={}, floor={}, localPeak={}, serverPeak={}, step={}",jumpPhase,pos.y,floorY,jumpPeak,serverJumpPeak,step!=null);}
                     }
+                    case 19 -> {
+                        if(!liveReady(c)||nativeWorld==null){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();var view=session.view();if(view==null)return;
+                        var pos=view.state().pose().position();var base=view.state().pose();
+                        MotionSample sample=null;if(motionSample!=null&&motionSample.isDone()){sample=motionSample.join();motionSample=null;}
+                        if(motionSample==null&&System.nanoTime()-lastSample>80_000_000L)sampleMotion(c,view.state().entityId());
+                        if(sample!=null&&(horizontal(sample.p1(),modeStart.p1())>.10||Math.abs(GuestMovement.wrap(sample.yaw1()-modeStart.yaw1()))>1))throw new IllegalStateException("P1 changed during movement modes");
+                        if(modePhase==0){
+                            var walk=nativeWorld.planMove(view,new GuestMovement.Input(0,1,0,0,false));
+                            var sprint=nativeWorld.planMove(view,new GuestMovement.Input(0,1,0,0,false,true,false));
+                            var sneak=nativeWorld.planMove(view,new GuestMovement.Input(0,1,0,0,false,false,true));
+                            if(walk==null||sprint==null||sneak==null)return;
+                            walkSpeed=horizontal(walk.next().position(),pos);sprintSpeed=horizontal(sprint.next().position(),pos);sneakSpeed=horizontal(sneak.next().position(),pos);
+                            if(walkSpeed<.05||sprintSpeed<=walkSpeed*1.15||sneakSpeed>=walkSpeed*.65||sneakSpeed<=0)throw new IllegalStateException("Native movement ratios "+walkSpeed+"/"+sprintSpeed+"/"+sneakSpeed);
+                            modePhase=1;
+                        }else if(modePhase==1&&sample!=null&&sample.sprint2()&&!sample.sneak2()){modePhase=2;}
+                        else if(modePhase==2&&sample!=null&&sample.sneak2()&&!sample.sprint2()){modePhase=3;}
+                        else if(modePhase==3&&sample!=null&&!sample.sneak2()&&!sample.sprint2()){
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native movement modes verified: walk={}, sprint={}, sneak={}, authoritative sprint/shift/release, P1 unchanged",walkSpeed,sprintSpeed,sneakSpeed);
+                            session.clearMotion();closeSplit();connectionProbe.stop();next(6,30);return;
+                        }
+                        // Move only while establishing sprint. Crouch and release can be stationary.
+                        var input=new GuestMovement.Input(0,modePhase==1?1:0,0,0,false,modePhase==1,modePhase==2);
+                        var step=nativeWorld.planMove(view,input);
+                        if(step!=null)session.offerMotion(step);
+                        if(System.nanoTime()-modeLog>2_000_000_000L){modeLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Movement modes phase={}, server sprint={}, shift={}, step={}",modePhase,sample==null?"pending":sample.sprint2(),sample==null?"pending":sample.sneak2(),step!=null);}
+                    }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

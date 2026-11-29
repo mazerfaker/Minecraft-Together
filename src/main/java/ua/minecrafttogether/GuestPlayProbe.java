@@ -225,6 +225,8 @@ final class GuestPlayProbe {
         long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
         long nextFrame=0,nextCheck=0,nextMove=0,nextAction=0;
         GuestPlayState.Snapshot last=null;
+        var lastKeys=net.minecraft.world.entity.player.Input.EMPTY;
+        boolean sprintSent=false;long lastAcceptedMove=0;ServerboundPlayerCommandPacket stopSprint=null;
         try{
             while(active()){
                 if(last==null&&System.nanoTime()>=end)return null;
@@ -243,9 +245,19 @@ final class GuestPlayProbe {
                 if(last!=null&&now>=nextMove&&active()){
                     var motion=live.takeMotion();
                     if(motion!=null&&state.predict(motion)){
+                        var controls=motion.controls();
+                        if(controls!=null){
+                            if(!controls.keys().equals(lastKeys)){guest.send(new ServerboundPlayerInputPacket(controls.keys()));lastKeys=controls.keys();}
+                            if(controls.sprinting()!=sprintSent){guest.send(controls.sprinting()?controls.startSprint():controls.stopSprint());sprintSent=controls.sprinting();}
+                            stopSprint=controls.stopSprint();lastAcceptedMove=now;
+                        }
                         guest.send(motion.packet());
                         nextMove=now+TimeUnit.MILLISECONDS.toNanos(50);
                     }
+                }
+                if(last!=null&&active()&&now-lastAcceptedMove>350_000_000L){
+                    if(!lastKeys.equals(net.minecraft.world.entity.player.Input.EMPTY)){guest.send(new ServerboundPlayerInputPacket(net.minecraft.world.entity.player.Input.EMPTY));lastKeys=net.minecraft.world.entity.player.Input.EMPTY;}
+                    if(sprintSent&&stopSprint!=null){guest.send(stopSprint);sprintSent=false;}
                 }
                 if(last!=null&&now>=nextAction&&active()){
                     var action=live.takeAction();if(action!=null){

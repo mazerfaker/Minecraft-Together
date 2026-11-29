@@ -11,7 +11,9 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
  * The existing vanilla server validates every movement packet. No direct entity movement.
  */
 final class GuestMovement {
-    record Input(float strafe,float forward,float lookX,float lookY,boolean jump){
+    record Input(float strafe,float forward,float lookX,float lookY,boolean jump,boolean sprint,boolean sneak){
+        Input(float strafe,float forward,float lookX,float lookY,boolean jump){this(strafe,forward,lookX,lookY,jump,false,false);}
+        Input modes(boolean sprint,boolean sneak){return new Input(strafe,forward,lookX,lookY,jump,sprint,sneak);}
         Input{
             strafe=ControllerAxes.normalize(strafe);forward=ControllerAxes.normalize(forward);
             lookX=ControllerAxes.normalize(lookX);lookY=ControllerAxes.normalize(lookY);
@@ -20,9 +22,11 @@ final class GuestMovement {
             return new Input(ControllerAxes.deadZone(lx,.20f),-ControllerAxes.deadZone(ly,.20f),
                 ControllerAxes.deadZone(rx,.20f),ControllerAxes.deadZone(ry,.20f),jump);
         }
-        boolean neutral(){return strafe==0&&forward==0&&lookX==0&&lookY==0&&!jump;}
+        boolean neutral(){return strafe==0&&forward==0&&lookX==0&&lookY==0&&!jump&&!sprint&&!sneak;}
     }
-    record Step(PositionMoveRotation base,PositionMoveRotation next,boolean ground,boolean horizontalCollision){
+    record Controls(net.minecraft.world.entity.player.Input keys,boolean sprinting,net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket startSprint,net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket stopSprint){}
+    record Step(PositionMoveRotation base,PositionMoveRotation next,boolean ground,boolean horizontalCollision,Controls controls){
+        Step(PositionMoveRotation base,PositionMoveRotation next,boolean ground,boolean horizontalCollision){this(base,next,ground,horizontalCollision,null);}
         Step{Objects.requireNonNull(base);Objects.requireNonNull(next);}
         boolean valid(){
             var p=next.position();var delta=p.subtract(base.position());var v=next.deltaMovement();

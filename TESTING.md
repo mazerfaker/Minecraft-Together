@@ -231,3 +231,6 @@ Verify compile on both runners, then complete stage 14 chest, stage 15 crafting,
 
 ## sc.dev.21
 After all existing checks, create a disposable stone floor with headroom, wait for native chunk updates, settle, issue one jump through native travel and normal packets, then neutral input. Require local peak >0.75, server peak >0.65 and landing within 0.03 blocks of floor, P1 horizontal position/yaw unchanged. No direct teleport or damage mutation. CI pending.
+
+## sc.dev.21.1
+After real native jump/landing, compare local vanilla travel distances for walk, sprint and sneak at same base; require sprint >1.15x walk and sneak <0.65x walk. Send actual P2 movement/commands, independently sample server sprint, shift and release, check P1 position/yaw unchanged. Existing gates retained. Physical controller, camera height and other environmental states not tested.

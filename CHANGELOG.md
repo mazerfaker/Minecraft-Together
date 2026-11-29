@@ -163,3 +163,6 @@
 
 ## v0.3.0-sc.dev.21 — Native walking physics
 - Live P2 planner uses detached vanilla LocalPlayer.travel and jumpFromGround, with loaded chunk guard, restored sample pose and bounded serverbound movement. Legacy pure planner retained for unit tests. Add real server jump/landing stage after all previous gates. Full player tick, fluid/flight/effects/fall damage not verified. CI pending.
+
+## v0.3.0-sc.dev.21.1 — Native sprint and sneak
+- P2 held L3 sprint and R3 sneak. Native sprint attribute, crouch pose and sneaking speed attribute; vanilla shift input and sprint command packets sent only through guest transport. Release stale input after 350 ms. Add native speed comparison and real server sprint/shift/release checks. Full crouch camera and fluid/ladder/fall damage still pending. CI pending.
