@@ -246,3 +246,6 @@ Use contained environmental basin 12 blocks from P1. Teleport only P2 for setup 
 
 ## sc.dev.22
 After fall/camera gate, create stained glass around P2 in disposable world, wait for actual native block deltas and mesh rebuild, require >=128 changed GPU pixels between opaque-only and blended translucent pass before HUD. Retain all earlier gates and cleanup. Glass GPU output is tested; dedicated water appearance, exact transparency order, lighting and full renderer remain pending.
+
+## sc.dev.22.1
+After stained glass gate, use real server clock to switch day 6000 and night 18000, wait for guest clock bridge and actual native 16x16 lightmap readback. Require day sky factor and high-sky texel brighter than night, night high-block texel brighter than darkness, distinct native sky clear colors. Prior gates preserved; CI-only synchronous 1KB readback. Dedicated scene torch/water appearance and full sky renderer pending.

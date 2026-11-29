@@ -37,7 +37,20 @@ final class NativeGuestWorld implements AutoCloseable {
     private int gpuPixels;
     int gpuPixels(){return gpuPixels;}
     int revision(){return imports+blockUpdates+lightUpdates+unloads;}
-    private int unloads;
+    private int unloads,clockRevision;
+    int clockRevision(){return clockRevision;}
+    record Lighting(int sky,net.minecraft.client.renderer.state.LightmapRenderState state){}
+    Lighting lighting(net.minecraft.world.phys.Vec3 eye){
+        var attrs=level.environmentAttributes();var a=new net.minecraft.client.renderer.state.LightmapRenderState();
+        a.needsUpdate=true;a.blockFactor=1.4f;
+        a.skyFactor=attrs.getValue(net.minecraft.world.attribute.EnvironmentAttributes.SKY_LIGHT_FACTOR,eye);
+        a.blockLightTint=net.minecraft.util.ARGB.vector3fFromRGB24(attrs.getValue(net.minecraft.world.attribute.EnvironmentAttributes.BLOCK_LIGHT_TINT,eye));
+        a.skyLightColor=net.minecraft.util.ARGB.vector3fFromRGB24(attrs.getValue(net.minecraft.world.attribute.EnvironmentAttributes.SKY_LIGHT_COLOR,eye));
+        a.ambientColor=net.minecraft.util.ARGB.vector3fFromRGB24(attrs.getValue(net.minecraft.world.attribute.EnvironmentAttributes.AMBIENT_LIGHT_COLOR,eye));
+        a.brightness=((Double)client.options.gamma().get()).floatValue();
+        int sky=attrs.getValue(net.minecraft.world.attribute.EnvironmentAttributes.SKY_COLOR,eye)|0xFF000000;
+        return new Lighting(sky,a);
+    }
     NativeGuestWorld(Minecraft c,GuestLiveSession session,GuestNativeSeed seed,LocalGuestProfile profile)throws Exception{
         if(!c.isSameThread())throw new IllegalStateException("Wrong thread");
         client=c;this.session=session;
@@ -102,6 +115,13 @@ final class NativeGuestWorld implements AutoCloseable {
                     blockUpdates++;
                 }
             }else if(event instanceof NativeTerrainBridge.Light l){light(l);}
+            else if(event instanceof NativeTerrainBridge.Time t){
+                // The guest wire registry and detached world registry may use distinct holder instances.
+                var lookup=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_CLOCK);
+                var clocks=new java.util.HashMap<net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock>,net.minecraft.world.clock.ClockNetworkState>();
+                t.clocks().forEach((holder,value)->clocks.put(lookup.getOrThrow(holder.unwrapKey().orElseThrow()),value));
+                level.setTimeFromServer(t.gameTime());level.clockManager().handleUpdates(t.gameTime(),clocks);level.environmentAttributes().invalidateTickCache();clockRevision++;
+            }
         }
         cache.getLightEngine().runLightUpdates();
     }

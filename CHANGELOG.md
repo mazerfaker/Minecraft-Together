@@ -178,3 +178,6 @@
 
 ## v0.3.0-sc.dev.22 — World rendering: translucent terrain
 - Preserve native SectionCompiler translucent meshes and vanilla sorted index buffers. Compile relative to guest eye; re-sort on bounded rebuild and draw transparent sections far-to-near with alpha blending/depth test and no depth writes, after opaque geometry. Add actual GPU before/after readback gate using server stained glass fixture. Full LevelRenderer, vanilla lighting shader, sky, entities and exact per-frame transparency sorting remain pending. CI pending.
+
+## v0.3.0-sc.dev.22.1 — Native lightmap and sky color
+- Forward actual server clock packets to the detached ClientLevel, map world-clock holders into its registry, invalidate environment cache. Independent vanilla Lightmap with guest environment attributes; opaque and translucent terrain sample native UV2 lighting, sky clear uses native SKY_COLOR. CI switches server clock to day/night and reads real lightmap pixels, checks sky and block-light contrast. No full vanilla sky geometry, weather/effect state or LevelRenderer yet. CI pending.

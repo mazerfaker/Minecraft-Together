@@ -294,6 +294,14 @@ final class SingleClientBootstrap {
         private java.util.concurrent.CompletableFuture<net.minecraft.core.BlockPos> glassFixture;
         private int glassBaseline;
         private boolean glassRequested;
+        private int lightPhase,clockBaseline;
+        private java.util.concurrent.CompletableFuture<Boolean> clockFixture;
+        private LiveSplitRenderer.LightingSample dayLighting;
+        private void setLightingClock(Minecraft c,long ticks){
+            var server=c.getSingleplayerServer();clockBaseline=nativeWorld.clockRevision();clockFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{var clock=server.overworld().dimensionType().defaultClock().orElseThrow();server.clockManager().setTotalTicks(clock,ticks);clockFixture.complete(true);}catch(Exception e){clockFixture.completeExceptionally(e);}});
+        }
+        private int luminance(int rgb){return (rgb>>16&255)+(rgb>>8&255)+(rgb&255);}
         private void prepareGlass(Minecraft c,int entity){
             var server=c.getSingleplayerServer();glassBaseline=nativeWorld.revision();glassFixture=new java.util.concurrent.CompletableFuture<>();
             server.execute(()->{try{var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
@@ -1071,13 +1079,27 @@ final class SingleClientBootstrap {
                             for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)if(Math.abs(x)==1||Math.abs(z)==1)for(int h=1;h<=2;h++)if(!nativeWorld.blockAt(at.offset(x,h,z)).is(net.minecraft.world.level.block.Blocks.RED_STAINED_GLASS))return;
                             split.requestTranslucentReadback(nativeWorld.revision());glassRequested=true;
                         }
-                        if(split.translucentVerified()){closeSplit();connectionProbe.stop();next(6,30);}
+                        if(split.translucentVerified()){setLightingClock(c,6000);next(23,35);}
+                    }
+                    case 23 -> {
+                        if(!liveReady(c)||nativeWorld==null||split==null){fail(c,connectionStatus);return;}
+                        if(!clockFixture.isDone()||!clockFixture.join()||nativeWorld.clockRevision()<=clockBaseline)return;
+                        if(lightPhase==0){split.requestLightingSample(nativeWorld.clockRevision());lightPhase=1;}
+                        else if(lightPhase==1&&split.lightingSample()!=null){
+                            dayLighting=split.lightingSample();setLightingClock(c,18000);lightPhase=2;
+                        }else if(lightPhase==2){split.requestLightingSample(nativeWorld.clockRevision());lightPhase=3;}
+                        else if(lightPhase==3&&split.lightingSample()!=null){
+                            var night=split.lightingSample();
+                            if(dayLighting.factor()<=night.factor()+.15f||luminance(dayLighting.skyPixel())<=luminance(night.skyPixel())+40||luminance(night.blockPixel())<=luminance(night.darkPixel())+40||dayLighting.sky()==night.sky())throw new IllegalStateException("Native day/night lighting mismatch: day="+dayLighting+", night="+night);
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native guest lightmap and sky verified: day={}, night={}, block light retained",dayLighting,night);
+                            closeSplit();connectionProbe.stop();next(6,30);
+                        }
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

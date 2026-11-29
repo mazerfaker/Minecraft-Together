@@ -31,11 +31,18 @@ final class NativeTerrainDrawProbe {
             .withDepthStencilState(DepthStencilState.DEFAULT)
             .build();
     }
+    static RenderPipeline litPipeline(VertexFormat format){
+        return RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("minecraft_together","pipeline/guest_terrain_lit"))
+            .withVertexShader(Identifier.fromNamespaceAndPath("minecraft_together","core/guest_terrain_lit"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath("minecraft_together","core/guest_terrain_probe"))
+            .withVertexFormat(format,VertexFormat.Mode.QUADS).withUniform("GuestView",UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withSampler("Sampler2").withCull(false)
+            .withDepthStencilState(DepthStencilState.DEFAULT).build();
+    }
     static RenderPipeline translucentPipeline(VertexFormat format){
         return RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("minecraft_together","pipeline/guest_terrain_translucent"))
-            .withVertexShader(Identifier.fromNamespaceAndPath("minecraft_together","core/guest_terrain_probe"))
+            .withVertexShader(Identifier.fromNamespaceAndPath("minecraft_together","core/guest_terrain_lit"))
             .withFragmentShader(Identifier.fromNamespaceAndPath("minecraft_together","core/guest_terrain_translucent"))
-            .withVertexFormat(format,VertexFormat.Mode.QUADS).withUniform("GuestView",UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withCull(false)
+            .withVertexFormat(format,VertexFormat.Mode.QUADS).withUniform("GuestView",UniformType.UNIFORM_BUFFER).withSampler("Sampler0").withSampler("Sampler2").withCull(false)
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withDepthStencilState(new DepthStencilState(DepthStencilState.DEFAULT.depthTest(),false)).build();
     }

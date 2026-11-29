@@ -25,6 +25,13 @@ final class LiveSplitRenderer implements AutoCloseable {
     private final Map<VertexFormat,RenderPipeline> terrainPipelines=new HashMap<>();
     private final Map<VertexFormat,RenderPipeline> translucentPipelines=new HashMap<>();
     private TextureTarget guestTarget,composite;
+    private net.minecraft.client.renderer.Lightmap guestLightmap;
+    private int skyColor=0xFF87ACD0;
+    private int sampleClock=-1;
+    record LightingSample(int sky,float factor,int skyPixel,int blockPixel,int darkPixel){}
+    private LightingSample lightingSample;
+    void requestLightingSample(int minClock){sampleClock=minClock;lightingSample=null;}
+    LightingSample lightingSample(){return lightingSample;}
     private boolean translucentRequested,translucentVerified;
     private int translucentMinRevision;
     private LayerReadback layerPending;
@@ -55,7 +62,7 @@ final class LiveSplitRenderer implements AutoCloseable {
     }
     private PendingReadback pending;
     private long lastReadback;
-    private record PendingReadback(GpuBuffer before,GpuBuffer guest,GpuBuffer composed,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect area,boolean vertical,VanillaGuestInventory.Bounds hudBounds,long started) implements AutoCloseable {
+    private record PendingReadback(GpuBuffer before,GpuBuffer guest,GpuBuffer composed,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect area,boolean vertical,VanillaGuestInventory.Bounds hudBounds,int skyColor,long started) implements AutoCloseable {
         @Override public void close(){try{fence.close();}finally{try{before.close();}finally{try{guest.close();}finally{composed.close();}}}}
     }
     private static final int SKY=0xFF87ACD0, BORDER=0xFF18181C;
@@ -110,6 +117,12 @@ final class LiveSplitRenderer implements AutoCloseable {
         var device=RenderSystem.getDevice();var encoder=device.createCommandEncoder();
         var atlas=c.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
         var camera=view.frame();
+        if(guestLightmap==null)guestLightmap=new net.minecraft.client.renderer.Lightmap();
+        var lighting=world.lighting(new net.minecraft.world.phys.Vec3(camera.x(),camera.y(),camera.z()));
+        guestLightmap.render(lighting.state());skyColor=lighting.sky();
+        if(smoke&&sampleClock>=0&&world.clockRevision()>=sampleClock){
+            lightingSample=sampleLighting(lighting);sampleClock=-1;
+        }
         double yaw=Math.toRadians(camera.yaw()),pitch=Math.toRadians(Math.max(-89.9,Math.min(89.9,camera.pitch())));
         float dx=(float)(-Math.sin(yaw)*Math.cos(pitch)),dy=(float)-Math.sin(pitch),dz=(float)(Math.cos(yaw)*Math.cos(pitch));
         // Use section-relative eye positions to preserve precision far from spawn.
@@ -124,12 +137,13 @@ final class LiveSplitRenderer implements AutoCloseable {
                 encoder.writeToBuffer(m.uniform().slice(),bytes);
             }
         }
-        try(var pass=encoder.createRenderPass(()->"MCT live P2 terrain",guestTarget.getColorTextureView(),OptionalInt.of(SKY),guestTarget.getDepthTextureView(),OptionalDouble.of(1))){
+        try(var pass=encoder.createRenderPass(()->"MCT live P2 terrain",guestTarget.getColorTextureView(),OptionalInt.of(skyColor),guestTarget.getDepthTextureView(),OptionalDouble.of(1))){
             for(var m:meshes){
                 if(m.translucent())continue;
-                pass.setPipeline(terrainPipelines.computeIfAbsent(m.format(),NativeTerrainDrawProbe::pipeline));
+                pass.setPipeline(terrainPipelines.computeIfAbsent(m.format(),NativeTerrainDrawProbe::litPipeline));
                 pass.setUniform("GuestView",m.uniform());
                 pass.bindTexture("Sampler0",atlas.getTextureView(),atlas.getSampler());
+                pass.bindTexture("Sampler2",guestLightmap.getTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
                 pass.setVertexBuffer(0,m.vertex());pass.setIndexBuffer(m.index(),m.indexType());
                 pass.drawIndexed(0,0,m.indices(),1);
             }
@@ -144,11 +158,21 @@ final class LiveSplitRenderer implements AutoCloseable {
                 for(var m:transparent){
                     pass.setPipeline(translucentPipelines.computeIfAbsent(m.format(),NativeTerrainDrawProbe::translucentPipeline));
                     pass.setUniform("GuestView",m.uniform());pass.bindTexture("Sampler0",atlas.getTextureView(),atlas.getSampler());
+                    pass.bindTexture("Sampler2",guestLightmap.getTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
                     pass.setVertexBuffer(0,m.vertex());pass.setIndexBuffer(m.index(),m.indexType());pass.drawIndexed(0,0,m.indices(),1);
                 }
             }
             if(verify){after=copyPixels(guestTarget,"MCT translucent terrain");fence=RenderSystem.getDevice().createCommandEncoder().createFence();layerPending=new LayerReadback(before,after,fence,guestTarget.width*guestTarget.height,System.nanoTime());before=null;after=null;fence=null;}
         }finally{if(fence!=null)fence.close();if(after!=null)after.close();if(before!=null)before.close();}
+    }
+    private LightingSample sampleLighting(NativeGuestWorld.Lighting lighting){
+        // CI-only bounded readback of the actual native 16x16 lightmap.
+        var device=RenderSystem.getDevice();var encoder=device.createCommandEncoder();
+        try(var buffer=device.createBuffer(()->"MCT P2 lightmap smoke",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,1024L)){
+            encoder.copyTextureToBuffer(guestLightmap.getTextureView().texture(),buffer,0,()->{},0);
+            try(var fence=encoder.createFence()){if(!fence.awaitCompletion(5000))throw new IllegalStateException("Lightmap readback timeout");}
+            try(var map=encoder.mapBuffer(buffer,true,false)){var b=map.data();return new LightingSample(lighting.sky(),lighting.state().skyFactor,rgb(b,15*16*4),rgb(b,15*4),rgb(b,0));}
+        }
     }
     private void pollLayerReadback(){
         var r=layerPending;if(r==null)return;
@@ -284,7 +308,7 @@ final class LiveSplitRenderer implements AutoCloseable {
             enc.copyTextureToBuffer(guest.getColorTexture(),g,0,()->{},0);
             enc.copyTextureToBuffer(composed.getColorTexture(),c,0,()->{},0);
             fence=enc.createFence();
-            pending=new PendingReadback(before,g,c,fence,gw,gh,w,h,area,vertical,bounds,System.nanoTime());
+            pending=new PendingReadback(before,g,c,fence,gw,gh,w,h,area,vertical,bounds,skyColor,System.nanoTime());
             lastReadback=System.nanoTime();
         }catch(RuntimeException|Error e){if(fence!=null)fence.close();if(g!=null)g.close();if(c!=null)c.close();throw e;}
     }
@@ -307,7 +331,7 @@ final class LiveSplitRenderer implements AutoCloseable {
                 var base=bm.data();var box=r.hudBounds();int count=0,changed=0,red=0,food=0;
                 for(int i=0;i<r.gw()*r.gh();i++){
                     int x=i%r.gw(),y=r.gh()-1-i/r.gw(),v=rgb(g,i*4);
-                    if(!hudArea(x,y,r.gw(),r.gh(),box)&&rgb(base,i*4)!=(SKY&0xFFFFFF))count++;
+                    if(!hudArea(x,y,r.gw(),r.gh(),box)&&rgb(base,i*4)!=(r.skyColor()&0xFFFFFF))count++;
                     if(x>=box.x()&&x<box.x()+box.width()&&y>=box.y()&&y<box.y()+box.height()&&v!=rgb(base,i*4)){
                         changed++;int rr=v>>16&255,gg=v>>8&255,bb=v&255;
                         if(x<r.gw()/2&&rr>100&&rr>gg+35&&rr>bb+35)red++;
@@ -332,7 +356,7 @@ final class LiveSplitRenderer implements AutoCloseable {
                         int sx=Math.max(0,Math.min(r.gw()-1,gx+dx)),sy=Math.max(0,Math.min(r.gh()-1,gy+dy));
                         if(rgb(g,(sy*r.gw()+sx)*4)==actual){match=true;break;}
                     }
-                    total++;if(match){matches++;if(actual!=(SKY&0xFFFFFF)&&!hudArea(gx,r.gh()-1-gy,r.gw(),r.gh(),box))terrainMatches++;}
+                    total++;if(match){matches++;if(actual!=(r.skyColor()&0xFFFFFF)&&!hudArea(gx,r.gh()-1-gy,r.gw(),r.gh(),box))terrainMatches++;}
                 }
                 if(matches*100<total*95)throw new IllegalStateException("Composite P2 mismatch: "+matches+"/"+total);
                 if(terrainMatches<1)return;
@@ -347,6 +371,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(inventoryPending!=null){try{inventoryPending.close();}finally{inventoryPending=null;}}
         if(layerPending!=null){try{layerPending.close();}finally{layerPending=null;}}
         meshes.forEach(SectionMesh::close);meshes.clear();
+        if(guestLightmap!=null)guestLightmap.close();
         if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
     }
 }

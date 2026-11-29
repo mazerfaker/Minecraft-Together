@@ -120,3 +120,6 @@ Isolated CI water and ladder fixture; no changes to ordinary gameplay. Retain al
 
 ## sc.dev.22 — Translucent world layer
 P2 uses actual vanilla section compiler meshes for solid, cutout and translucent geometry. Translucent index buffers use vanilla sort, sections draw far-to-near, separate alpha-blended depth-tested pass. Sort refresh is throttled with mesh rebuild, not per frame. Existing isolated custom shader and compositor remain; not full vanilla LevelRenderer yet. CI pending.
+
+## sc.dev.22.1 — Native lighting
+Guest clock packet synchronization, vanilla environment attributes and independent native Lightmap supply UV2 block/sky illumination for both terrain passes. Native sky color replaces fixed clear. Existing custom geometry shader/compositor remains; full sky geometry, sun/moon/stars/weather and entity rendering pending. CI pending.

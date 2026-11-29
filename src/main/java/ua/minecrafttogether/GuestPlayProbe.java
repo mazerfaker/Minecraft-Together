@@ -136,6 +136,8 @@ final class GuestPlayProbe {
         }else if(packet instanceof ClientboundPlayerPositionPacket p){
             if(!state.position(p))return false;
             guest.send(new ServerboundAcceptTeleportationPacket(p.id()));
+        }else if(packet instanceof ClientboundSetTimePacket p){
+            return live.bridge().offer(new NativeTerrainBridge.Time(p.gameTime(),p.clockUpdates()));
         }else if(packet instanceof ClientboundSetHealthPacket p){
             return state.health(p.getHealth(),p.getFood());
         }else if(packet instanceof ClientboundSetHeldSlotPacket p){
