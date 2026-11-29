@@ -33,12 +33,14 @@ final class LiveSplitRenderer implements AutoCloseable {
     private int frames,verticalVerified,horizontalVerified;
     private boolean closed,inventoryRequested,inventoryVerified;
     private InventoryReadback inventoryPending;
-    private boolean chestRequested,chestVerified;
+    private boolean chestRequested,chestVerified,craftRequested,craftVerified;
+    void requestCraftReadback(){craftRequested=true;}
+    boolean craftVerified(){return craftVerified;}
     void requestChestReadback(){chestRequested=true;}
     boolean chestVerified(){return chestVerified;}
     void requestInventoryReadback(){inventoryRequested=true;}
     boolean inventoryVerified(){return inventoryVerified;}
-    private record InventoryReadback(GpuBuffer before,GpuBuffer after,GpuBuffer composed,GpuBuffer host,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect p1,ViewportManager.Rect p2,VanillaGuestInventory.Bounds bounds,boolean chest,long started) implements AutoCloseable {
+    private record InventoryReadback(GpuBuffer before,GpuBuffer after,GpuBuffer composed,GpuBuffer host,GpuFence fence,int gw,int gh,int w,int h,ViewportManager.Rect p1,ViewportManager.Rect p2,VanillaGuestInventory.Bounds bounds,int menuKind,long started) implements AutoCloseable {
         @Override public void close(){try{fence.close();}finally{try{before.close();}finally{try{after.close();}finally{try{composed.close();}finally{host.close();}}}}}
     }
     private PendingReadback pending;
@@ -156,13 +158,13 @@ final class LiveSplitRenderer implements AutoCloseable {
         var p2=ViewportManager.calculate(screen,layout,2,2);
         var panel=world.session().inventoryPanel();var chest=world.session().chestPanel();
         double scale=Math.min(1,640.0/Math.max(p2.width(),p2.height()));
-        scale=Math.max(scale,Math.min(1280.0/Math.max(p2.width(),p2.height()),Math.max(190.0/p2.width(),(chest==null?170.0:122.0+chest.snapshot().rows*18)/p2.height())));
+        scale=Math.max(scale,Math.min(1280.0/Math.max(p2.width(),p2.height()),Math.max(190.0/p2.width(),(chest==null||chest.snapshot().crafting()?170.0:122.0+chest.snapshot().rows*18)/p2.height())));
         targets(w,h,Math.max(1,(int)(p2.width()*scale)),Math.max(1,(int)(p2.height()*scale)));
         updateQuads(p1,p2,screen);
         drawGuest(c,view);
         var hotbar=world.session().hotbar();
         GpuBuffer before=null;VanillaGuestInventory.Bounds bounds=null;
-        boolean verify=smoke&&inventoryPending==null&&(chest!=null?chestRequested&&!chestVerified:panel!=null&&inventoryRequested&&!inventoryVerified);
+        boolean verify=smoke&&inventoryPending==null&&(chest!=null?(chest.snapshot().crafting()?craftRequested&&!craftVerified:chestRequested&&!chestVerified):panel!=null&&inventoryRequested&&!inventoryVerified);
         boolean verifyHud=smoke&&chest==null&&panel==null&&hotbar!=null&&frames>=3&&pending==null&&(vertical?verticalVerified==0:horizontalVerified==0)&&System.nanoTime()-lastReadback>=500_000_000L;
         try{
         if(chest!=null){if(verify)before=copyPixels(guestTarget,"MCT chest before");bounds=world.vanillaInventory().renderChest(guestTarget,chest);}
@@ -181,7 +183,7 @@ final class LiveSplitRenderer implements AutoCloseable {
             tile(pass,guestTarget.getColorTextureView(),6);
         }
         if(verifyHud){queueReadback(before,composite,p2,guestTarget,vertical,bounds);before=null;}
-        if(verify){queueInventoryReadback(before,main,p1,p2,bounds,chest!=null);before=null;}
+        if(verify){queueInventoryReadback(before,main,p1,p2,bounds,chest==null?0:chest.snapshot().crafting()?2:1);before=null;}
         try(var pass=encoder.createRenderPass(()->"MCT split present",main.getColorTextureView(),OptionalInt.empty())){
             tile(pass,composite.getColorTextureView(),12);
         }
@@ -193,12 +195,12 @@ final class LiveSplitRenderer implements AutoCloseable {
         var device=RenderSystem.getDevice();var b=device.createBuffer(()->label,GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,(long)target.width*target.height*4);
         try{device.createCommandEncoder().copyTextureToBuffer(target.getColorTexture(),b,0,()->{},0);return b;}catch(RuntimeException|Error e){b.close();throw e;}
     }
-    private void queueInventoryReadback(GpuBuffer before,RenderTarget main,ViewportManager.Rect p1,ViewportManager.Rect p2,VanillaGuestInventory.Bounds bounds,boolean chest){
+    private void queueInventoryReadback(GpuBuffer before,RenderTarget main,ViewportManager.Rect p1,ViewportManager.Rect p2,VanillaGuestInventory.Bounds bounds,int menuKind){
         GpuBuffer after=null,composed=null,host=null;GpuFence fence=null;
         try{
             after=copyPixels(guestTarget,"MCT vanilla inventory after");composed=copyPixels(composite,"MCT vanilla inventory composite");host=copyPixels(main,"MCT P1 before present");
             fence=RenderSystem.getDevice().createCommandEncoder().createFence();
-            inventoryPending=new InventoryReadback(before,after,composed,host,fence,guestTarget.width,guestTarget.height,main.width,main.height,p1,p2,bounds,chest,System.nanoTime());
+            inventoryPending=new InventoryReadback(before,after,composed,host,fence,guestTarget.width,guestTarget.height,main.width,main.height,p1,p2,bounds,menuKind,System.nanoTime());
         }catch(RuntimeException|Error e){if(fence!=null)fence.close();if(host!=null)host.close();if(composed!=null)composed.close();if(after!=null)after.close();throw e;}
     }
     private static int matchingSamples(ByteBuffer src,int sw,int sh,ByteBuffer composed,int cw,int ch,ViewportManager.Rect area){
@@ -229,8 +231,8 @@ final class LiveSplitRenderer implements AutoCloseable {
                 int p2=matchingSamples(a,r.gw(),r.gh(),cm.data(),r.w(),r.h(),r.p2());
                 int p1=matchingSamples(hm.data(),r.w(),r.h(),cm.data(),r.w(),r.h(),r.p1());
                 if(changed<500||light<100||p2<244||p1<244)throw new IllegalStateException("Vanilla inventory GPU gate: changed="+changed+", light="+light+", P2="+p2+", P1="+p1);
-                if(r.chest())chestVerified=true;else inventoryVerified=true;
-                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Vanilla {} GPU output verified: {} changed panel pixels, {} light pixels, P2 composite {}/256, P1 preserved {}/256",r.chest()?"ContainerScreen":"InventoryScreen",changed,light,p2,p1);
+                if(r.menuKind()==2)craftVerified=true;else if(r.menuKind()==1)chestVerified=true;else inventoryVerified=true;
+                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Vanilla {} GPU output verified: {} changed panel pixels, {} light pixels, P2 composite {}/256, P1 preserved {}/256",r.menuKind()==2?"CraftingScreen":r.menuKind()==1?"ContainerScreen":"InventoryScreen",changed,light,p2,p1);
             }
         }
     }

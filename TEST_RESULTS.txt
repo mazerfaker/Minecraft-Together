@@ -25,3 +25,5 @@ sc.dev.19.4 Windows 46169261334 SUCCESS; runtime 46169261331 PASS: actual server
 sc.dev.19.5 Windows 46185601719 SUCCESS; runtime 46185601734 PASS: native inventory 3 item states, 1 preview, 29216 changed panel pixels, 21452 light pixels, P2 composite 256/256, P1 preserved 256/256; clean guest removal. sc.dev.20 CI pending.
 
 sc.dev.20 Windows 46189668385 SUCCESS; runtime 46189668416 PASS: HUD GPU changed 19892/4973 pixels, heart-colored 1360/340, food-colored 520/130; inventory 29216 changed pixels; both composite samples 256/256. sc.dev.20.1 pending.
+
+sc.dev.20.1 Windows 46190684350 SUCCESS; runtime 46190684335 PASS: real chest id=1 rows=3, native ContainerScreen 29568 changed pixels, 24848 light pixels, P1/P2 each 256/256, real chest swap on server and native menu P1 unchanged. sc.dev.20.2 CI pending.

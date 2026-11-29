@@ -142,3 +142,6 @@
 
 ## v0.3.0-sc.dev.20.1 — Vanilla chest containers
 - Native ChestMenu and ContainerScreen for standard 9x1–9x6 menus, authoritative full and delta packets and cursor tracking, P2-only close and number-key swap. LT opens chest, D-pad navigates storage, A swaps with selected hotbar, B/Y closes. Add actual disposable chest open packet, native GPU output and server swap verification. Crafting/furnace and full click routing not yet implemented. CI pending.
+
+## v0.3.0-sc.dev.20.2 — Vanilla crafting table
+- Extend authoritative menu transport to CraftingMenu (10 crafting + 36 player slots), original CraftingScreen, native result updates, grid hotbar swaps and quick-move result collection. Reuse P2 GUI target and controller navigation. CI real use/open, oak log -> 4 planks server recipe, native result and GPU panel, consumption and P1 checks. No custom recipes. Recipe-book interaction and furnace not implemented. CI pending.

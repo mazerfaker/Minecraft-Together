@@ -210,3 +210,6 @@ Keep full inventory GPU and prior gameplay gates. Native HUD uses real Gui extra
 
 ## sc.dev.20.1
 Retain prior gates. Create a real disposable chest in P2 reach, seed emerald x6, send vanilla use packet, require authoritative chest snapshot and original ContainerScreen GPU composition, swap chest slot 0 with selected hotbar gold x4, check real server menu/hotbar, native client slot, and P1 unchanged, send close. Test is synthetic controller intent, not physical input; no crafting/furnace test yet.
+
+## sc.dev.20.2
+Keep all prior gates. After server chest close, place crafting table in disposable world and seed one oak log in hotbar slot 3. Send real use packet, verify menu contents, swap log into input slot 1, require actual server result four planks and native CraftingMenu result plus CraftingScreen GPU output, quick-move result, require both input/result empty and exact +4 planks in authoritative server and guest menu, P1 unchanged, close. Physical controller and recipe-book clicks not verified.

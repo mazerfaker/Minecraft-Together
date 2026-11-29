@@ -84,3 +84,6 @@ The original Minecraft hotbar, hearts, food, armor and crosshair now use native 
 
 ## sc.dev.20.1 — Vanilla chest prototype
 Open a chest with LT; standard generic chest menus display the original ContainerScreen in P2 viewport. D-pad selects a chest slot, LB/RB selects hotbar, A swaps, B/Y closes. Unsupported menu types are closed only for P2. Uses real server packets, not direct gameplay inventory mutations. Test fixture creates a disposable chest and verifies native screen GPU output and item exchange; physical controls, crafting, furnace, arbitrary menu clicks and server close acknowledgement remain pending. CI pending.
+
+## sc.dev.20.2 — Vanilla crafting
+LT opens vanilla crafting table. D-pad navigates the nine input slots (left/right cycles through result slot too), LB/RB selects hotbar, A exchanges selected input with hotbar or quick-moves result into P2 inventory, B/Y closes. Server computes recipes. Native CraftingScreen uses the verified GUI scope. CI verifies a real oak log recipe; recipe book input, stack splitting, 2x2 inventory crafting, furnaces and physical controller remain pending.

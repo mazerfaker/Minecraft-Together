@@ -36,7 +36,7 @@ final class GuestLiveSession {
     private int inventoryCursor=-1;
     private GuestChest.Snapshot chest;
     private int chestCursor;
-    synchronized void publishChest(GuestChest.Snapshot value){if(phase==Phase.LIVE||phase==Phase.CONNECTING){if(value==null||chest==null||value.id!=chest.id)chestCursor=0;chest=value;if(value!=null){inventoryCursor=-1;motion=null;holdCombat(false);}}}
+    synchronized void publishChest(GuestChest.Snapshot value){if(phase==Phase.LIVE||phase==Phase.CONNECTING){if(value==null||chest==null||value.id!=chest.id)chestCursor=value!=null&&value.crafting()?1:0;chest=value;if(value!=null){inventoryCursor=-1;motion=null;holdCombat(false);}}}
     synchronized GuestChest.Panel chestPanel(){return phase==Phase.LIVE&&chest!=null?new GuestChest.Panel(chest,chestCursor):null;}
     synchronized void chestNavigate(int dx,int dy){if(chest!=null)chestCursor=GuestChest.navigate(chestCursor,dx,dy,chest.rows);}
     synchronized void publishInventory(GuestInventory.Snapshot value){if(phase==Phase.LIVE||phase==Phase.CONNECTING)inventory=value;}

@@ -292,6 +292,23 @@ final class SingleClientBootstrap {
         private int chestPhase;
         private long chestCheck;
         private net.minecraft.core.BlockPos chestPos;
+        private java.util.concurrent.CompletableFuture<net.minecraft.world.phys.BlockHitResult> craftFixture;
+        private java.util.concurrent.CompletableFuture<Boolean> craftAction,craftServer;
+        private int craftPhase,plankBaseline;
+        private long craftCheck;
+        private int inventoryCount(net.minecraft.world.entity.player.Inventory inv,net.minecraft.world.item.Item item){int count=0;for(int i=0;i<36;i++){var stack=inv.getItem(i);if(stack.is(item))count+=stack.getCount();}return count;}
+        private void prepareCraft(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();var owner=c.player.getUUID();craftFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{
+                var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                if(p1==null||p1==p2||server.isPublished())throw new IllegalStateException("Craft fixture unavailable");
+                if(p2.containerMenu!=p2.inventoryMenu){craftFixture.complete(null);return;}
+                var pos=chestPos;var level=p2.level();level.setBlockAndUpdate(pos,net.minecraft.world.level.block.Blocks.CRAFTING_TABLE.defaultBlockState());
+                p2.getInventory().setItem(3,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG,1));p2.inventoryMenu.broadcastChanges();
+                plankBaseline=inventoryCount(p2.getInventory(),net.minecraft.world.item.Items.OAK_PLANKS);
+                craftFixture.complete(new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos).add(0,.49,0),net.minecraft.core.Direction.UP,pos,false));
+            }catch(Exception e){craftFixture.completeExceptionally(e);}});
+        }
         private java.util.concurrent.CompletableFuture<Boolean> storageSent;
         private long storageCheck,storageLog;
         private boolean storageServerOK;
@@ -657,13 +674,46 @@ final class SingleClientBootstrap {
                         }else if(chestPhase==4){
                             if(chestAction==null)chestAction=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.CHEST_CLOSE));
                             if(chestAction!=null&&chestAction.isDone()){if(!chestAction.join())throw new IllegalStateException("Chest close rejected");chestAction=null;chestPhase=5;}
-                        }else if(chestPhase==5&&panel==null){closeSplit();connectionProbe.stop();next(6,30);}
+                        }else if(chestPhase==5&&panel==null){prepareCraft(c,session.view().state().entityId());next(15,45);}
+                    }
+                    case 15 -> {
+                        if(!liveReady(c)||split==null){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();if(!craftFixture.isDone())return;var hit=craftFixture.join();if(hit==null){prepareCraft(c,session.view().state().entityId());return;}var panel=session.chestPanel();
+                        if(craftPhase==0){
+                            if(craftAction==null)craftAction=session.offerTrackedAction(GuestActions.Request.use(hit));
+                            if(craftAction!=null&&craftAction.isDone()){if(!craftAction.join())throw new IllegalStateException("Craft open rejected");craftAction=null;craftPhase=1;}
+                        }else if(craftPhase==1&&panel!=null&&panel.snapshot().crafting()&&panel.snapshot().item(40).is(net.minecraft.world.item.Items.OAK_LOG)){
+                            craftAction=session.offerTrackedAction(GuestActions.Request.chestSwap(1));if(craftAction!=null)craftPhase=2;
+                        }else if(craftPhase==2){
+                            if(!craftAction.isDone())return;if(!craftAction.join())throw new IllegalStateException("Craft input rejected");craftAction=null;craftPhase=3;
+                        }else if(craftPhase==3&&panel!=null&&panel.snapshot().crafting()&&panel.snapshot().item(1).is(net.minecraft.world.item.Items.OAK_LOG)&&panel.snapshot().item(0).is(net.minecraft.world.item.Items.OAK_PLANKS)&&panel.snapshot().item(0).getCount()==4&&nativeWorld.vanillaInventory().craftMatches(0,net.minecraft.world.item.Items.OAK_PLANKS,4)){
+                            split.requestCraftReadback();craftPhase=4;
+                        }else if(craftPhase==4&&split.craftVerified()){
+                            craftAction=session.offerTrackedAction(GuestActions.Request.chestSwap(0));if(craftAction!=null)craftPhase=5;
+                        }else if(craftPhase==5){
+                            if(!craftAction.isDone())return;if(!craftAction.join())throw new IllegalStateException("Craft result rejected");craftAction=null;craftPhase=6;
+                        }else if(craftPhase==6&&panel!=null&&panel.snapshot().item(0).isEmpty()&&panel.snapshot().item(1).isEmpty()){
+                            int projected=0;for(int i=10;i<46;i++){var stack=panel.snapshot().item(i);if(stack.is(net.minecraft.world.item.Items.OAK_PLANKS))projected+=stack.getCount();}
+                            if(projected!=plankBaseline+4)return;
+                            if(craftServer==null&&System.nanoTime()-craftCheck>250_000_000L){
+                                craftCheck=System.nanoTime();var answer=new java.util.concurrent.CompletableFuture<Boolean>();craftServer=answer;var server=c.getSingleplayerServer();var owner=c.player.getUUID();int entity=session.view().state().entityId();
+                                server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                                    if(p1==null||p1.containerMenu!=p1.inventoryMenu||p1.getInventory().getItem(3).getCount()!=hostCount||p1.getInventory().getItem(9).getCount()!=hostStorage)throw new IllegalStateException("P1 changed during craft");
+                                    answer.complete(p2.containerMenu instanceof net.minecraft.world.inventory.CraftingMenu&&p2.containerMenu.getSlot(0).getItem().isEmpty()&&p2.containerMenu.getSlot(1).getItem().isEmpty()&&inventoryCount(p2.getInventory(),net.minecraft.world.item.Items.OAK_PLANKS)==plankBaseline+4);
+                                }catch(Exception e){answer.completeExceptionally(e);}});
+                            }
+                            if(craftServer!=null&&craftServer.isDone()){boolean ok=craftServer.join();craftServer=null;if(ok){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Real vanilla crafting verified: oak log consumed, 4 oak planks delivered to P2, P1 unchanged");craftPhase=7;}}
+                        }else if(craftPhase==7){
+                            craftAction=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.CHEST_CLOSE));if(craftAction!=null)craftPhase=8;
+                        }else if(craftPhase==8){
+                            if(!craftAction.isDone())return;if(!craftAction.join())throw new IllegalStateException("Craft close rejected");craftAction=null;craftPhase=9;
+                        }else if(craftPhase==9&&panel==null){closeSplit();connectionProbe.stop();next(6,30);}
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");
