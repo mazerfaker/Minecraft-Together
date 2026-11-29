@@ -160,3 +160,6 @@
 
 ## v0.3.0-sc.dev.20.5.1 — Runtime stage placement fix
 - Fix misplaced stage 17 in the nested chest-phase switch; restore chest phase 6 and place personal inventory stage after furnace stage 16, before final shutdown stage 6. Add bounded per-phase diagnostics. All prior assertions and gameplay changes retained. CI pending.
+
+## v0.3.0-sc.dev.21 — Native walking physics
+- Live P2 planner uses detached vanilla LocalPlayer.travel and jumpFromGround, with loaded chunk guard, restored sample pose and bounded serverbound movement. Legacy pure planner retained for unit tests. Add real server jump/landing stage after all previous gates. Full player tick, fluid/flight/effects/fall damage not verified. CI pending.

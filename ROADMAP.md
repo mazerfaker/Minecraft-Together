@@ -80,3 +80,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.20.4 both gates passed. sc.dev.20.5 personal menu controls, armor and 2x2 crafting pending CI. Next native physics and world/entity rendering.
 
 - sc.dev.20.5 failed compilation; sc.dev.20.5.1 fixes nested test placement and adds diagnostics. Personal inventory remains unverified; native physics follows green CI.
+
+- sc.dev.20.5.1 both gates passed. sc.dev.21 native standing travel and jump pending CI; next environmental physics and full native world/entity rendering.

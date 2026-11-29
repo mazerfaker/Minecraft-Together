@@ -37,3 +37,5 @@ sc.dev.20.3 Windows 46249940978 SUCCESS; runtime 46249940940 PASS: furnace id 3,
 sc.dev.20.4 Windows 46250785072 SUCCESS; runtime 46250785060 PASS: split 4 into 2+2, place one, move cursor remainder, quick transfer one, exact conservation and P1 unchanged; crafting/furnace retained. sc.dev.20.5 CI pending.
 
 sc.dev.20.5 Windows 46254521626 FAIL, runtime 46254521656 FAIL: both stopped at compileJava, SingleClientBootstrap.java:749 duplicate session variable caused by stage 17 inserted in nested chest switch. No runtime reached. sc.dev.20.5.1 corrects stage nesting; CI pending.
+
+sc.dev.20.5.1 Windows 46257243266 SUCCESS; runtime 46257243221 PASS: helmet equipped, personal 2x2 recipe, four planks, empty cursor and P1 unchanged. sc.dev.21 CI pending.

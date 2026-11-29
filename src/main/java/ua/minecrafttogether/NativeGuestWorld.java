@@ -189,13 +189,12 @@ final class NativeGuestWorld implements AutoCloseable {
     }
     GuestMovement.Step planMove(GuestLiveSession.View view,GuestMovement.Input input){
         if(closed||view==null||input==null||!client.isSameThread())return null;
-        return GuestMovement.step(view.state().pose(),input,box->{
-            int x0=((int)Math.floor(box.minX))>>4,x1=((int)Math.floor(box.maxX))>>4;
-            int z0=((int)Math.floor(box.minZ))>>4,z1=((int)Math.floor(box.maxZ))>>4;
-            if(box.minY<level.getMinY()||box.maxY>level.getMaxY()+1)return false;
-            for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)if(!loaded(new ChunkPos(x,z)))return false;
-            return level.noBlockCollision(null,box);
-        });
+        var base=view.state().pose();var box=GuestMovement.box(base.position()).inflate(1.25,0,1.25);
+        int x0=((int)Math.floor(box.minX))>>4,x1=((int)Math.floor(box.maxX))>>4;
+        int z0=((int)Math.floor(box.minZ))>>4,z1=((int)Math.floor(box.maxZ))>>4;
+        if(box.minY<level.getMinY()||box.maxY>level.getMaxY()+1)return null;
+        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)if(!loaded(new ChunkPos(x,z)))return null;
+        return vanillaInventory.planTravel(base,input);
     }
     BlockPos testSample(){
         if(loaded.isEmpty())return null;

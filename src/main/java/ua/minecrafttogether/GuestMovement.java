@@ -27,8 +27,8 @@ final class GuestMovement {
         boolean valid(){
             var p=next.position();var delta=p.subtract(base.position());var v=next.deltaMovement();
             return finite(p)&&finite(v)&&Math.abs(p.x)<30_000_000&&Math.abs(p.z)<30_000_000&&Math.abs(p.y)<4096
-                &&Math.hypot(delta.x,delta.z)<=.250001&&Math.abs(delta.y)<=.800001
-                &&Math.abs(v.y)<=.800001&&Float.isFinite(next.yRot())&&Float.isFinite(next.xRot())
+                &&Math.hypot(delta.x,delta.z)<=.750001&&Math.abs(delta.y)<=4.000001
+                &&Math.hypot(v.x,v.z)<=.750001&&Math.abs(v.y)<=4.000001&&Float.isFinite(next.yRot())&&Float.isFinite(next.xRot())
                 &&Math.abs(next.xRot())<=90&&Math.abs(wrap(next.yRot()-base.yRot()))<=8.001
                 &&Math.abs(next.xRot()-base.xRot())<=8.001;
         }

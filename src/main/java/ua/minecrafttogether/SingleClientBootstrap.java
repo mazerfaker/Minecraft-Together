@@ -280,6 +280,23 @@ final class SingleClientBootstrap {
         private MotionSample motionStart;
         private long lastSample,moveStart;
         private int moveTicks;
+        private java.util.concurrent.CompletableFuture<net.minecraft.core.BlockPos> jumpFixture;
+        private MotionSample jumpStart;
+        private double jumpPeak,serverJumpPeak;
+        private int jumpPhase;
+        private long jumpLog;
+        private void prepareJump(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();var owner=c.player.getUUID();jumpFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();
+                if(p1==null||p1==p2||server.isPublished())throw new IllegalStateException("Jump fixture");
+                var floor=p2.blockPosition().below();var level=p2.level();
+                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+                    level.setBlockAndUpdate(floor.offset(x,0,z),net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                    for(int y=1;y<=4;y++)level.setBlockAndUpdate(floor.offset(x,y,z),net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+                jumpFixture.complete(floor);
+            }catch(Exception e){jumpFixture.completeExceptionally(e);}});
+        }
         private java.util.concurrent.CompletableFuture<Integer> inventoryFixture;
         private record InventorySample(int selected,int count){}
         private java.util.concurrent.CompletableFuture<InventorySample> inventoryVerified;
@@ -856,15 +873,39 @@ final class SingleClientBootstrap {
                                 if(personalServer!=null&&personalServer.isDone()){boolean ok=personalServer.join();personalServer=null;if(ok){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native personal inventory verified: helmet equipped, 2x2 recipe log -> 4 planks, empty cursor and P1 unchanged");personalPhase=5;}}
                             }
                             case 5 -> personalAction=session.offerTrackedAction(GuestActions.Request.simple(GuestActions.Kind.INVENTORY_CLOSE));
-                            case 6 -> {session.inventoryCursor(-1);closeSplit();connectionProbe.stop();next(6,30);}
+                            case 6 -> {session.inventoryCursor(-1);session.clearMotion();motionSample=null;prepareJump(c,session.view().state().entityId());next(18,30);}
                             default -> throw new IllegalStateException("Personal phase");
                         }
+                    }
+                    case 18 -> {
+                        if(!liveReady(c)||nativeWorld==null){fail(c,connectionStatus);return;}
+                        var session=connectionProbe.live();var view=session.view();if(view==null||!jumpFixture.isDone())return;
+                        var floor=jumpFixture.join();double floorY=floor.getY()+1;
+                        if(!nativeWorld.blockAt(floor).is(net.minecraft.world.level.block.Blocks.STONE)||!nativeWorld.blockAt(floor.above()).isAir()||!nativeWorld.blockAt(floor.above(3)).isAir())return;
+                        var pos=view.state().pose().position();MotionSample sample=null;
+                        if(motionSample!=null&&motionSample.isDone()){sample=motionSample.join();motionSample=null;}
+                        if(motionSample==null&&System.nanoTime()-lastSample>80_000_000L)sampleMotion(c,view.state().entityId());
+                        if(jumpPhase==0){
+                            if(sample!=null&&Math.abs(sample.p2().y-floorY)<.03&&Math.abs(pos.y-floorY)<.03&&Math.abs(view.state().pose().deltaMovement().y)<.12){jumpStart=sample;jumpPhase=1;}
+                        }else if(jumpPhase==2){
+                            jumpPeak=Math.max(jumpPeak,pos.y-jumpStart.p2().y);
+                            if(sample!=null){serverJumpPeak=Math.max(serverJumpPeak,sample.p2().y-jumpStart.p2().y);
+                                if(horizontal(sample.p1(),jumpStart.p1())>.10||Math.abs(GuestMovement.wrap(sample.yaw1()-jumpStart.yaw1()))>1)throw new IllegalStateException("P1 changed during P2 jump");
+                                if(jumpPeak>.75&&serverJumpPeak>.65&&Math.abs(sample.p2().y-floorY)<.03&&Math.abs(pos.y-floorY)<.03&&view.state().pose().deltaMovement().y<=0){
+                                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native travel jump and landing verified: client peak={}, server peak={}, P1 unchanged",jumpPeak,serverJumpPeak);
+                                    session.clearMotion();closeSplit();connectionProbe.stop();next(6,30);return;
+                                }
+                            }
+                        }
+                        var step=nativeWorld.planMove(view,new GuestMovement.Input(0,0,0,0,jumpPhase==1));
+                        if(step!=null&&session.offerMotion(step)&&jumpPhase==1&&step.next().position().y>pos.y+.2)jumpPhase=2;
+                        if(System.nanoTime()-jumpLog>2_000_000_000L){jumpLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native physics smoke phase={}, y={}, floor={}, localPeak={}, serverPeak={}, step={}",jumpPhase,pos.y,floorY,jumpPeak,serverJumpPeak,step!=null);}
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

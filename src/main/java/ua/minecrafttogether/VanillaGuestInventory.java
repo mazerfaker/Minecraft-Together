@@ -130,6 +130,9 @@ final class VanillaGuestInventory implements AutoCloseable {
         for(int i=0;i<copies.size();i++)player.getInventory().setItem(i,copies.get(i));
         revision=stacks.revision();
     }
+    GuestMovement.Step planTravel(net.minecraft.world.entity.PositionMoveRotation base,GuestMovement.Input input){
+        return NativeGuestPhysics.sample(client,level,player,base,input);
+    }
     boolean matches(int storage,int hotbar,net.minecraft.world.item.Item a,int countA,net.minecraft.world.item.Item b,int countB){
         var first=player.inventoryMenu.getSlot(storage).getItem();
         var second=player.inventoryMenu.getSlot(36+hotbar).getItem();

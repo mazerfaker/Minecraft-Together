@@ -102,3 +102,6 @@ Y opens personal InventoryScreen. D-pad navigates all 46 slots; A pickup/place, 
 
 ## sc.dev.20.5.1
 Correct runtime smoke stage nesting, retain all personal inventory controls and tests. CI pending.
+
+## sc.dev.21 — Native physics prototype
+Actual LocalPlayer travel and jump methods drive standing P2 movement, gravity, friction and collision. No full detached player tick. Loaded chunk guard and bounded packets preserve server validation. Environmental states, swimming, sprinting, sneaking, effects, fall damage and physical pad remain unverified. CI pending.

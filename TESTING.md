@@ -228,3 +228,6 @@ After furnace closure seed one oak log and iron helmet in disposable guest inven
 
 ## sc.dev.20.5.1
 Verify compile on both runners, then complete stage 14 chest, stage 15 crafting, stage 16 furnace, stage 17 personal inventory and final stage 6. Personal phase diagnostics include helmet, input, result, hotbar, carried item and pending action. No checks skipped.
+
+## sc.dev.21
+After all existing checks, create a disposable stone floor with headroom, wait for native chunk updates, settle, issue one jump through native travel and normal packets, then neutral input. Require local peak >0.75, server peak >0.65 and landing within 0.03 blocks of floor, P1 horizontal position/yaw unchanged. No direct teleport or damage mutation. CI pending.
