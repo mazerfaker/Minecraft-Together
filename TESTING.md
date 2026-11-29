@@ -249,3 +249,6 @@ After fall/camera gate, create stained glass around P2 in disposable world, wait
 
 ## sc.dev.22.1
 After stained glass gate, use real server clock to switch day 6000 and night 18000, wait for guest clock bridge and actual native 16x16 lightmap readback. Require day sky factor and high-sky texel brighter than night, night high-block texel brighter than darkness, distinct native sky clear colors. Prior gates preserved; CI-only synchronous 1KB readback. Dedicated scene torch/water appearance and full sky renderer pending.
+
+## sc.dev.22.2
+Retain actual server clock day/night lightmap test. Render actual native SkyRenderer into separate 128x128 CI target looking toward the actual sun/moon direction; compare sky disc alone to disc plus celestial objects; require >=64 changed and >=16 bright pixels for each time, night star brightness greater than day. Assert P1 target, projection, model-view and fog restored. This does not separately isolate star pixels. Prior gates retained. CI pending.

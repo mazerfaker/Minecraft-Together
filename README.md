@@ -123,3 +123,6 @@ P2 uses actual vanilla section compiler meshes for solid, cutout and translucent
 
 ## sc.dev.22.1 — Native lighting
 Guest clock packet synchronization, vanilla environment attributes and independent native Lightmap supply UV2 block/sky illumination for both terrain passes. Native sky color replaces fixed clear. Existing custom geometry shader/compositor remains; full sky geometry, sun/moon/stars/weather and entity rendering pending. CI pending.
+
+## sc.dev.22.2 — Native celestial sky
+Independent SkyRenderer draws vanilla sun, moon phases, stars and sky disc using P2's view and server clock environment attributes. No custom celestial sprites. Scoped native target restore; native terrain remains separate. Clouds, synchronized weather and full world renderer remain pending. CI pending.

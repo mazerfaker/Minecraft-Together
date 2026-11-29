@@ -51,3 +51,5 @@ sc.dev.21.3 Windows 46286350589 SUCCESS; runtime 46286350582 FAIL stage 20 P1 ch
 sc.dev.21.3.1 Windows 46287248277 SUCCESS; runtime 46287248210 PASS: water ascent 0.6718006369773093, ladder 1.4784000074862718, standing 1.62, crouching 1.27, restored 1.62, 6-block fall health 20->17, HUD synchronized and P1 unchanged. sc.dev.22 CI pending.
 
 sc.dev.22 Windows 46288767678 SUCCESS; runtime 46288767662 PASS: 114560 changed pixels after blended translucent pass, all previous gates passed. sc.dev.22.1 CI pending.
+
+sc.dev.22.1 Windows 46294065735 SUCCESS; runtime 46294065717 PASS: day sky factor 1.0, night 0.24, high-sky texel 16777215 -> 4671361, max block light retained, all prior gates passed. sc.dev.22.2 CI pending.

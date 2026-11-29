@@ -26,6 +26,10 @@ final class LiveSplitRenderer implements AutoCloseable {
     private final Map<VertexFormat,RenderPipeline> translucentPipelines=new HashMap<>();
     private TextureTarget guestTarget,composite;
     private net.minecraft.client.renderer.Lightmap guestLightmap;
+    private NativeGuestSky guestSky;
+    private NativeGuestSky.Sample daySky,nightSky;
+    NativeGuestSky.Sample daySky(){return daySky;}
+    NativeGuestSky.Sample nightSky(){return nightSky;}
     private int skyColor=0xFF87ACD0;
     private int sampleClock=-1;
     record LightingSample(int sky,float factor,int skyPixel,int blockPixel,int darkPixel){}
@@ -118,10 +122,15 @@ final class LiveSplitRenderer implements AutoCloseable {
         var atlas=c.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
         var camera=view.frame();
         if(guestLightmap==null)guestLightmap=new net.minecraft.client.renderer.Lightmap();
-        var lighting=world.lighting(new net.minecraft.world.phys.Vec3(camera.x(),camera.y(),camera.z()));
+        var eye=new net.minecraft.world.phys.Vec3(camera.x(),camera.y(),camera.z());
+        var lighting=world.lighting(eye);var sky=world.sky(eye);
+        if(guestSky==null)guestSky=new NativeGuestSky(c);
         guestLightmap.render(lighting.state());skyColor=lighting.sky();
         if(smoke&&sampleClock>=0&&world.clockRevision()>=sampleClock){
-            lightingSample=sampleLighting(lighting);sampleClock=-1;
+            lightingSample=sampleLighting(lighting);
+            boolean night=lighting.state().skyFactor<.5f;
+            var celestial=guestSky.verify(c,sky,night);if(night)nightSky=celestial;else daySky=celestial;
+            sampleClock=-1;
         }
         double yaw=Math.toRadians(camera.yaw()),pitch=Math.toRadians(Math.max(-89.9,Math.min(89.9,camera.pitch())));
         float dx=(float)(-Math.sin(yaw)*Math.cos(pitch)),dy=(float)-Math.sin(pitch),dz=(float)(Math.cos(yaw)*Math.cos(pitch));
@@ -137,7 +146,11 @@ final class LiveSplitRenderer implements AutoCloseable {
                 encoder.writeToBuffer(m.uniform().slice(),bytes);
             }
         }
-        try(var pass=encoder.createRenderPass(()->"MCT live P2 terrain",guestTarget.getColorTextureView(),OptionalInt.of(skyColor),guestTarget.getDepthTextureView(),OptionalDouble.of(1))){
+        encoder.clearColorTexture(guestTarget.getColorTexture(),skyColor);encoder.clearDepthTexture(guestTarget.getDepthTexture(),1);
+        guestSky.draw(c,guestTarget,sky,new Matrix4f().lookAt(0,0,0,dx,dy,dz,0,1,0),true);
+        // Sky and terrain have independent projections; reset depth, retain sky color.
+        encoder.clearDepthTexture(guestTarget.getDepthTexture(),1);
+        try(var pass=encoder.createRenderPass(()->"MCT live P2 terrain",guestTarget.getColorTextureView(),OptionalInt.empty(),guestTarget.getDepthTextureView(),OptionalDouble.empty())){
             for(var m:meshes){
                 if(m.translucent())continue;
                 pass.setPipeline(terrainPipelines.computeIfAbsent(m.format(),NativeTerrainDrawProbe::litPipeline));
@@ -371,6 +384,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(inventoryPending!=null){try{inventoryPending.close();}finally{inventoryPending=null;}}
         if(layerPending!=null){try{layerPending.close();}finally{layerPending=null;}}
         meshes.forEach(SectionMesh::close);meshes.clear();
+        if(guestSky!=null)guestSky.close();
         if(guestLightmap!=null)guestLightmap.close();
         if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
     }

@@ -40,6 +40,18 @@ final class NativeGuestWorld implements AutoCloseable {
     private int unloads,clockRevision;
     int clockRevision(){return clockRevision;}
     record Lighting(int sky,net.minecraft.client.renderer.state.LightmapRenderState state){}
+    net.minecraft.client.renderer.state.level.SkyRenderState sky(net.minecraft.world.phys.Vec3 eye){
+        var state=new net.minecraft.client.renderer.state.level.SkyRenderState();var a=level.environmentAttributes();
+        state.skybox=level.dimensionType().skybox();state.skyColor=a.getValue(net.minecraft.world.attribute.EnvironmentAttributes.SKY_COLOR,eye)|0xFF000000;
+        state.sunAngle=(float)Math.toRadians(a.getValue(net.minecraft.world.attribute.EnvironmentAttributes.SUN_ANGLE,eye));
+        state.moonAngle=(float)Math.toRadians(a.getValue(net.minecraft.world.attribute.EnvironmentAttributes.MOON_ANGLE,eye));
+        state.starAngle=(float)Math.toRadians(a.getValue(net.minecraft.world.attribute.EnvironmentAttributes.STAR_ANGLE,eye));
+        state.starBrightness=a.getValue(net.minecraft.world.attribute.EnvironmentAttributes.STAR_BRIGHTNESS,eye);
+        state.moonPhase=a.getValue(net.minecraft.world.attribute.EnvironmentAttributes.MOON_PHASE,eye);
+        state.sunriseAndSunsetColor=a.getValue(net.minecraft.world.attribute.EnvironmentAttributes.SUNRISE_SUNSET_COLOR,eye);
+        state.rainBrightness=1-level.getRainLevel(1);state.shouldRenderDarkDisc=eye.y<level.getLevelData().getHorizonHeight(level);
+        return state;
+    }
     Lighting lighting(net.minecraft.world.phys.Vec3 eye){
         var attrs=level.environmentAttributes();var a=new net.minecraft.client.renderer.state.LightmapRenderState();
         a.needsUpdate=true;a.blockFactor=1.4f;
