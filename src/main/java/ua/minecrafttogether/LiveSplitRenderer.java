@@ -221,7 +221,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         var device=RenderSystem.getDevice();var encoder=device.createCommandEncoder();
         try(var buffer=device.createBuffer(()->"MCT P2 lightmap smoke",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,1024L)){
             encoder.copyTextureToBuffer(guestLightmap.getTextureView().texture(),buffer,0,()->{},0);
-            try(var fence=encoder.createFence()){if(!fence.awaitCompletion(5000))throw new IllegalStateException("Lightmap readback timeout");}
+            try(var fence=encoder.createFence()){if(!SmokeGpuFence.await(fence))throw new IllegalStateException("Lightmap readback timeout");}
             try(var map=encoder.mapBuffer(buffer,true,false)){var b=map.data();return new LightingSample(lighting.sky(),lighting.state().skyFactor,rgb(b,15*16*4),rgb(b,15*4),rgb(b,0));}
         }
     }

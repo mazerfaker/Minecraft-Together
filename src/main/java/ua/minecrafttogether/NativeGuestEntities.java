@@ -213,7 +213,7 @@ final class NativeGuestEntities implements AutoCloseable {
             enc.clearColorTexture(target.getColorTexture(),0xFFFF00FF);enc.clearDepthTexture(target.getDepthTexture(),1);
             if(draw(target,eye,new Matrix4f().lookAt(0,0,0,0,0,1,0,1,0),lightmap,id)!=1)throw new IllegalStateException("Animal model not submitted");
             enc.copyTextureToBuffer(target.getColorTexture(),read,0,()->{},0);
-            try(var fence=enc.createFence()){if(!fence.awaitCompletion(5000))throw new IllegalStateException("Animal GPU timeout");}
+            try(var fence=enc.createFence()){if(!SmokeGpuFence.await(fence))throw new IllegalStateException("Animal GPU timeout");}
             int changed=0;long hash=0xcbf29ce484222325L;try(var map=enc.mapBuffer(read,true,false)){var b=map.data();for(int i=0;i<65536;i+=4){int rgb=(b.get(i)&255)<<16|(b.get(i+1)&255)<<8|(b.get(i+2)&255);if(rgb!=0xff00ff)changed++;hash=(hash^rgb)*0x100000001b3L;}}
             return new ModelSample(changed,hash);
         }finally{target.destroyBuffers();}

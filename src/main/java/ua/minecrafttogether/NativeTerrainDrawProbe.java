@@ -80,7 +80,7 @@ final class NativeTerrainDrawProbe {
                 // Fence makes this CI-only synchronous readback safe before mapping.
                 encoder.copyTextureToBuffer(target.getColorTexture(),read,0,()->{},0);
                 try(var fence=encoder.createFence()){
-                    if(!fence.awaitCompletion(5000))throw new IllegalStateException("GPU readback timed out");
+                    if(!SmokeGpuFence.await(fence))throw new IllegalStateException("GPU readback timed out");
                 }
                 int clear=0,drawn=0;
                 try(var map=encoder.mapBuffer(read,true,false)){

@@ -66,7 +66,7 @@ final class NativeGuestSky implements AutoCloseable {
             enc.clearColorTexture(target.getColorTexture(),sky.skyColor);enc.clearDepthTexture(target.getDepthTexture(),1);
             draw(c,target,sky,view,true);
             enc.copyTextureToBuffer(target.getColorTexture(),after,0,()->{},0);
-            try(var fence=enc.createFence()){if(!fence.awaitCompletion(5000))throw new IllegalStateException("Celestial GPU timeout");}
+            try(var fence=enc.createFence()){if(!SmokeGpuFence.await(fence))throw new IllegalStateException("Celestial GPU timeout");}
             int changed=0,bright=0;
             try(var b=enc.mapBuffer(before,true,false);var a=enc.mapBuffer(after,true,false)){
                 var old=b.data();var now=a.data();

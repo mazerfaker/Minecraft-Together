@@ -98,7 +98,7 @@ final class NativeGuestWeather implements AutoCloseable {
             enc.copyTextureToBuffer(target.getColorTexture(),before,0,()->{},0);
             draw(c,target,level,eye,view,lightmap,cloud?CloudStatus.FANCY:CloudStatus.OFF,cloud,!cloud);
             enc.copyTextureToBuffer(target.getColorTexture(),read,0,()->{},0);
-            try(var fence=enc.createFence()){if(!fence.awaitCompletion(5000))throw new IllegalStateException("Weather GPU timeout");}
+            try(var fence=enc.createFence()){if(!SmokeGpuFence.await(fence))throw new IllegalStateException("Weather GPU timeout");}
             int changed=0;
             try(var map=enc.mapBuffer(read,true,false);var base=enc.mapBuffer(before,true,false)){var b=map.data();var old=base.data();for(int i=0;i<65536;i+=4){if(b.get(i)!=old.get(i)||b.get(i+1)!=old.get(i+1)||b.get(i+2)!=old.get(i+2))changed++;}}
             return changed;

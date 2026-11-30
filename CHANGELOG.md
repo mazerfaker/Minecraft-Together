@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.0-sc.dev.25.1 — GPU readback stabilization
+- dev.25 Windows build passed; runtime failed stage 23 on a lightmap GPU fence timeout, after successful translucent geometry and earlier gameplay assertions.
+- Use a monotonic five-second deadline and nonblocking fence polling in explicit smoke readbacks instead of relying on the backend timeout unit. Preserve actual pixel checks and normal asynchronous render path.
+- Keep all optimization caches and counters enabled. New CI pending.
+
 ## v0.3.0-sc.dev.25 — Optimization
 - Reuse static opaque section GPU buffers across camera-driven rebuilds with identical world revision; translucent geometry is still recompiled and sorted. Never reuse across packet revision changes. Keep ownership transactional and release temporary native index memory immediately after upload.
 - Cache unchanged camera uniforms, lightmap inputs and translucent layer ordering. Add CI counters for actual skipped uploads and lightmap renders; retain all previous runtime gates. No change to render resolution or range.
