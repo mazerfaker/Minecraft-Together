@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.0-sc.dev.24.2 — Weather API hotfix
+- Fix two compile errors in dev.24.1: weather parameters are owned by MinecraftServer in 26.1.2, and ClientLevelData no longer has a raining setter. Keep the packet flag local to the guest adapter; native precipitation uses the authoritative intensity values.
+- Compare actual before/after GPU pixels rather than assuming framebuffer channel order. Retain all weather regression gates. CI pending.
+
 ## v0.3.0-sc.dev.24.1 — Weather Refinement candidate
 - Fix shared P2 depth projection far plane for clouds above normal terrain; preserve near plane and common terrain/entity/weather depth.
 - Forward vanilla raining flag as well as rain/thunder gradients; track actual weather packet revisions.

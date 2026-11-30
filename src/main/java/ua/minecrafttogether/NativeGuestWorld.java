@@ -41,6 +41,8 @@ final class NativeGuestWorld implements AutoCloseable {
     int revision(){return imports+blockUpdates+lightUpdates+unloads;}
     private int unloads,clockRevision,weatherRevision;
     int weatherRevision(){return weatherRevision;}
+    private boolean serverRaining;
+    boolean serverRaining(){return serverRaining;}
     int clockRevision(){return clockRevision;}
     record Lighting(int sky,net.minecraft.client.renderer.state.LightmapRenderState state){}
     net.minecraft.client.renderer.state.level.SkyRenderState sky(net.minecraft.world.phys.Vec3 eye){
@@ -135,7 +137,7 @@ final class NativeGuestWorld implements AutoCloseable {
             else if(event instanceof NativeTerrainBridge.EntityPacket e){entities.accept(e.packet(),view.state().entityId());}
             else if(event instanceof NativeTerrainBridge.Weather w){
                 if(w.thunder())level.setThunderLevel(w.level());else level.setRainLevel(w.level());
-                if(w.raining()!=null)level.getLevelData().setRaining(w.raining());
+                if(w.raining()!=null)serverRaining=w.raining();
                 weatherRevision++;
                 level.environmentAttributes().invalidateTickCache();
             }

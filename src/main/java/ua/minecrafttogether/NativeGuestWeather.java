@@ -90,13 +90,15 @@ final class NativeGuestWeather implements AutoCloseable {
         var target=new TextureTarget("MCT weather smoke",128,128,true);
         var enc=RenderSystem.getDevice().createCommandEncoder();
         int background=0xFF446688;
-        try(var read=RenderSystem.getDevice().createBuffer(()->"MCT weather readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,65536L)){
+        try(var read=RenderSystem.getDevice().createBuffer(()->"MCT weather readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,65536L);
+            var before=RenderSystem.getDevice().createBuffer(()->"MCT weather baseline",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,65536L)){
             enc.clearColorTexture(target.getColorTexture(),background);enc.clearDepthTexture(target.getDepthTexture(),1);
+            enc.copyTextureToBuffer(target.getColorTexture(),before,0,()->{},0);
             draw(c,target,level,eye,view,lightmap,cloud?CloudStatus.FANCY:CloudStatus.OFF,cloud,!cloud);
             enc.copyTextureToBuffer(target.getColorTexture(),read,0,()->{},0);
             try(var fence=enc.createFence()){if(!fence.awaitCompletion(5000))throw new IllegalStateException("Weather GPU timeout");}
             int changed=0;
-            try(var map=enc.mapBuffer(read,true,false)){var b=map.data();for(int i=0;i<65536;i+=4){if((b.get(i)&255)!=0x44||(b.get(i+1)&255)!=0x66||(b.get(i+2)&255)!=0x88)changed++;}}
+            try(var map=enc.mapBuffer(read,true,false);var base=enc.mapBuffer(before,true,false)){var b=map.data();var old=base.data();for(int i=0;i<65536;i+=4){if(b.get(i)!=old.get(i)||b.get(i+1)!=old.get(i+1)||b.get(i+2)!=old.get(i+2))changed++;}}
             return changed;
         }finally{target.destroyBuffers();}
     }

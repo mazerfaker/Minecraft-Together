@@ -301,7 +301,7 @@ final class SingleClientBootstrap {
             var server=c.getSingleplayerServer();weatherBaseline=nativeWorld.weatherRevision();weatherFixture=new java.util.concurrent.CompletableFuture<>();
             server.execute(()->{try{
                 if(server.isPublished())throw new IllegalStateException("Weather fixture must be private");
-                server.overworld().setWeatherParameters(rain?0:6000,rain?6000:0,rain,thunder);
+                server.setWeatherParameters(rain?0:6000,rain?6000:0,rain,thunder);
                 weatherFixture.complete(true);
             }catch(Exception e){weatherFixture.completeExceptionally(e);}});
         }
