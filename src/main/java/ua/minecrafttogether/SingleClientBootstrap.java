@@ -304,6 +304,12 @@ final class SingleClientBootstrap {
         private java.util.concurrent.CompletableFuture<ExtraEntities> extraFixture;
         private java.util.concurrent.CompletableFuture<Boolean> extraChange;
         private int extraPhase;
+        private NativeGuestEntities.AnimationSample zombieAnimationStart,itemAnimationStart;
+        private NativeGuestEntities.ModelSample itemFrameStart;
+        private net.minecraft.world.phys.Vec3 zombieStart;
+        private void moveAnimationFixture(Minecraft c,ExtraEntities fixture){
+            extraChange=new java.util.concurrent.CompletableFuture<>();c.getSingleplayerServer().execute(()->{try{var mob=fixture.zombie();mob.setPos(mob.getX()+.9,mob.getY(),mob.getZ());extraChange.complete(true);}catch(Exception e){extraChange.completeExceptionally(e);}});
+        }
         private long extraLog;
         private void prepareExtraEntities(Minecraft c,int guest){
             var server=c.getSingleplayerServer();extraFixture=new java.util.concurrent.CompletableFuture<>();
@@ -1182,8 +1188,18 @@ final class SingleClientBootstrap {
                         }else if(extraPhase==1&&extraChange.isDone()&&extraChange.join()&&entities.itemMatches(item,net.minecraft.world.item.Items.EMERALD,5)){
                             int pixels=split.verifyEntity(item);if(pixels<32)throw new IllegalStateException("Updated emerald model GPU: "+pixels);
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native item metadata updated from diamond x3 to emerald x5, GPU pixels={}",pixels);
-                            changeExtraEntities(c,fixture,true);extraPhase=2;
-                        }else if(extraPhase==2&&extraChange.isDone()&&extraChange.join()&&entities.position(item)==null&&entities.position(zombie)==null){
+                            zombieAnimationStart=entities.animation(zombie);itemAnimationStart=entities.animation(item);itemFrameStart=split.sampleEntity(item);zombieStart=entities.position(zombie);
+                            moveAnimationFixture(c,fixture);extraPhase=2;
+                        }else if(extraPhase==2&&extraChange.isDone()&&extraChange.join()){
+                            var z=entities.animation(zombie);var a=entities.animation(item);var pos=entities.position(zombie);
+                            if(z!=null&&a!=null&&pos!=null&&Math.abs(pos.x-zombieStart.x-.9)<.02&&z.intermediate()>zombieAnimationStart.intermediate()&&z.peakWalk()>.05f&&z.walkPosition()>zombieAnimationStart.walkPosition()&&a.ticks()-itemAnimationStart.ticks()>=8){
+                                var current=split.sampleEntity(item);
+                                if(current.pixels()>=32&&current.hash()!=itemFrameStart.hash()){
+                                    org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native visual animations verified: intermediate steps={}, walk speed={}, walk phase delta={}, item age delta={}, distinct item GPU frames",z.intermediate()-zombieAnimationStart.intermediate(),z.peakWalk(),z.walkPosition()-zombieAnimationStart.walkPosition(),a.ticks()-itemAnimationStart.ticks());
+                                    changeExtraEntities(c,fixture,true);extraPhase=3;
+                                }
+                            }
+                        }else if(extraPhase==3&&extraChange.isDone()&&extraChange.join()&&entities.position(item)==null&&entities.position(zombie)==null){
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native item and zombie removal verified");
                             closeSplit();connectionProbe.stop();next(6,30);return;
                         }
@@ -1193,7 +1209,7 @@ final class SingleClientBootstrap {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, native remote P1 model and identity, dropped item metadata GPU and zombie GPU/removal, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, native remote P1 model and identity, dropped item metadata GPU and zombie GPU/removal, native visual interpolation/walk/item animation, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

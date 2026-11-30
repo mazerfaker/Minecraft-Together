@@ -135,3 +135,6 @@ P2 receives real remote player profiles, spawns detached vanilla RemotePlayer mo
 
 ## sc.dev.23.2 — Dropped items and hostile entities
 Native item rendering from real synchronized stack metadata, and native zombie/skeleton/creeper/spider model support. Position, metadata, equipment and velocity packets feed isolated entities. Full animation, pickup effects, AI visuals, entity collisions and general entity coverage pending. CI pending.
+
+## sc.dev.23.3 — Visual-only entity animations
+20 Hz bounded visual clock and three-tick target interpolation, shortest-angle turns, original walk animation state, native item bob/spin, swing and hurt animation packets. Rendering interpolates between visual ticks, gameplay remains server-authoritative. No full entity tick; advanced animation and combat/equipment visuals still require validation. CI pending.

@@ -202,7 +202,7 @@ final class GuestPlayProbe {
         }else if(packet instanceof ClientboundEntityPositionSyncPacket p){
             if(world!=null&&!world.sync(p))return false;
             if(!live.bridge().offer(new NativeTerrainBridge.EntityPacket(p)))return false;
-        }else if(packet instanceof ClientboundMoveEntityPacket||packet instanceof ClientboundSetEntityDataPacket||packet instanceof ClientboundRotateHeadPacket||packet instanceof ClientboundSetEntityMotionPacket){
+        }else if(packet instanceof ClientboundMoveEntityPacket||packet instanceof ClientboundSetEntityDataPacket||packet instanceof ClientboundRotateHeadPacket||packet instanceof ClientboundSetEntityMotionPacket||packet instanceof ClientboundAnimatePacket||packet instanceof ClientboundHurtAnimationPacket){
             if(!live.bridge().offer(new NativeTerrainBridge.EntityPacket(packet)))return false;
         }else if(packet instanceof ClientboundRemoveEntitiesPacket p){
             if(world!=null)world.remove(p);

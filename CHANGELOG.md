@@ -193,3 +193,6 @@
 
 ## v0.3.0-sc.dev.23.2 — Dropped items and hostile mobs
 - Extend native packet-backed entity allowlist to dropped items, zombies, skeletons, creepers and spiders; use actual vanilla models, metadata and velocity updates. Ignore item models until actual stack metadata arrives. Add real server diamond x3 and zombie GPU gates, change item metadata to emerald x5 and verify native GPU output, then require both removal packets. No synthetic client-side fixture entities. Other mob species, pickup animation, AI visual state and entity interpolation remain unverified. CI pending.
+
+## v0.3.0-sc.dev.23.3 — Native visual animation clock
+- Add bounded 20 Hz visual-only clock, 3-tick server pose interpolation and shortest-angle rotations, vanilla walk animation, item age/spin/bob and native swing/hurt packet handling. No full detached entity tick or client AI. GPU item frame hash and real server zombie movement/animation-state test before existing removal gate. Full swing/hurt GPU validation and all species not yet verified. CI pending.

@@ -59,3 +59,5 @@ sc.dev.22.2 Windows 46295955961 SUCCESS; runtime 46295955954 PASS: native celest
 sc.dev.23 Windows 46404496806 SUCCESS; runtime 46404496643 PASS: native cow GPU 1256 pixels, real packet movement/removal, all previous gates passed. sc.dev.23.1 CI pending.
 
 sc.dev.23.1 Windows 46509353643 SUCCESS; runtime 46509353595 PASS: remote P1 GPU 1165 changed pixels, server position error 0.0, distinct RemotePlayer, P1 unchanged and all previous gates passed. sc.dev.23.2 CI pending.
+
+sc.dev.23.2 Windows 46514149542 SUCCESS; runtime 46514149365 PASS: diamond GPU 549, zombie 1225, emerald 378; actual metadata and removal, all previous gates passed. sc.dev.23.3 CI pending.

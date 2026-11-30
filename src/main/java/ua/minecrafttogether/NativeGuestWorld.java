@@ -139,7 +139,7 @@ final class NativeGuestWorld implements AutoCloseable {
                 level.setTimeFromServer(t.gameTime());level.clockManager().handleUpdates(t.gameTime(),clocks);level.environmentAttributes().invalidateTickCache();clockRevision++;
             }
         }
-        cache.getLightEngine().runLightUpdates();
+        cache.getLightEngine().runLightUpdates();entities.advanceAnimations();
     }
     private void light(NativeTerrainBridge.Light l){
         var p=new ChunkPos(l.x(),l.z());if(!loaded(p))return;

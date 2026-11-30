@@ -261,3 +261,6 @@ After cow removal, require actual P1 guest packet identity UUID/entity ID, detac
 
 ## sc.dev.23.2
 After remote player gate spawn actual server diamond item (3) and zombie, require guest types and actual stack metadata, GPU >=32 pixels item and >=128 zombie. Change server item to emerald x5, require metadata and native GPU >=32; discard both on server and require guest removal. CI fixture no gravity/AI/pickup. No claim of tested pickup, hostile AI, skeleton/creeper/spider GPU or animation. All prior gates retained.
+
+## sc.dev.23.3
+After actual server emerald metadata gate, move real server zombie +0.9 X. Require intermediate guest interpolation steps, final position convergence <0.02, positive native walk speed/phase progression; compare two actual native item GPU frame hashes at >=8 visual ticks difference. Retain removal and all prior gates. No artificial client-side target movement. Native swing/hurt packets handled but not separately validated. CI pending.
