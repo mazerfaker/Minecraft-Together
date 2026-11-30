@@ -107,7 +107,7 @@ final class NativeGuestEntities implements AutoCloseable {
             updateSwing=LivingEntity.class.getDeclaredMethod("updateSwingTime");updateSwing.setAccessible(true);
         }catch(ReflectiveOperationException e){throw new IllegalStateException("P2 native entity adapter",e);}
     }
-    static boolean supported(EntityType<?> t){return t==EntityType.PLAYER||t==EntityType.COW||t==EntityType.PIG||t==EntityType.SHEEP||t==EntityType.CHICKEN||t==EntityType.ITEM||t==EntityType.ZOMBIE||t==EntityType.SKELETON||t==EntityType.CREEPER||t==EntityType.SPIDER;}
+    static boolean supported(EntityType<?> t){return t==EntityType.PLAYER||t==EntityType.COW||t==EntityType.PIG||t==EntityType.SHEEP||t==EntityType.CHICKEN||t==EntityType.ITEM||t==EntityType.ZOMBIE||t==EntityType.SKELETON||t==EntityType.CREEPER||t==EntityType.SPIDER||t==EntityType.LIGHTNING_BOLT;}
     boolean itemMatches(int id,net.minecraft.world.item.Item item,int count){var e=entities.get(id);return e instanceof net.minecraft.world.entity.item.ItemEntity drop&&drop.getItem().is(item)&&drop.getItem().getCount()==count;}
     boolean typeMatches(int id,EntityType<?> type){var e=entities.get(id);return e!=null&&e.getType()==type&&e.level()==level;}
     Vec3 position(int id){var entity=entities.get(id);return entity==null?null:entity.position();}
@@ -167,7 +167,7 @@ final class NativeGuestEntities implements AutoCloseable {
             previous=lightmapField.get(client.gameRenderer);previousUi=uiLightField.getBoolean(client.gameRenderer);captured=true;
             lightmapField.set(client.gameRenderer,lightmap);uiLightField.setBoolean(client.gameRenderer,false);
             RenderSystem.outputColorTextureOverride=target.getColorTextureView();RenderSystem.outputDepthTextureOverride=target.getDepthTextureView();
-            var proj=new Matrix4f().setPerspective((float)Math.toRadians(70),(float)target.width/target.height,.05f,96f,RenderSystem.getDevice().isZZeroToOne());
+            var proj=new Matrix4f().setPerspective((float)Math.toRadians(70),(float)target.width/target.height,.05f,1024f,RenderSystem.getDevice().isZZeroToOne());
             RenderSystem.setProjectionMatrix(projection.getBuffer(proj),ProjectionType.PERSPECTIVE);RenderSystem.setShaderFog(fog.getBuffer(FogRenderer.FogMode.NONE));stack.set(view);
             dispatcher.prepare(null,null);
             var camera=new CameraRenderState();camera.pos=eye;camera.blockPos=net.minecraft.core.BlockPos.containing(eye);camera.initialized=true;

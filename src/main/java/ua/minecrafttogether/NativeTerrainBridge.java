@@ -8,7 +8,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Bounded ordered handoff from the guest packet worker to the owning client thread. */
 final class NativeTerrainBridge {
     sealed interface Event permits Chunk,Forget,Block,Light,Time,Weather,EntityPacket {}
-    record Weather(boolean thunder,float level) implements Event {
+    record Weather(boolean thunder,float level,Boolean raining) implements Event {
+        Weather(boolean thunder,float level){this(thunder,level,null);}
         Weather{if(!Float.isFinite(level)||level<0||level>1)throw new IllegalArgumentException("Invalid weather level");}
     }
     record EntityPacket(net.minecraft.network.protocol.Packet<?> packet) implements Event {}

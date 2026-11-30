@@ -28,6 +28,7 @@ final class LiveSplitRenderer implements AutoCloseable {
     private net.minecraft.client.renderer.Lightmap guestLightmap;
     private NativeGuestSky guestSky;
     private NativeGuestWeather guestWeather;
+    int verifyWeather(Minecraft c,net.minecraft.world.phys.Vec3 eye,boolean cloud){return guestWeather==null||guestLightmap==null?0:guestWeather.verify(c,world.weatherLevel(),eye,guestLightmap,cloud);}
     int verifyAnimal(int id){return guestLightmap==null?0:world.entities().verify(id,guestLightmap);}
     int verifyRemotePlayer(int id){return verifyAnimal(id);}
     int verifyEntity(int id){return verifyAnimal(id);}
@@ -145,7 +146,7 @@ final class LiveSplitRenderer implements AutoCloseable {
             var bytes=stack.malloc(64);
             for(var m:meshes){
                 float x=(float)(camera.x()-m.section().x()*16.0),y=(float)(camera.y()-m.section().y()*16.0),z=(float)(camera.z()-m.section().z()*16.0);
-                var matrix=new Matrix4f().setPerspective((float)Math.toRadians(70),(float)guestTarget.width/guestTarget.height,.05f,96f,device.isZZeroToOne())
+                var matrix=new Matrix4f().setPerspective((float)Math.toRadians(70),(float)guestTarget.width/guestTarget.height,.05f,1024f,device.isZZeroToOne())
                     .lookAt(x,y,z,x+dx,y+dy,z+dz,0,1,0);
                 if(!matrix.isFinite())throw new IllegalStateException("Guest camera matrix");
                 matrix.get(bytes);bytes.position(0).limit(64);

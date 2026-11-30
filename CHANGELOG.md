@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0-sc.dev.24.1 — Weather Refinement candidate
+- Fix shared P2 depth projection far plane for clouds above normal terrain; preserve near plane and common terrain/entity/weather depth.
+- Forward vanilla raining flag as well as rain/thunder gradients; track actual weather packet revisions.
+- Admit native lightning entity packets (visual lifetime/flash/audio still need dedicated validation).
+- Require server-driven clear/rain/thunder/clear synchronization and native offscreen cloud/precipitation GPU pixels in runtime smoke. Separate snow biome and real sound playback remain unverified.
+
 ## v0.3.0-sc.dev.24 — Clouds & Weather candidate
 - Forward vanilla rain and thunder game-event packets into the detached P2 ClientLevel; invalidate environment cache on updates.
 - Add native CloudRenderer and WeatherEffectRenderer passes using P2 camera, depth and lightmap, shared server clock and per-biome precipitation. Preserve P1 target and render state.
