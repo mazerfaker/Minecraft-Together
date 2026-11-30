@@ -295,7 +295,21 @@ final class SingleClientBootstrap {
         private int glassBaseline;
         private boolean glassRequested;
         private int lightPhase,clockBaseline;
-        private int weatherPhase,weatherBaseline;
+        private int weatherPhase,weatherBaseline,lightningBaseline;
+        private java.util.concurrent.CompletableFuture<Integer> lightningFixture;
+        private void spawnWeatherLightning(Minecraft c,int guest){
+            var server=c.getSingleplayerServer();lightningBaseline=nativeWorld.entities().lightningRevision();
+            lightningFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{
+                if(server.isPublished())throw new IllegalStateException("Lightning fixture must be private");
+                var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==guest).findFirst().orElseThrow();
+                var bolt=net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(p2.level(),net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                if(bolt==null)throw new IllegalStateException("Lightning fixture creation");
+                bolt.setVisualOnly(true);var pos=p2.position().add(0,0,5);bolt.setPos(pos.x,pos.y,pos.z);
+                if(!p2.level().addFreshEntity(bolt))throw new IllegalStateException("Lightning fixture admission");
+                lightningFixture.complete(bolt.getId());
+            }catch(Exception e){lightningFixture.completeExceptionally(e);}});
+        }
         private long weatherLog;
         private java.util.concurrent.CompletableFuture<Boolean> weatherFixture;
         private void setWeather(Minecraft c,boolean rain,boolean thunder){
@@ -1237,10 +1251,21 @@ final class SingleClientBootstrap {
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native precipitation GPU pixels={}, P1/P2 rain synchronized",pixels);
                             setWeather(c,true,true);weatherPhase=2;
                         }else if(weatherPhase==2&&nativeWorld.weatherRevision()>weatherBaseline&&rain>.95f&&thunder>.95f){
-                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P1/P2 thunder synchronized");
+                            if(lightningFixture==null){
+                                org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P1/P2 thunder synchronized");
+                                spawnWeatherLightning(c,connectionProbe.live().view().state().entityId());return;
+                            }
+                            if(!lightningFixture.isDone())return;
+                            int id=lightningFixture.join();var entities=nativeWorld.entities();
+                            if(entities.lightningRevision()<=lightningBaseline||!entities.typeMatches(id,net.minecraft.world.entity.EntityType.LIGHTNING_BOLT))return;
+                            int pixels=split.verifyEntity(id);
+                            int base=0xFF203040,flash=nativeWorld.lightningSkyColor(base);
+                            if(pixels<16||!entities.lightningFlash()||(!c.options.hideLightningFlashes().get()&&flash==base)){fail(c,"Lightning model/flash GPU: "+pixels);return;}
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native lightning packet and model GPU verified: id={}, pixels={}, guest flash={}",id,pixels,flash!=base);
                             setWeather(c,false,false);weatherPhase=3;
                         }else if(weatherPhase==3&&nativeWorld.weatherRevision()>weatherBaseline&&rain<.01f&&thunder<.01f){
                             int dry=split.verifyWeather(c,eye,false);if(dry!=0){fail(c,"Precipitation persists after clear");return;}
+                            if(nativeWorld.entities().position(lightningFixture.join())!=null||nativeWorld.entities().lightningFlash())return;
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Weather clear/rain/thunder/clear GPU and synchronization verified");
                             closeSplit();connectionProbe.stop();next(6,30);return;
                         }
@@ -1249,7 +1274,7 @@ final class SingleClientBootstrap {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, native remote P1 model and identity, dropped item metadata GPU and zombie GPU/removal, native visual interpolation/walk/item animation, native clouds and precipitation GPU, clear/rain/thunder/clear synchronization, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, native remote P1 model and identity, dropped item metadata GPU and zombie GPU/removal, native visual interpolation/walk/item animation, native clouds and precipitation GPU, clear/rain/thunder/clear synchronization, native lightning model and guest flash/cleanup, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

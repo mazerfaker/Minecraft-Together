@@ -132,7 +132,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         var lighting=world.lighting(eye);var sky=world.sky(eye);
         if(guestSky==null)guestSky=new NativeGuestSky(c);
         if(guestWeather==null)guestWeather=new NativeGuestWeather(c);
-        guestLightmap.render(lighting.state());skyColor=lighting.sky();
+        guestLightmap.render(lighting.state());sky.skyColor=world.lightningSkyColor(sky.skyColor);skyColor=world.lightningSkyColor(lighting.sky());
         if(smoke&&sampleClock>=0&&world.clockRevision()>=sampleClock){
             lightingSample=sampleLighting(lighting);
             boolean night=lighting.state().skyFactor<.5f;

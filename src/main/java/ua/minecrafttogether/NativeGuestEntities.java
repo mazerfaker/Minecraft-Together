@@ -33,12 +33,20 @@ final class NativeGuestEntities implements AutoCloseable {
         Motion(Entity e){target=e.position();yaw=e.getYRot();pitch=e.getXRot();head=e.getYHeadRot();}
     }
     private final Map<Integer,Motion> motions=new HashMap<>();
+    private int lightningRevision,lightningFlashTicks;
+    int lightningRevision(){return lightningRevision;}
+    boolean lightningFlash(){return lightningFlashTicks>0;}
+    private int lastLightningId=-1;
+    int lastLightningId(){return lastLightningId;}
     record AnimationSample(int ticks,int intermediate,float peakWalk,float walkPosition){}
     AnimationSample animation(int id){
         var e=entities.get(id);var m=motions.get(id);if(e==null||m==null)return null;
         return new AnimationSample(e.tickCount,m.intermediate,m.peakWalk,e instanceof LivingEntity living?living.walkAnimation.position():0);
     }
-    private void register(Entity e){entities.put(e.getId(),e);motions.put(e.getId(),new Motion(e));}
+    private void register(Entity e){
+        var previous=entities.put(e.getId(),e);motions.put(e.getId(),new Motion(e));
+        if(e.getType()==EntityType.LIGHTNING_BOLT&&previous==null){lightningRevision++;lastLightningId=e.getId();lightningFlashTicks=3;}
+    }
     private void target(Entity e,Vec3 pos,float yaw,float pitch){
         var m=motions.get(e.getId());if(m==null)return;
         if(!pos.isFinite()||!Float.isFinite(yaw)||!Float.isFinite(pitch))return;
@@ -50,6 +58,7 @@ final class NativeGuestEntities implements AutoCloseable {
         long now=System.nanoTime();int steps=0;
         while(now>=nextVisualTick&&steps++<4){
             nextVisualTick+=VISUAL_TICK;
+            if(lightningFlashTicks>0)lightningFlashTicks--;
             for(var e:entities.values()){
                 var m=motions.get(e.getId());if(m==null)continue;
                 var old=e.position();float yaw=e.getYRot(),pitch=e.getXRot();
@@ -65,6 +74,7 @@ final class NativeGuestEntities implements AutoCloseable {
                 e.setYHeadRot(net.minecraft.util.Mth.rotLerp(.5f,head,m.head));
                 e.setYBodyRot(net.minecraft.util.Mth.rotLerp(.5f,body,e.getYRot()));
                 e.tickCount++;
+                // Lightning remains packet-owned; never run damaging/server or duplicate audio logic on the detached world.
                 if(e instanceof LivingEntity living){
                     living.yHeadRotO=head;living.yBodyRotO=body;
                     living.calculateEntityAnimation(false);

@@ -86,6 +86,12 @@ final class NativeGuestWorld implements AutoCloseable {
         if(level==c.level||level.getChunkSource()==c.level.getChunkSource()){close();throw new IllegalStateException("Aliased native world");}
     }
     ClientLevel weatherLevel(){return level;}
+    int lightningSkyColor(int color){
+        // Guest-only visual flash from the actual vanilla spawn packet. Honor the accessibility option.
+        if(!entities.lightningFlash()||client.options.hideLightningFlashes().get())return color;
+        int r=(color>>>16)&255,g=(color>>>8)&255,b=color&255;
+        return 0xFF000000|((r+(255-r)*3/5)<<16)|((g+(255-g)*3/5)<<8)|(b+(255-b)*3/5);
+    }
     GuestLiveSession session(){return session;}
     int imports(){return imports;}
     int blockUpdates(){return blockUpdates;}

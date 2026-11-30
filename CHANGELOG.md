@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.0-sc.dev.24.4 — Lightning and weather polish candidate
+- Use actual vanilla lightning spawn/remove packets and native lightning renderer; short guest-only sky flash honors Hide Lightning Flashes. No detached server-side lightning tick or duplicated audio playback.
+- Extend real integrated smoke with a visual-only server lightning fixture, native model GPU readback, guest flash and removal assertions. Keep existing weather transition gates.
+- Enable OpenAL null backend for headless CI. This does not certify audible playback or independent P2 audio. Separate snow biome and sound tests remain outstanding. CI pending.
+
 ## v0.3.0-sc.dev.24.3 — Weather smoke dispatch hotfix
 - Move stage 27 from the nested chest-menu switch to the top-level runtime stage switch, retaining all GPU and server weather assertions. Restore the chest case indentation.
 - Add weather phase/packet diagnostics to identify transition failures. dev.24.2 Windows build passed; runtime reached weather transition but failed unknown stage. New CI pending.
