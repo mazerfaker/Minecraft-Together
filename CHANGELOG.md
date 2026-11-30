@@ -190,3 +190,6 @@
 
 ## v0.3.0-sc.dev.23.1 — Remote player model
 - Bridge actual guest player-info, spawn, movement, metadata, head rotation and equipment packets. Create a detached vanilla RemotePlayer with guest-owned PlayerInfo (native skin fallback), never alias P1 client entity. Verify P1 identity, actual server position and GPU model pixels without changing P1. Native equipment packet handling included but not separately tested. Animation, nameplates, other mobs/items and full skin customization verification pending. CI pending.
+
+## v0.3.0-sc.dev.23.2 — Dropped items and hostile mobs
+- Extend native packet-backed entity allowlist to dropped items, zombies, skeletons, creepers and spiders; use actual vanilla models, metadata and velocity updates. Ignore item models until actual stack metadata arrives. Add real server diamond x3 and zombie GPU gates, change item metadata to emerald x5 and verify native GPU output, then require both removal packets. No synthetic client-side fixture entities. Other mob species, pickup animation, AI visual state and entity interpolation remain unverified. CI pending.

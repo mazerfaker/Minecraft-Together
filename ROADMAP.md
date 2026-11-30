@@ -100,3 +100,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.22.2 both gates passed. sc.dev.23 initial native animals pending CI; next P1 remote player and dropped items, animation, clouds/weather.
 
 - sc.dev.23 both gates passed (cow 1256 pixels). sc.dev.23.1 remote player model pending CI; next dropped items and entity animation, then clouds/weather.
+
+- sc.dev.23.1 both gates passed (P1 GPU 1165 pixels, zero position error). sc.dev.23.2 dropped item and zombie GPU pending CI; next animation interpolation, then clouds/weather.

@@ -19,7 +19,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** Real packet-backed animals and remote player models; isolated from P1, no second client tick. */
+/** Real packet-backed native entity models; isolated from P1, no second client tick. */
 final class NativeGuestEntities implements AutoCloseable {
     private final Minecraft client;
     private final ClientLevel level;
@@ -53,7 +53,9 @@ final class NativeGuestEntities implements AutoCloseable {
             uiLightField=GameRenderer.class.getDeclaredField("useUiLightmap");uiLightField.setAccessible(true);
         }catch(ReflectiveOperationException e){throw new IllegalStateException("P2 native entity adapter",e);}
     }
-    static boolean supported(EntityType<?> t){return t==EntityType.PLAYER||t==EntityType.COW||t==EntityType.PIG||t==EntityType.SHEEP||t==EntityType.CHICKEN;}
+    static boolean supported(EntityType<?> t){return t==EntityType.PLAYER||t==EntityType.COW||t==EntityType.PIG||t==EntityType.SHEEP||t==EntityType.CHICKEN||t==EntityType.ITEM||t==EntityType.ZOMBIE||t==EntityType.SKELETON||t==EntityType.CREEPER||t==EntityType.SPIDER;}
+    boolean itemMatches(int id,net.minecraft.world.item.Item item,int count){var e=entities.get(id);return e instanceof net.minecraft.world.entity.item.ItemEntity drop&&drop.getItem().is(item)&&drop.getItem().getCount()==count;}
+    boolean typeMatches(int id,EntityType<?> type){var e=entities.get(id);return e!=null&&e.getType()==type&&e.level()==level;}
     Vec3 position(int id){var entity=entities.get(id);return entity==null?null:entity.position();}
     private void pose(Entity e,Vec3 pos,float yaw,float pitch){
         e.snapTo(pos,yaw,pitch);e.setYHeadRot(yaw);e.setYBodyRot(yaw);
@@ -81,6 +83,8 @@ final class NativeGuestEntities implements AutoCloseable {
                 var e=entities.get(moveId.getInt(p));if(e==null)return;
                 var pos=e.position();if(p.hasPosition()){pos=e.getPositionCodec().decode(p.getXa(),p.getYa(),p.getZa());e.getPositionCodec().setBase(pos);}
                 pose(e,pos,p.hasRotation()?p.getYRot():e.getYRot(),p.hasRotation()?p.getXRot():e.getXRot());e.setOnGround(p.isOnGround());
+            }else if(packet instanceof ClientboundSetEntityMotionPacket p){
+                var e=entities.get(p.id());if(e!=null)e.setDeltaMovement(p.movement());
             }else if(packet instanceof ClientboundRotateHeadPacket p){
                 var e=entities.get(headId.getInt(p));if(e!=null)e.setYHeadRot(p.getYHeadRot());
             }else if(packet instanceof ClientboundSetEquipmentPacket p){
@@ -112,6 +116,7 @@ final class NativeGuestEntities implements AutoCloseable {
             camera.projectionMatrix.set(proj);camera.viewRotationMatrix.set(view);
             for(var e:entities.values()){
                 if((only>=0&&e.getId()!=only)||e.position().distanceToSqr(eye)>48*48)continue;
+                if(e instanceof net.minecraft.world.entity.item.ItemEntity item&&item.getItem().isEmpty())continue;
                 var state=dispatcher.extractEntity(e,1);
                 state.nameTag=null;state.scoreText=null;state.outlineColor=0;state.shadowPieces.clear();state.shadowRadius=0;
                 state.distanceToCameraSq=e.position().distanceToSqr(eye);
@@ -130,7 +135,8 @@ final class NativeGuestEntities implements AutoCloseable {
     }
     int verify(int id,Lightmap lightmap){
         var e=entities.get(id);if(e==null)return 0;
-        var eye=e.position().add(0,1.0,-3.0);
+        boolean item=e instanceof net.minecraft.world.entity.item.ItemEntity;
+        var eye=e.position().add(0,item?.15:1.0,item?-1.5:-3.0);
         var target=new TextureTarget("MCT animal model smoke",128,128,true);var enc=RenderSystem.getDevice().createCommandEncoder();
         try(var read=RenderSystem.getDevice().createBuffer(()->"MCT animal GPU",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,65536L)){
             enc.clearColorTexture(target.getColorTexture(),0xFFFF00FF);enc.clearDepthTexture(target.getDepthTexture(),1);

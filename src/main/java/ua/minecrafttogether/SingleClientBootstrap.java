@@ -300,6 +300,33 @@ final class SingleClientBootstrap {
         private net.minecraft.world.phys.Vec3 animalStart;
         private int animalPhase;
         private long remoteLog;
+        private record ExtraEntities(net.minecraft.world.entity.item.ItemEntity item,net.minecraft.world.entity.Mob zombie){}
+        private java.util.concurrent.CompletableFuture<ExtraEntities> extraFixture;
+        private java.util.concurrent.CompletableFuture<Boolean> extraChange;
+        private int extraPhase;
+        private long extraLog;
+        private void prepareExtraEntities(Minecraft c,int guest){
+            var server=c.getSingleplayerServer();extraFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{
+                var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==guest).findFirst().orElseThrow();
+                if(server.isPublished())throw new IllegalStateException("Entity fixture must be private");
+                var level=p2.level();var at=p2.position();
+                var item=new net.minecraft.world.entity.item.ItemEntity(level,at.x+2,at.y+.3,at.z,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND,3),0,0,0);
+                item.setNoGravity(true);item.setNeverPickUp();
+                var zombie=net.minecraft.world.entity.EntityType.ZOMBIE.create(level,net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                if(zombie==null)throw new IllegalStateException("Zombie fixture");
+                zombie.setNoAi(true);zombie.setNoGravity(true);zombie.setPos(at.x-2,at.y,at.z);
+                if(!level.addFreshEntity(item)||!level.addFreshEntity(zombie))throw new IllegalStateException("Entity fixture admission");
+                extraFixture.complete(new ExtraEntities(item,zombie));
+            }catch(Exception e){extraFixture.completeExceptionally(e);}});
+        }
+        private void changeExtraEntities(Minecraft c,ExtraEntities fixture,boolean remove){
+            extraChange=new java.util.concurrent.CompletableFuture<>();c.getSingleplayerServer().execute(()->{try{
+                if(remove){fixture.item().discard();fixture.zombie().discard();}
+                else fixture.item().setItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD,5));
+                extraChange.complete(true);
+            }catch(Exception e){extraChange.completeExceptionally(e);}});
+        }
         private java.util.concurrent.CompletableFuture<MotionSample> remoteHostSample;
         private void sampleRemoteHost(Minecraft c,int guest){
             var server=c.getSingleplayerServer();var owner=c.player.getUUID();remoteHostSample=new java.util.concurrent.CompletableFuture<>();
@@ -1138,15 +1165,35 @@ final class SingleClientBootstrap {
                             int pixels=split.verifyRemotePlayer(id);
                             if(pixels<128||c.player!=host||c.level!=hostWorld||!host.position().equals(hostPos))throw new IllegalStateException("Remote player GPU / host isolation: "+pixels);
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native remote P1 model verified: entity={}, pixels={}, server position error={}, independent RemotePlayer, P1 unchanged",id,pixels,pos.distanceTo(sample.p1()));
-                            closeSplit();connectionProbe.stop();next(6,30);return;
+                            prepareExtraEntities(c,connectionProbe.live().view().state().entityId());next(26,35);return;
                         }
                         if(System.nanoTime()-remoteLog>2_000_000_000L){remoteLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Remote player smoke: id={}, detached={}, position={}, server={}",id,nativeWorld.entities().remoteMatches(id,uuid),pos,sample.p1());}
+                    }
+                    case 26 -> {
+                        if(!liveReady(c)||nativeWorld==null||split==null){fail(c,connectionStatus);return;}
+                        if(!extraFixture.isDone())return;
+                        var fixture=extraFixture.join();int item=fixture.item().getId(),zombie=fixture.zombie().getId();
+                        var entities=nativeWorld.entities();
+                        if(extraPhase==0&&entities.itemMatches(item,net.minecraft.world.item.Items.DIAMOND,3)&&entities.typeMatches(zombie,net.minecraft.world.entity.EntityType.ZOMBIE)){
+                            int itemPixels=split.verifyEntity(item),zombiePixels=split.verifyEntity(zombie);
+                            if(itemPixels<32||zombiePixels<128)throw new IllegalStateException("Native item/zombie GPU: "+itemPixels+"/"+zombiePixels);
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native dropped item and zombie GPU verified: diamond pixels={}, zombie pixels={}",itemPixels,zombiePixels);
+                            changeExtraEntities(c,fixture,false);extraPhase=1;
+                        }else if(extraPhase==1&&extraChange.isDone()&&extraChange.join()&&entities.itemMatches(item,net.minecraft.world.item.Items.EMERALD,5)){
+                            int pixels=split.verifyEntity(item);if(pixels<32)throw new IllegalStateException("Updated emerald model GPU: "+pixels);
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native item metadata updated from diamond x3 to emerald x5, GPU pixels={}",pixels);
+                            changeExtraEntities(c,fixture,true);extraPhase=2;
+                        }else if(extraPhase==2&&extraChange.isDone()&&extraChange.join()&&entities.position(item)==null&&entities.position(zombie)==null){
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native item and zombie removal verified");
+                            closeSplit();connectionProbe.stop();next(6,30);return;
+                        }
+                        if(System.nanoTime()-extraLog>2_000_000_000L){extraLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Extra entity smoke phase={}, item={}, zombie={}",extraPhase,entities.position(item),entities.position(zombie));}
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, native remote P1 model and identity, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, native remote P1 model and identity, dropped item metadata GPU and zombie GPU/removal, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

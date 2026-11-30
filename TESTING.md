@@ -258,3 +258,6 @@ After celestial gate spawn real server cow, wait for guest packet-backed entity,
 
 ## sc.dev.23.1
 After cow removal, require actual P1 guest packet identity UUID/entity ID, detached RemotePlayer bound to guest world, position error <0.2 blocks vs server sample, >=128 changed GPU pixels with native renderer. Assert P1 client identity/world/position unchanged during draw. No synthetic profile or P1 movement fixture. Equipment/head packet paths included, not separately GPU verified. Prior gates retained.
+
+## sc.dev.23.2
+After remote player gate spawn actual server diamond item (3) and zombie, require guest types and actual stack metadata, GPU >=32 pixels item and >=128 zombie. Change server item to emerald x5, require metadata and native GPU >=32; discard both on server and require guest removal. CI fixture no gravity/AI/pickup. No claim of tested pickup, hostile AI, skeleton/creeper/spider GPU or animation. All prior gates retained.

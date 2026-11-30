@@ -29,6 +29,7 @@ final class LiveSplitRenderer implements AutoCloseable {
     private NativeGuestSky guestSky;
     int verifyAnimal(int id){return guestLightmap==null?0:world.entities().verify(id,guestLightmap);}
     int verifyRemotePlayer(int id){return verifyAnimal(id);}
+    int verifyEntity(int id){return verifyAnimal(id);}
     private NativeGuestSky.Sample daySky,nightSky;
     NativeGuestSky.Sample daySky(){return daySky;}
     NativeGuestSky.Sample nightSky(){return nightSky;}

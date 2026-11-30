@@ -132,3 +132,6 @@ Original vanilla models/textures for cow, pig, sheep and chicken from actual P2 
 
 ## sc.dev.23.1 — Remote player rendering prototype
 P2 receives real remote player profiles, spawns detached vanilla RemotePlayer models and applies actual movement, head rotation, metadata and equipment packets. Uses original skin lookup/defaults through isolated PlayerInfo. No second Minecraft client. Full animation, equipment visual validation, dropped items and other entities remain pending. CI pending.
+
+## sc.dev.23.2 — Dropped items and hostile entities
+Native item rendering from real synchronized stack metadata, and native zombie/skeleton/creeper/spider model support. Position, metadata, equipment and velocity packets feed isolated entities. Full animation, pickup effects, AI visuals, entity collisions and general entity coverage pending. CI pending.

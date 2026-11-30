@@ -57,3 +57,5 @@ sc.dev.22.1 Windows 46294065735 SUCCESS; runtime 46294065717 PASS: day sky facto
 sc.dev.22.2 Windows 46295955961 SUCCESS; runtime 46295955954 PASS: native celestial day changed 2672 bright 2672, night changed 1200 bright 91, stars 0.5 vs day 0, P1 render state restored. sc.dev.23 CI pending.
 
 sc.dev.23 Windows 46404496806 SUCCESS; runtime 46404496643 PASS: native cow GPU 1256 pixels, real packet movement/removal, all previous gates passed. sc.dev.23.1 CI pending.
+
+sc.dev.23.1 Windows 46509353643 SUCCESS; runtime 46509353595 PASS: remote P1 GPU 1165 changed pixels, server position error 0.0, distinct RemotePlayer, P1 unchanged and all previous gates passed. sc.dev.23.2 CI pending.
