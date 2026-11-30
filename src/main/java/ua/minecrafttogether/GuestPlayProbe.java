@@ -196,10 +196,15 @@ final class GuestPlayProbe {
             if(!ok[0])return false;
         }else if(packet instanceof ClientboundAddEntityPacket p){
             if(world!=null&&!world.add(p))return false;
+            if(NativeGuestEntities.supported(p.getType())&&!live.bridge().offer(new NativeTerrainBridge.EntityPacket(p)))return false;
         }else if(packet instanceof ClientboundEntityPositionSyncPacket p){
             if(world!=null&&!world.sync(p))return false;
+            if(!live.bridge().offer(new NativeTerrainBridge.EntityPacket(p)))return false;
+        }else if(packet instanceof ClientboundMoveEntityPacket||packet instanceof ClientboundSetEntityDataPacket||packet instanceof ClientboundRotateHeadPacket){
+            if(!live.bridge().offer(new NativeTerrainBridge.EntityPacket(packet)))return false;
         }else if(packet instanceof ClientboundRemoveEntitiesPacket p){
             if(world!=null)world.remove(p);
+            if(!live.bridge().offer(new NativeTerrainBridge.EntityPacket(p)))return false;
         }else if(packet instanceof ClientboundChunkBatchFinishedPacket){
             guest.send(new ServerboundChunkBatchReceivedPacket(4.0f));
         }else if(packet instanceof ClientboundKeepAlivePacket p){

@@ -295,6 +295,20 @@ final class SingleClientBootstrap {
         private int glassBaseline;
         private boolean glassRequested;
         private int lightPhase,clockBaseline;
+        private java.util.concurrent.CompletableFuture<net.minecraft.world.entity.Mob> animalFixture;
+        private java.util.concurrent.CompletableFuture<Boolean> animalChange;
+        private net.minecraft.world.phys.Vec3 animalStart;
+        private int animalPhase;
+        private void prepareAnimal(Minecraft c,int entity){
+            var server=c.getSingleplayerServer();animalFixture=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();var level=p2.level();
+                var cow=net.minecraft.world.entity.EntityType.COW.create(level,net.minecraft.world.entity.EntitySpawnReason.COMMAND);if(cow==null)throw new IllegalStateException("Native animal fixture");
+                cow.setNoAi(true);cow.setNoGravity(true);var pos=p2.position().add(0,0,3);cow.setPos(pos.x,pos.y,pos.z);if(!level.addFreshEntity(cow))throw new IllegalStateException("Native animal admission");animalFixture.complete(cow);
+            }catch(Exception e){animalFixture.completeExceptionally(e);}});
+        }
+        private void changeAnimal(Minecraft c,net.minecraft.world.entity.Mob animal,boolean remove){
+            animalChange=new java.util.concurrent.CompletableFuture<>();c.getSingleplayerServer().execute(()->{try{if(remove)animal.discard();else animal.setPos(animal.getX()+1,animal.getY(),animal.getZ());animalChange.complete(true);}catch(Exception e){animalChange.completeExceptionally(e);}});
+        }
         private java.util.concurrent.CompletableFuture<Boolean> clockFixture;
         private LiveSplitRenderer.LightingSample dayLighting;
         private void setLightingClock(Minecraft c,long ticks){
@@ -1095,14 +1109,21 @@ final class SingleClientBootstrap {
                             var sun=split.daySky();var moon=split.nightSky();
                             if(sun==null||moon==null||sun.changed()<64||moon.changed()<64||sun.bright()<16||moon.bright()<16||moon.stars()<=sun.stars())throw new IllegalStateException("Native celestial GPU mismatch: day="+sun+", night="+moon);
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native SkyRenderer celestial GPU verified: day={}, night={}; P1 target restored",sun,moon);
-                            closeSplit();connectionProbe.stop();next(6,30);
+                            prepareAnimal(c,connectionProbe.live().view().state().entityId());next(24,30);
                         }
+                    }
+                    case 24 -> {
+                        if(!liveReady(c)||nativeWorld==null||split==null){fail(c,connectionStatus);return;}
+                        if(!animalFixture.isDone())return;var animal=animalFixture.join();int id=animal.getId();var pos=nativeWorld.entities().position(id);
+                        if(animalPhase==0&&pos!=null){int pixels=split.verifyAnimal(id);if(pixels<128)throw new IllegalStateException("Native cow GPU pixels="+pixels);animalStart=pos;changeAnimal(c,animal,false);animalPhase=1;org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native cow entity GPU verified: id={}, pixels={}",id,pixels);}
+                        else if(animalPhase==1&&animalChange.isDone()&&animalChange.join()&&pos!=null&&Math.abs(pos.x-animalStart.x-1)<.02){changeAnimal(c,animal,true);animalPhase=2;}
+                        else if(animalPhase==2&&animalChange.isDone()&&animalChange.join()&&pos==null){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native cow packet movement/removal verified");closeSplit();connectionProbe.stop();next(6,30);}
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

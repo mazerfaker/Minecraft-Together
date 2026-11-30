@@ -126,3 +126,6 @@ Guest clock packet synchronization, vanilla environment attributes and independe
 
 ## sc.dev.22.2 — Native celestial sky
 Independent SkyRenderer draws vanilla sun, moon phases, stars and sky disc using P2's view and server clock environment attributes. No custom celestial sprites. Scoped native target restore; native terrain remains separate. Clouds, synchronized weather and full world renderer remain pending. CI pending.
+
+## sc.dev.23 — Native animal rendering prototype
+Original vanilla models/textures for cow, pig, sheep and chicken from actual P2 server packets. Native feature pass with independent lightmap; no simulation of a second client. Initial position/metadata synchronization; animation interpolation, other entity types, player rendering and dropped items still pending. CI pending.

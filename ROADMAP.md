@@ -96,3 +96,5 @@ See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay 
 - sc.dev.22 both gates passed (114560 GPU pixels). sc.dev.22.1 native lightmap and sky color pending CI; next sky geometry / native entity rendering.
 
 - sc.dev.22.1 both gates passed. sc.dev.22.2 native celestial sky pending CI. Next native entity rendering, then cloud/weather and optimization.
+
+- sc.dev.22.2 both gates passed. sc.dev.23 initial native animals pending CI; next P1 remote player and dropped items, animation, clouds/weather.

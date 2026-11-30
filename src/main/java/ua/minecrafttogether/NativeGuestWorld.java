@@ -31,6 +31,8 @@ final class NativeGuestWorld implements AutoCloseable {
     private final VanillaGuestInventory vanillaInventory;
     VanillaGuestInventory vanillaInventory(){return vanillaInventory;}
     private final FeatureRenderDispatcher features;
+    private final NativeGuestEntities entities;
+    NativeGuestEntities entities(){return entities;}
     private final Set<ChunkPos> loaded=new HashSet<>();
     private int imports,blockUpdates,lightUpdates,centerX=Integer.MIN_VALUE,centerZ=Integer.MIN_VALUE;
     private boolean closed;
@@ -76,6 +78,7 @@ final class NativeGuestWorld implements AutoCloseable {
             level=new ClientLevel(listener,new ClientLevel.ClientLevelData(Difficulty.NORMAL,seed.login().hardcore(),spawn.isFlat()),spawn.dimension(),spawn.dimensionType(),4,4,created,spawn.isDebug(),spawn.seed(),spawn.seaLevel());
             renderer=created;
             vanillaInventory=new VanillaGuestInventory(c,level,listener);
+            entities=new NativeGuestEntities(c,level,buffers,features);
         }catch(RuntimeException|Error ex){if(created!=null)created.close();features.close();throw ex;}
         if(level==c.level||level.getChunkSource()==c.level.getChunkSource()){close();throw new IllegalStateException("Aliased native world");}
     }
@@ -127,6 +130,7 @@ final class NativeGuestWorld implements AutoCloseable {
                     blockUpdates++;
                 }
             }else if(event instanceof NativeTerrainBridge.Light l){light(l);}
+            else if(event instanceof NativeTerrainBridge.EntityPacket e){entities.accept(e.packet(),view.state().entityId());}
             else if(event instanceof NativeTerrainBridge.Time t){
                 // The guest wire registry and detached world registry may use distinct holder instances.
                 var lookup=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_CLOCK);
@@ -238,6 +242,6 @@ final class NativeGuestWorld implements AutoCloseable {
             for(var p:loaded)level.getChunkSource().drop(p);
             loaded.clear();
             net.minecraftforge.event.ForgeEventFactory.onLevelUnload(level);
-        }finally{try{vanillaInventory.close();}finally{try{renderer.close();}finally{features.close();}}}
+        }finally{try{entities.close();}finally{try{vanillaInventory.close();}finally{try{renderer.close();}finally{features.close();}}}}
     }
 }

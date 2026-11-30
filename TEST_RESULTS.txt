@@ -53,3 +53,5 @@ sc.dev.21.3.1 Windows 46287248277 SUCCESS; runtime 46287248210 PASS: water ascen
 sc.dev.22 Windows 46288767678 SUCCESS; runtime 46288767662 PASS: 114560 changed pixels after blended translucent pass, all previous gates passed. sc.dev.22.1 CI pending.
 
 sc.dev.22.1 Windows 46294065735 SUCCESS; runtime 46294065717 PASS: day sky factor 1.0, night 0.24, high-sky texel 16777215 -> 4671361, max block light retained, all prior gates passed. sc.dev.22.2 CI pending.
+
+sc.dev.22.2 Windows 46295955961 SUCCESS; runtime 46295955954 PASS: native celestial day changed 2672 bright 2672, night changed 1200 bright 91, stars 0.5 vs day 0, P1 render state restored. sc.dev.23 CI pending.

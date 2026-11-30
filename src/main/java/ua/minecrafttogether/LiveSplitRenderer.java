@@ -27,6 +27,7 @@ final class LiveSplitRenderer implements AutoCloseable {
     private TextureTarget guestTarget,composite;
     private net.minecraft.client.renderer.Lightmap guestLightmap;
     private NativeGuestSky guestSky;
+    int verifyAnimal(int id){return guestLightmap==null?0:world.entities().verify(id,guestLightmap);}
     private NativeGuestSky.Sample daySky,nightSky;
     NativeGuestSky.Sample daySky(){return daySky;}
     NativeGuestSky.Sample nightSky(){return nightSky;}
@@ -161,6 +162,7 @@ final class LiveSplitRenderer implements AutoCloseable {
                 pass.drawIndexed(0,0,m.indices(),1);
             }
         }
+        world.entities().draw(guestTarget,eye,new Matrix4f().lookAt(0,0,0,dx,dy,dz,0,1,0),guestLightmap,-1);
         var transparent=new ArrayList<SectionMesh>();for(var m:meshes)if(m.translucent())transparent.add(m);
         if(transparent.isEmpty())return;
         transparent.sort(Comparator.comparingDouble((SectionMesh m)->{double x=m.section().x()*16.0+8-camera.x(),y=m.section().y()*16.0+8-camera.y(),z=m.section().z()*16.0+8-camera.z();return x*x+y*y+z*z;}).reversed());

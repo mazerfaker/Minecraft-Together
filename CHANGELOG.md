@@ -184,3 +184,6 @@
 
 ## v0.3.0-sc.dev.22.2 — Native SkyRenderer
 - Render native sky disc, sun, moon phases, stars and sunrise/sunset into P2 target before terrain, using independent guest clock attributes, native textures and vanilla SkyRenderer. Scoped target/projection/model-view/fog restoration; reset guest depth before terrain. CI native celestial GPU readback at real day/night clock angles. Clouds, weather packets, end flash and complete LevelRenderer not yet integrated. CI pending.
+
+## v0.3.0-sc.dev.23 — Native animal entity rendering
+- Bridge real spawn/position/movement/metadata/removal packets to isolated detached animal models. Native EntityRenderDispatcher and FeatureRenderDispatcher draw cows, pigs, sheep and chickens between opaque and translucent terrain using P2 camera, native textures and lightmap. Add server cow spawn/move/remove plus isolated GPU model readback. Exact version reflection; no client entity ticking, full animation, player/item/other entity rendering or collisions yet. CI pending.

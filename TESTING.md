@@ -252,3 +252,6 @@ After stained glass gate, use real server clock to switch day 6000 and night 180
 
 ## sc.dev.22.2
 Retain actual server clock day/night lightmap test. Render actual native SkyRenderer into separate 128x128 CI target looking toward the actual sun/moon direction; compare sky disc alone to disc plus celestial objects; require >=64 changed and >=16 bright pixels for each time, night star brightness greater than day. Assert P1 target, projection, model-view and fog restored. This does not separately isolate star pixels. Prior gates retained. CI pending.
+
+## sc.dev.23
+After celestial gate spawn real server cow, wait for guest packet-backed entity, require >=128 changed pixels in isolated native model GPU target; move server cow +1 X, require replicated position; discard and require guest removal. Live native animal pass also runs before transparency. P1 render scope restored. Only cow is GPU-gated; other supported species, animation and player/item rendering pending.
