@@ -187,3 +187,6 @@
 
 ## v0.3.0-sc.dev.23 — Native animal entity rendering
 - Bridge real spawn/position/movement/metadata/removal packets to isolated detached animal models. Native EntityRenderDispatcher and FeatureRenderDispatcher draw cows, pigs, sheep and chickens between opaque and translucent terrain using P2 camera, native textures and lightmap. Add server cow spawn/move/remove plus isolated GPU model readback. Exact version reflection; no client entity ticking, full animation, player/item/other entity rendering or collisions yet. CI pending.
+
+## v0.3.0-sc.dev.23.1 — Remote player model
+- Bridge actual guest player-info, spawn, movement, metadata, head rotation and equipment packets. Create a detached vanilla RemotePlayer with guest-owned PlayerInfo (native skin fallback), never alias P1 client entity. Verify P1 identity, actual server position and GPU model pixels without changing P1. Native equipment packet handling included but not separately tested. Animation, nameplates, other mobs/items and full skin customization verification pending. CI pending.

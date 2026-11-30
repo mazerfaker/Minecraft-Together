@@ -255,3 +255,6 @@ Retain actual server clock day/night lightmap test. Render actual native SkyRend
 
 ## sc.dev.23
 After celestial gate spawn real server cow, wait for guest packet-backed entity, require >=128 changed pixels in isolated native model GPU target; move server cow +1 X, require replicated position; discard and require guest removal. Live native animal pass also runs before transparency. P1 render scope restored. Only cow is GPU-gated; other supported species, animation and player/item rendering pending.
+
+## sc.dev.23.1
+After cow removal, require actual P1 guest packet identity UUID/entity ID, detached RemotePlayer bound to guest world, position error <0.2 blocks vs server sample, >=128 changed GPU pixels with native renderer. Assert P1 client identity/world/position unchanged during draw. No synthetic profile or P1 movement fixture. Equipment/head packet paths included, not separately GPU verified. Prior gates retained.

@@ -129,3 +129,6 @@ Independent SkyRenderer draws vanilla sun, moon phases, stars and sky disc using
 
 ## sc.dev.23 — Native animal rendering prototype
 Original vanilla models/textures for cow, pig, sheep and chicken from actual P2 server packets. Native feature pass with independent lightmap; no simulation of a second client. Initial position/metadata synchronization; animation interpolation, other entity types, player rendering and dropped items still pending. CI pending.
+
+## sc.dev.23.1 — Remote player rendering prototype
+P2 receives real remote player profiles, spawns detached vanilla RemotePlayer models and applies actual movement, head rotation, metadata and equipment packets. Uses original skin lookup/defaults through isolated PlayerInfo. No second Minecraft client. Full animation, equipment visual validation, dropped items and other entities remain pending. CI pending.

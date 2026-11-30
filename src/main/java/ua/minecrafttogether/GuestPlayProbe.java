@@ -194,6 +194,8 @@ final class GuestPlayProbe {
             var ok=new boolean[]{true};
             p.runUpdates((pos,block)->{if(world!=null)world.block(pos,block);if(!live.bridge().offer(new NativeTerrainBridge.Block(pos,block)))ok[0]=false;});
             if(!ok[0])return false;
+        }else if(packet instanceof ClientboundPlayerInfoUpdatePacket||packet instanceof ClientboundPlayerInfoRemovePacket||packet instanceof ClientboundSetEquipmentPacket){
+            if(!live.bridge().offer(new NativeTerrainBridge.EntityPacket(packet)))return false;
         }else if(packet instanceof ClientboundAddEntityPacket p){
             if(world!=null&&!world.add(p))return false;
             if(NativeGuestEntities.supported(p.getType())&&!live.bridge().offer(new NativeTerrainBridge.EntityPacket(p)))return false;

@@ -299,6 +299,15 @@ final class SingleClientBootstrap {
         private java.util.concurrent.CompletableFuture<Boolean> animalChange;
         private net.minecraft.world.phys.Vec3 animalStart;
         private int animalPhase;
+        private long remoteLog;
+        private java.util.concurrent.CompletableFuture<MotionSample> remoteHostSample;
+        private void sampleRemoteHost(Minecraft c,int guest){
+            var server=c.getSingleplayerServer();var owner=c.player.getUUID();remoteHostSample=new java.util.concurrent.CompletableFuture<>();
+            server.execute(()->{try{var p1=server.getPlayerList().getPlayer(owner);var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==guest).findFirst().orElseThrow();
+                if(p1==null||p1==p2)throw new IllegalStateException("Remote player fixture");
+                remoteHostSample.complete(new MotionSample(p1.position(),p1.getYRot(),p2.position(),p2.getYRot(),p2.isSprinting(),p2.isShiftKeyDown(),p2.isInWater(),p2.onClimbable(),p2.getEyeHeight(),p2.getHealth(),p1.getHealth(),p2.onGround()));
+            }catch(Exception e){remoteHostSample.completeExceptionally(e);}});
+        }
         private void prepareAnimal(Minecraft c,int entity){
             var server=c.getSingleplayerServer();animalFixture=new java.util.concurrent.CompletableFuture<>();
             server.execute(()->{try{var p2=server.getPlayerList().getPlayers().stream().filter(v->v.getId()==entity).findFirst().orElseThrow();var level=p2.level();
@@ -1117,13 +1126,27 @@ final class SingleClientBootstrap {
                         if(!animalFixture.isDone())return;var animal=animalFixture.join();int id=animal.getId();var pos=nativeWorld.entities().position(id);
                         if(animalPhase==0&&pos!=null){int pixels=split.verifyAnimal(id);if(pixels<128)throw new IllegalStateException("Native cow GPU pixels="+pixels);animalStart=pos;changeAnimal(c,animal,false);animalPhase=1;org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native cow entity GPU verified: id={}, pixels={}",id,pixels);}
                         else if(animalPhase==1&&animalChange.isDone()&&animalChange.join()&&pos!=null&&Math.abs(pos.x-animalStart.x-1)<.02){changeAnimal(c,animal,true);animalPhase=2;}
-                        else if(animalPhase==2&&animalChange.isDone()&&animalChange.join()&&pos==null){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native cow packet movement/removal verified");closeSplit();connectionProbe.stop();next(6,30);}
+                        else if(animalPhase==2&&animalChange.isDone()&&animalChange.join()&&pos==null){org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native cow packet movement/removal verified");sampleRemoteHost(c,connectionProbe.live().view().state().entityId());next(25,30);}
+                    }
+                    case 25 -> {
+                        if(!liveReady(c)||nativeWorld==null||split==null){fail(c,connectionStatus);return;}
+                        if(!remoteHostSample.isDone())return;
+                        var sample=remoteHostSample.join();int id=c.player.getId();var uuid=c.player.getUUID();
+                        var pos=nativeWorld.entities().position(id);
+                        if(nativeWorld.entities().remoteMatches(id,uuid)&&pos!=null&&pos.distanceToSqr(sample.p1())<.04){
+                            var host=c.player;var hostWorld=c.level;var hostPos=host.position();
+                            int pixels=split.verifyRemotePlayer(id);
+                            if(pixels<128||c.player!=host||c.level!=hostWorld||!host.position().equals(hostPos))throw new IllegalStateException("Remote player GPU / host isolation: "+pixels);
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native remote P1 model verified: entity={}, pixels={}, server position error={}, independent RemotePlayer, P1 unchanged",id,pixels,pos.distanceTo(sample.p1()));
+                            closeSplit();connectionProbe.stop();next(6,30);return;
+                        }
+                        if(System.nanoTime()-remoteLog>2_000_000_000L){remoteLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Remote player smoke: id={}, detached={}, position={}, server={}",id,nativeWorld.entities().remoteMatches(id,uuid),pos,sample.p1());}
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, native remote P1 model and identity, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

@@ -19,34 +19,60 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** First native entity pass: real packet-backed passive animals, isolated from P1 and not ticked as a second client. */
+/** Real packet-backed animals and remote player models; isolated from P1, no second client tick. */
 final class NativeGuestEntities implements AutoCloseable {
     private final Minecraft client;
     private final ClientLevel level;
     private final RenderBuffers buffers;
     private final FeatureRenderDispatcher features;
     private final Map<Integer,Entity> entities=new LinkedHashMap<>();
+    private final Map<UUID,net.minecraft.client.multiplayer.PlayerInfo> profiles=new HashMap<>();
+    private final Map<UUID,net.minecraft.world.level.GameType> modes=new HashMap<>();
+    private final Map<UUID,ClientboundAddEntityPacket> pendingPlayers=new HashMap<>();
+    private final class GuestRemotePlayer extends net.minecraft.client.player.RemotePlayer {
+        private final net.minecraft.client.multiplayer.PlayerInfo info;
+        GuestRemotePlayer(net.minecraft.client.multiplayer.PlayerInfo info){super(NativeGuestEntities.this.level,info.getProfile());this.info=info;}
+        @Override protected net.minecraft.client.multiplayer.PlayerInfo getPlayerInfo(){return info;}
+        @Override public net.minecraft.world.level.GameType gameMode(){return modes.getOrDefault(getUUID(),net.minecraft.world.level.GameType.SURVIVAL);}
+    }
+    boolean remoteMatches(int id,UUID uuid){var e=entities.get(id);return e instanceof GuestRemotePlayer&&e.level()==level&&e.getUUID().equals(uuid)&&e!=client.player;}
+    private void addPlayer(ClientboundAddEntityPacket p){
+        var info=profiles.get(p.getUUID());if(info==null){if(pendingPlayers.size()<64)pendingPlayers.put(p.getUUID(),p);return;}
+        if(entities.size()>=256&&!entities.containsKey(p.getId()))return;
+        var e=new GuestRemotePlayer(info);e.recreateFromPacket(p);pose(e,e.position(),e.getYRot(),e.getXRot());entities.put(p.getId(),e);
+    }
     private final ProjectionMatrixBuffer projection=new ProjectionMatrixBuffer("MCT P2 entities");
     private final FogRenderer fog=new FogRenderer();
-    private final java.lang.reflect.Field moveId,lightmapField,uiLightField;
+    private final java.lang.reflect.Field moveId,headId,lightmapField,uiLightField;
     NativeGuestEntities(Minecraft c,ClientLevel level,RenderBuffers buffers,FeatureRenderDispatcher features){
         this.client=c;this.level=level;this.buffers=buffers;this.features=features;
         try{
             moveId=ClientboundMoveEntityPacket.class.getDeclaredField("entityId");moveId.setAccessible(true);
+            headId=ClientboundRotateHeadPacket.class.getDeclaredField("entityId");headId.setAccessible(true);
             lightmapField=GameRenderer.class.getDeclaredField("lightmap");lightmapField.setAccessible(true);
             uiLightField=GameRenderer.class.getDeclaredField("useUiLightmap");uiLightField.setAccessible(true);
         }catch(ReflectiveOperationException e){throw new IllegalStateException("P2 native entity adapter",e);}
     }
-    static boolean supported(EntityType<?> t){return t==EntityType.COW||t==EntityType.PIG||t==EntityType.SHEEP||t==EntityType.CHICKEN;}
+    static boolean supported(EntityType<?> t){return t==EntityType.PLAYER||t==EntityType.COW||t==EntityType.PIG||t==EntityType.SHEEP||t==EntityType.CHICKEN;}
     Vec3 position(int id){var entity=entities.get(id);return entity==null?null:entity.position();}
     private void pose(Entity e,Vec3 pos,float yaw,float pitch){
         e.snapTo(pos,yaw,pitch);e.setYHeadRot(yaw);e.setYBodyRot(yaw);
     }
     void accept(Packet<?> packet,int guestId){
         try{
-            if(packet instanceof ClientboundAddEntityPacket p){
+            if(packet instanceof ClientboundPlayerInfoUpdatePacket p){
+                for(var entry:p.entries()){
+                    var uuid=entry.profileId();
+                    if(p.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)&&entry.profile()!=null&&profiles.size()<128)profiles.putIfAbsent(uuid,new net.minecraft.client.multiplayer.PlayerInfo(entry.profile(),false));
+                    if(p.actions().contains(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_GAME_MODE)&&entry.gameMode()!=null&&profiles.containsKey(uuid))modes.put(uuid,entry.gameMode());
+                    var pending=pendingPlayers.remove(uuid);if(pending!=null&&pending.getId()!=guestId)addPlayer(pending);
+                }
+            }else if(packet instanceof ClientboundPlayerInfoRemovePacket p){
+                for(var uuid:p.profileIds()){profiles.remove(uuid);modes.remove(uuid);pendingPlayers.remove(uuid);}
+            }else if(packet instanceof ClientboundAddEntityPacket p){
                 if(p.getId()==guestId||!supported(p.getType()))return;
                 if(entities.size()>=256&&!entities.containsKey(p.getId()))return;
+                if(p.getType()==EntityType.PLAYER){addPlayer(p);return;}
                 var e=p.getType().create(level,EntitySpawnReason.LOAD);
                 if(e!=null){e.recreateFromPacket(p);pose(e,e.position(),e.getYRot(),e.getXRot());entities.put(p.getId(),e);}
             }else if(packet instanceof ClientboundEntityPositionSyncPacket p){
@@ -55,9 +81,13 @@ final class NativeGuestEntities implements AutoCloseable {
                 var e=entities.get(moveId.getInt(p));if(e==null)return;
                 var pos=e.position();if(p.hasPosition()){pos=e.getPositionCodec().decode(p.getXa(),p.getYa(),p.getZa());e.getPositionCodec().setBase(pos);}
                 pose(e,pos,p.hasRotation()?p.getYRot():e.getYRot(),p.hasRotation()?p.getXRot():e.getXRot());e.setOnGround(p.isOnGround());
+            }else if(packet instanceof ClientboundRotateHeadPacket p){
+                var e=entities.get(headId.getInt(p));if(e!=null)e.setYHeadRot(p.getYHeadRot());
+            }else if(packet instanceof ClientboundSetEquipmentPacket p){
+                var e=entities.get(p.getEntity());if(e instanceof LivingEntity living)for(var item:p.getSlots())living.setItemSlot(item.getFirst(),item.getSecond().copy());
             }else if(packet instanceof ClientboundSetEntityDataPacket p){
                 var e=entities.get(p.id());if(e!=null)e.getEntityData().assignValues(p.packedItems());
-            }else if(packet instanceof ClientboundRemoveEntitiesPacket p){for(int id:p.getEntityIds())entities.remove(id);}
+            }else if(packet instanceof ClientboundRemoveEntitiesPacket p){for(int id:p.getEntityIds()){entities.remove(id);pendingPlayers.values().removeIf(v->v.getId()==id);}}
         }catch(ReflectiveOperationException e){throw new IllegalStateException("P2 entity packet adapter",e);}
     }
     int draw(RenderTarget target,Vec3 eye,Matrix4f view,Lightmap lightmap,int only){
@@ -111,5 +141,5 @@ final class NativeGuestEntities implements AutoCloseable {
             return changed;
         }finally{target.destroyBuffers();}
     }
-    @Override public void close(){entities.clear();try{projection.close();}finally{fog.close();}}
+    @Override public void close(){entities.clear();profiles.clear();modes.clear();pendingPlayers.clear();try{projection.close();}finally{fog.close();}}
 }
