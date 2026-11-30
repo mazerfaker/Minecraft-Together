@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.0-sc.dev.24.3 — Weather smoke dispatch hotfix
+- Move stage 27 from the nested chest-menu switch to the top-level runtime stage switch, retaining all GPU and server weather assertions. Restore the chest case indentation.
+- Add weather phase/packet diagnostics to identify transition failures. dev.24.2 Windows build passed; runtime reached weather transition but failed unknown stage. New CI pending.
+
 ## v0.3.0-sc.dev.24.2 — Weather API hotfix
 - Fix two compile errors in dev.24.1: weather parameters are owned by MinecraftServer in 26.1.2, and ClientLevelData no longer has a raining setter. Keep the packet flag local to the guest adapter; native precipitation uses the authoritative intensity values.
 - Compare actual before/after GPU pixels rather than assuming framebuffer channel order. Retain all weather regression gates. CI pending.

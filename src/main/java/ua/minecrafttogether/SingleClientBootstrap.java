@@ -296,6 +296,7 @@ final class SingleClientBootstrap {
         private boolean glassRequested;
         private int lightPhase,clockBaseline;
         private int weatherPhase,weatherBaseline;
+        private long weatherLog;
         private java.util.concurrent.CompletableFuture<Boolean> weatherFixture;
         private void setWeather(Minecraft c,boolean rain,boolean thunder){
             var server=c.getSingleplayerServer();weatherBaseline=nativeWorld.weatherRevision();weatherFixture=new java.util.concurrent.CompletableFuture<>();
@@ -917,35 +918,7 @@ final class SingleClientBootstrap {
                                 chestAction=null;chestPhase++;
                             }
                             switch(chestPhase){
-                                case 27 -> {
-                        if(!liveReady(c)||nativeWorld==null||split==null){fail(c,"Weather guest lost");return;}
-                        if(!weatherFixture.isDone()||!weatherFixture.join())return;
-                        var level=nativeWorld.weatherLevel();var host=c.level;
-                        if(host==null||!host.dimension().equals(level.dimension())){fail(c,"Weather dimension mismatch");return;}
-                        float rain=level.getRainLevel(1),thunder=level.getThunderLevel(1);
-                        if(Math.abs(rain-host.getRainLevel(1))>.06f||Math.abs(thunder-host.getThunderLevel(1))>.06f)return;
-                        var frame=connectionProbe.live().view().frame();
-                        var eye=new net.minecraft.world.phys.Vec3(frame.x(),frame.y(),frame.z());
-                        if(weatherPhase==0&&rain<.01f&&thunder<.01f){
-                            int cloud=split.verifyWeather(c,eye,true),dry=split.verifyWeather(c,eye,false);
-                            if(cloud<16||dry!=0){fail(c,"Weather cloud/clear GPU sample: "+cloud+"/"+dry);return;}
-                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native cloud GPU pixels={}, clear precipitation pixels={}",cloud,dry);
-                            setWeather(c,true,false);weatherPhase=1;
-                        }else if(weatherPhase==1&&nativeWorld.weatherRevision()>weatherBaseline&&rain>.95f&&thunder<.05f){
-                            int pixels=split.verifyWeather(c,eye,false);
-                            if(pixels<16){fail(c,"No native precipitation GPU pixels: "+pixels);return;}
-                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native precipitation GPU pixels={}, P1/P2 rain synchronized",pixels);
-                            setWeather(c,true,true);weatherPhase=2;
-                        }else if(weatherPhase==2&&nativeWorld.weatherRevision()>weatherBaseline&&rain>.95f&&thunder>.95f){
-                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P1/P2 thunder synchronized");
-                            setWeather(c,false,false);weatherPhase=3;
-                        }else if(weatherPhase==3&&nativeWorld.weatherRevision()>weatherBaseline&&rain<.01f&&thunder<.01f){
-                            int dry=split.verifyWeather(c,eye,false);if(dry!=0){fail(c,"Precipitation persists after clear");return;}
-                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Weather clear/rain/thunder/clear GPU and synchronization verified");
-                            closeSplit();connectionProbe.stop();next(6,30);return;
-                        }
-                    }
-                    case 6 -> {if(snap.item(1).isEmpty()&&snap.item(2).isEmpty()&&snap.carried().isEmpty())chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_HALF,snap.id,0));}
+                                case 6 -> {if(snap.item(1).isEmpty()&&snap.item(2).isEmpty()&&snap.carried().isEmpty())chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_HALF,snap.id,0));}
                                 case 7 -> {if(snap.item(0).is(gold)&&snap.item(0).getCount()==2&&snap.carried().is(gold)&&snap.carried().getCount()==2&&nativeWorld.vanillaInventory().chestCarriedMatches(gold,2)){chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_HALF,snap.id,1));}}
                                 case 8 -> {if(snap.item(1).is(gold)&&snap.item(1).getCount()==1&&snap.carried().is(gold)&&snap.carried().getCount()==1)chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_PICKUP,snap.id,2));}
                                 case 9 -> {if(snap.item(2).is(gold)&&snap.item(2).getCount()==1&&snap.carried().isEmpty())chestAction=session.offerTrackedAction(GuestActions.Request.menu(GuestActions.Kind.MENU_QUICK,snap.id,2));}
@@ -1242,6 +1215,35 @@ final class SingleClientBootstrap {
                             setWeather(c,false,false);next(27,75);return;
                         }
                         if(System.nanoTime()-extraLog>2_000_000_000L){extraLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Extra entity smoke phase={}, item={}, zombie={}",extraPhase,entities.position(item),entities.position(zombie));}
+                    }
+                    case 27 -> {
+                        if(!liveReady(c)||nativeWorld==null||split==null){fail(c,"Weather guest lost");return;}
+                        if(!weatherFixture.isDone()||!weatherFixture.join())return;
+                        var level=nativeWorld.weatherLevel();var host=c.level;
+                        if(host==null||!host.dimension().equals(level.dimension())){fail(c,"Weather dimension mismatch");return;}
+                        float rain=level.getRainLevel(1),thunder=level.getThunderLevel(1);
+                        if(System.nanoTime()-weatherLog>2_000_000_000L){weatherLog=System.nanoTime();org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Weather phase={}, P1 rain/thunder={}/{}, P2 rain/thunder={}/{}, packet revision={}",weatherPhase,host.getRainLevel(1),host.getThunderLevel(1),rain,thunder,nativeWorld.weatherRevision());}
+                        if(Math.abs(rain-host.getRainLevel(1))>.06f||Math.abs(thunder-host.getThunderLevel(1))>.06f)return;
+                        var frame=connectionProbe.live().view().frame();
+                        var eye=new net.minecraft.world.phys.Vec3(frame.x(),frame.y(),frame.z());
+                        if(weatherPhase==0&&rain<.01f&&thunder<.01f){
+                            int cloud=split.verifyWeather(c,eye,true),dry=split.verifyWeather(c,eye,false);
+                            if(cloud<16||dry!=0){fail(c,"Weather cloud/clear GPU sample: "+cloud+"/"+dry);return;}
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native cloud GPU pixels={}, clear precipitation pixels={}",cloud,dry);
+                            setWeather(c,true,false);weatherPhase=1;
+                        }else if(weatherPhase==1&&nativeWorld.weatherRevision()>weatherBaseline&&rain>.95f&&thunder<.05f){
+                            int pixels=split.verifyWeather(c,eye,false);
+                            if(pixels<16){fail(c,"No native precipitation GPU pixels: "+pixels);return;}
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native precipitation GPU pixels={}, P1/P2 rain synchronized",pixels);
+                            setWeather(c,true,true);weatherPhase=2;
+                        }else if(weatherPhase==2&&nativeWorld.weatherRevision()>weatherBaseline&&rain>.95f&&thunder>.95f){
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] P1/P2 thunder synchronized");
+                            setWeather(c,false,false);weatherPhase=3;
+                        }else if(weatherPhase==3&&nativeWorld.weatherRevision()>weatherBaseline&&rain<.01f&&thunder<.01f){
+                            int dry=split.verifyWeather(c,eye,false);if(dry!=0){fail(c,"Precipitation persists after clear");return;}
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Weather clear/rain/thunder/clear GPU and synchronization verified");
+                            closeSplit();connectionProbe.stop();next(6,30);return;
+                        }
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
