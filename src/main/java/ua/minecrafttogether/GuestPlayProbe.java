@@ -136,6 +136,19 @@ final class GuestPlayProbe {
         }else if(packet instanceof ClientboundPlayerPositionPacket p){
             if(!state.position(p))return false;
             guest.send(new ServerboundAcceptTeleportationPacket(p.id()));
+        }else if(packet instanceof ClientboundChunksBiomesPacket p){
+            if(p.chunkBiomeData().size()>128)return false;
+            for(var biome:p.chunkBiomeData()){
+                var buf=biome.getReadBuffer();
+                try{byte[] data=new byte[buf.readableBytes()];buf.readBytes(data);
+                    if(!live.bridge().offer(new NativeTerrainBridge.Biomes(biome.pos().x(),biome.pos().z(),data)))return false;
+                }finally{buf.release();}
+            }
+        }else if(packet instanceof ClientboundSoundPacket p){
+            if(p.getSource()==net.minecraft.sounds.SoundSource.WEATHER){
+                if(!Double.isFinite(p.getX())||!Double.isFinite(p.getY())||!Double.isFinite(p.getZ())||!Float.isFinite(p.getVolume())||!Float.isFinite(p.getPitch()))return false;
+                return live.bridge().offer(new NativeTerrainBridge.WeatherSound(p));
+            }
         }else if(packet instanceof ClientboundGameEventPacket p){
             var e=p.getEvent();
             if(e==ClientboundGameEventPacket.START_RAINING)return live.bridge().offer(new NativeTerrainBridge.Weather(false,0,true));

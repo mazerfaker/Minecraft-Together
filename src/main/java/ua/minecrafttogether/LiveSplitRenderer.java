@@ -28,6 +28,8 @@ final class LiveSplitRenderer implements AutoCloseable {
     private net.minecraft.client.renderer.Lightmap guestLightmap;
     private NativeGuestSky guestSky;
     private NativeGuestWeather guestWeather;
+    int snowColumns(){return guestWeather==null?0:guestWeather.snowColumns();}
+    int rainColumns(){return guestWeather==null?0:guestWeather.rainColumns();}
     int verifyWeather(Minecraft c,net.minecraft.world.phys.Vec3 eye,boolean cloud){return guestWeather==null||guestLightmap==null?0:guestWeather.verify(c,world.weatherLevel(),eye,guestLightmap,cloud);}
     int verifyAnimal(int id){return guestLightmap==null?0:world.entities().verify(id,guestLightmap);}
     int verifyRemotePlayer(int id){return verifyAnimal(id);}

@@ -38,8 +38,10 @@ final class NativeGuestWorld implements AutoCloseable {
     private boolean closed;
     private int gpuPixels;
     int gpuPixels(){return gpuPixels;}
-    int revision(){return imports+blockUpdates+lightUpdates+unloads;}
-    private int unloads,clockRevision,weatherRevision;
+    int revision(){return imports+blockUpdates+lightUpdates+unloads+biomeRevision;}
+    private int unloads,clockRevision,weatherRevision,biomeRevision,weatherAudioRevision;
+    int biomeRevision(){return biomeRevision;}
+    int weatherAudioRevision(){return weatherAudioRevision;}
     int weatherRevision(){return weatherRevision;}
     private boolean serverRaining;
     boolean serverRaining(){return serverRaining;}
@@ -141,6 +143,29 @@ final class NativeGuestWorld implements AutoCloseable {
                 }
             }else if(event instanceof NativeTerrainBridge.Light l){light(l);}
             else if(event instanceof NativeTerrainBridge.EntityPacket e){entities.accept(e.packet(),view.state().entityId());}
+            else if(event instanceof NativeTerrainBridge.Biomes b){
+                var p=new ChunkPos(b.x(),b.z());
+                if(loaded(p)){
+                    var buf=new FriendlyByteBuf(Unpooled.wrappedBuffer(b.data()));
+                    try{cache.replaceBiomes(b.x(),b.z(),buf);if(buf.isReadable())throw new IllegalStateException("Guest biome packet trailing bytes");biomeRevision++;}
+                    finally{buf.release();}
+                    level.environmentAttributes().invalidateTickCache();
+                }
+            }
+            else if(event instanceof NativeTerrainBridge.WeatherSound sound){
+                var p=sound.packet();var source=new net.minecraft.world.phys.Vec3(p.getX(),p.getY(),p.getZ());
+                // Single shared audio output: do not replay weather audible to P1.
+                if(client.player!=null&&client.level!=null&&client.level.dimension().equals(level.dimension())){
+                    float range=p.getSound().value().getRange(p.getVolume());
+                    double guestDistance=view.state().pose().position().distanceTo(source);
+                    if(client.player.position().distanceTo(source)>range&&guestDistance<range&&p.getVolume()>0&&range>0){
+                        float volume=(float)(Math.min(1,p.getVolume())*(1-guestDistance/range));
+                        var soundInstance=new net.minecraft.client.resources.sounds.SimpleSoundInstance(p.getSound().value().location(),p.getSource(),volume,p.getPitch(),net.minecraft.util.RandomSource.create(p.getSeed()),false,0,net.minecraft.client.resources.sounds.SoundInstance.Attenuation.NONE,0,0,0,true);
+                        var result=client.getSoundManager().play(soundInstance);
+                        if(result==net.minecraft.client.sounds.SoundEngine.PlayResult.STARTED)weatherAudioRevision++;
+                    }
+                }
+            }
             else if(event instanceof NativeTerrainBridge.Weather w){
                 if(w.thunder())level.setThunderLevel(w.level());else level.setRainLevel(w.level());
                 if(w.raining()!=null)serverRaining=w.raining();

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0-sc.dev.24.6 — Snow & Weather Audio candidate
+- Import native biome update packets into loaded guest chunks, invalidating environment cache and mesh revision.
+- Test actual server-generated snowy biome packet, native snow column extraction and GPU pixels. The private disposable smoke world is the only world modified by this fixture.
+- Route guest-only server weather sounds through the existing shared vanilla sound engine; skip sounds within host range to avoid duplication. Add headless playback-start gate for a targeted thunder packet. Ambient rain remains primarily P1's vanilla audio; independent listeners and audible hardware QA remain out of scope for this candidate.
+- dev.24.5 Windows and runtime gates passed, lightning GPU pixels 4282. New CI pending.
+
 ## v0.3.0-sc.dev.24.5 — Lightning accessibility API hotfix
 - Correct the Mojang Options accessor to hideLightningFlash() in both production sky rendering and the lightning runtime gate. Retain the model/flash/cleanup tests and respect the user's accessibility preference. CI pending.
 

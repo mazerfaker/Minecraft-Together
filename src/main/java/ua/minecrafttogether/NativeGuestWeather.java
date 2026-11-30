@@ -75,6 +75,8 @@ final class NativeGuestWeather implements AutoCloseable {
         }
         if(c.getMainRenderTarget()!=host||!oldModel.equals(stack)||RenderSystem.getProjectionMatrixBuffer()!=oldProjection||RenderSystem.getShaderFog()!=oldFog)throw new IllegalStateException("P1 weather state not restored");
     }
+    int rainColumns(){return state.rainColumns.size();}
+    int snowColumns(){return state.snowColumns.size();}
     // CI-only isolated GPU readback. No option changes and no live framebuffer readbacks.
     int verify(Minecraft c,ClientLevel level,Vec3 eye,Lightmap lightmap,boolean cloud){
         if(cloud){

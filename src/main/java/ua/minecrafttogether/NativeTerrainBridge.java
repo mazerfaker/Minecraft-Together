@@ -7,11 +7,16 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Bounded ordered handoff from the guest packet worker to the owning client thread. */
 final class NativeTerrainBridge {
-    sealed interface Event permits Chunk,Forget,Block,Light,Time,Weather,EntityPacket {}
+    sealed interface Event permits Chunk,Forget,Block,Light,Time,Weather,Biomes,WeatherSound,EntityPacket {}
     record Weather(boolean thunder,float level,Boolean raining) implements Event {
         Weather(boolean thunder,float level){this(thunder,level,null);}
         Weather{if(!Float.isFinite(level)||level<0||level>1)throw new IllegalArgumentException("Invalid weather level");}
     }
+    record Biomes(int x,int z,byte[] data) implements Event {
+        Biomes{if(data.length>2_097_152)throw new IllegalArgumentException("Biome packet size");data=data.clone();}
+        @Override public byte[] data(){return data.clone();}
+    }
+    record WeatherSound(net.minecraft.network.protocol.game.ClientboundSoundPacket packet) implements Event {}
     record EntityPacket(net.minecraft.network.protocol.Packet<?> packet) implements Event {}
     record Time(long gameTime,Map<net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock>,net.minecraft.world.clock.ClockNetworkState> clocks) implements Event {Time{clocks=Map.copyOf(clocks);}}
     record Chunk(GuestNativeSeed seed,Light light) implements Event {}
