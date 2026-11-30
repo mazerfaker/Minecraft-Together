@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0-sc.dev.25 — Optimization
+- Reuse static opaque section GPU buffers across camera-driven rebuilds with identical world revision; translucent geometry is still recompiled and sorted. Never reuse across packet revision changes. Keep ownership transactional and release temporary native index memory immediately after upload.
+- Cache unchanged camera uniforms, lightmap inputs and translucent layer ordering. Add CI counters for actual skipped uploads and lightmap renders; retain all previous runtime gates. No change to render resolution or range.
+- sc.dev.24.6 passed Windows and runtime: 441 snow columns, 0 rain columns, 1287 snow GPU pixels, weather audio dispatch started. Audible hardware testing remains outstanding.
+- New optimization candidate CI pending; actual FPS/RAM/VRAM benefit not yet measured. Particle effects remain a limited optimization/stabilization follow-up, not a new major milestone.
+
 ## v0.3.0-sc.dev.24.6 — Snow & Weather Audio candidate
 - Import native biome update packets into loaded guest chunks, invalidating environment cache and mesh revision.
 - Test actual server-generated snowy biome packet, native snow column extraction and GPU pixels. The private disposable smoke world is the only world modified by this fixture.

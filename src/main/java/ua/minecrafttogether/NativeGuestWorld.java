@@ -225,7 +225,7 @@ final class NativeGuestWorld implements AutoCloseable {
         }
         return 0;
     }
-    List<LiveSplitRenderer.SectionMesh> buildVisibleMeshes(int x,int y,int z,double eyeX,double eyeY,double eyeZ){
+    List<LiveSplitRenderer.SectionMesh> buildVisibleMeshes(int x,int y,int z,double eyeX,double eyeY,double eyeZ,Map<SectionPos,List<LiveSplitRenderer.SectionMesh>> reusable){
         var sections=new ArrayList<SectionPos>();
         for(var p:loaded){
             if(Math.abs((long)p.x()-x)>2||Math.abs((long)p.z()-z)>2)continue;
@@ -238,6 +238,7 @@ final class NativeGuestWorld implements AutoCloseable {
         }
         sections.sort(Comparator.comparingLong(s->(long)(s.x()-x)*(s.x()-x)+(long)(s.y()-y)*(s.y()-y)+(long)(s.z()-z)*(s.z()-z)));
         var meshes=new ArrayList<LiveSplitRenderer.SectionMesh>();
+        var newlyUploaded=new ArrayList<LiveSplitRenderer.SectionMesh>();
         var model=client.getModelManager();
         var compiler=new SectionCompiler(true,true,model.getBlockStateModelSet(),model.getFluidStateModelSet(),client.getBlockColors(),client.getBlockEntityRenderDispatcher());
         var regions=new RenderRegionCache();
@@ -246,13 +247,17 @@ final class NativeGuestWorld implements AutoCloseable {
                 var region=regions.createRegion(level,section.asLong());if(region==null)continue;
                 var results=compiler.compile(section,region,VertexSorting.byDistance((float)(eyeX-section.x()*16.0),(float)(eyeY-section.y()*16.0),(float)(eyeZ-section.z()*16.0)),pack);
                 try{
+                    var old=reusable.get(section);
+                    if(old!=null)meshes.addAll(old);
                     for(var entry:results.renderedLayers.entrySet()){
-                        var m=LiveSplitRenderer.upload(section,entry.getValue(),entry.getKey()==ChunkSectionLayer.TRANSLUCENT);if(m!=null)meshes.add(m);
+                        boolean translucent=entry.getKey()==ChunkSectionLayer.TRANSLUCENT;
+                        if(old!=null&&!translucent)continue;
+                        var m=LiveSplitRenderer.upload(section,entry.getValue(),translucent);if(m!=null){meshes.add(m);newlyUploaded.add(m);}
                     }
                 }finally{results.release();pack.clearAll();}
             }
             return meshes;
-        }catch(RuntimeException|Error e){meshes.forEach(LiveSplitRenderer.SectionMesh::close);throw e;}
+        }catch(RuntimeException|Error e){newlyUploaded.forEach(LiveSplitRenderer.SectionMesh::close);throw e;}
     }
     GuestActions.Request useAction(GuestLiveSession.View view){
         if(closed||view==null)return null;

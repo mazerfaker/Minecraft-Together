@@ -58,6 +58,14 @@ final class LiveSplitRenderer implements AutoCloseable {
     private int builtX=Integer.MIN_VALUE,builtY,builtZ;
     private double builtEyeX,builtEyeY,builtEyeZ;
     private int frames,verticalVerified,horizontalVerified;
+    private long meshRebuilds,meshReuses,uniformWrites,uniformSkips,lightmapWrites,lightmapSkips;
+    private record CameraKey(double x,double y,double z,float yaw,float pitch,int width,int height){}
+    private CameraKey lastCamera;
+    private record LightKey(float sky,float block,float brightness,org.joml.Vector3f blockTint,org.joml.Vector3f skyTint,org.joml.Vector3f ambient){}
+    private LightKey lastLight;
+    private final List<SectionMesh> transparent=new ArrayList<>();
+    record Performance(long rebuilds,long reused,long uniformWrites,long uniformSkips,long lightmapWrites,long lightmapSkips,int meshes,int frames){}
+    Performance performance(){return new Performance(meshRebuilds,meshReuses,uniformWrites,uniformSkips,lightmapWrites,lightmapSkips,meshes.size(),frames);}
     private boolean closed,inventoryRequested,inventoryVerified;
     private InventoryReadback inventoryPending;
     private boolean chestRequested,chestVerified,craftRequested,craftVerified,furnaceRequested,furnaceVerified;
@@ -91,14 +99,14 @@ final class LiveSplitRenderer implements AutoCloseable {
         var device=RenderSystem.getDevice();
         ByteBuffer index;VertexFormat.IndexType indexType;
         if(translucent){if(mesh.indexBuffer()==null)return null;index=mesh.indexBuffer().duplicate();indexType=state.indexType();}
-        else{index=ByteBuffer.allocateDirect(count*4).order(ByteOrder.nativeOrder());for(int i=0;i<n;i+=4)index.putInt(i).putInt(i+1).putInt(i+2).putInt(i+2).putInt(i+3).putInt(i);index.flip();indexType=VertexFormat.IndexType.INT;}
+        else{index=org.lwjgl.system.MemoryUtil.memAlloc(count*4).order(ByteOrder.nativeOrder());for(int i=0;i<n;i+=4)index.putInt(i).putInt(i+1).putInt(i+2).putInt(i+2).putInt(i+3).putInt(i);index.flip();indexType=VertexFormat.IndexType.INT;}
         GpuBuffer v=null,b=null,u=null;
         try{
             v=device.createBuffer(()->"MCT P2 mesh",GpuBuffer.USAGE_VERTEX,mesh.vertexBuffer().duplicate());
             b=device.createBuffer(()->"MCT P2 indices",GpuBuffer.USAGE_INDEX,index);
             u=device.createBuffer(()->"MCT P2 MVP",GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_COPY_DST,64L);
             return new SectionMesh(section,state.format(),v,b,u,count,indexType,translucent);
-        }catch(RuntimeException|Error e){if(u!=null)u.close();if(b!=null)b.close();if(v!=null)v.close();throw e;}
+        }catch(RuntimeException|Error e){if(u!=null)u.close();if(b!=null)b.close();if(v!=null)v.close();throw e;}finally{if(!translucent)org.lwjgl.system.MemoryUtil.memFree(index);}
     }
     private void rebuild(GuestLiveSession.View view){
         var pos=view.state().pose().position();
@@ -108,9 +116,19 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(!meshes.isEmpty()&&rev==revision&&x==builtX&&y==builtY&&z==builtZ&&eyeMove<.5)return;
         if(lastBuild!=Long.MIN_VALUE&&now-lastBuild<1_000_000_000L)return;
         lastBuild=now;
-        var fresh=world.buildVisibleMeshes(x,y,z,eye.x(),eye.y(),eye.z());
+        // Static opaque geometry is reusable across camera movement, but never across a world revision.
+        var reusable=new HashMap<SectionPos,List<SectionMesh>>();
+        if(rev==revision){
+            for(var mesh:meshes)if(!mesh.translucent())reusable.computeIfAbsent(mesh.section(),k->new ArrayList<>()).add(mesh);
+        }
+        var fresh=world.buildVisibleMeshes(x,y,z,eye.x(),eye.y(),eye.z(),reusable);
         if(fresh.isEmpty())return;
-        meshes.forEach(SectionMesh::close);meshes.clear();meshes.addAll(fresh);
+        var retained=Collections.newSetFromMap(new IdentityHashMap<SectionMesh,Boolean>());
+        retained.addAll(fresh);
+        for(var mesh:meshes){if(retained.contains(mesh))meshReuses++;else mesh.close();}
+        meshes.clear();meshes.addAll(fresh);transparent.clear();
+        for(var mesh:meshes)if(mesh.translucent())transparent.add(mesh);
+        meshRebuilds++;lastCamera=null;
         revision=rev;builtX=x;builtY=y;builtZ=z;builtEyeX=eye.x();builtEyeY=eye.y();builtEyeZ=eye.z();
     }
     private void targets(int w,int h,int gw,int gh){
@@ -134,7 +152,10 @@ final class LiveSplitRenderer implements AutoCloseable {
         var lighting=world.lighting(eye);var sky=world.sky(eye);
         if(guestSky==null)guestSky=new NativeGuestSky(c);
         if(guestWeather==null)guestWeather=new NativeGuestWeather(c);
-        guestLightmap.render(lighting.state());sky.skyColor=world.lightningSkyColor(sky.skyColor);skyColor=world.lightningSkyColor(lighting.sky());
+        var ls=lighting.state();
+        var key=new LightKey(ls.skyFactor,ls.blockFactor,ls.brightness,new org.joml.Vector3f(ls.blockLightTint),new org.joml.Vector3f(ls.skyLightColor),new org.joml.Vector3f(ls.ambientColor));
+        if(!key.equals(lastLight)){guestLightmap.render(ls);lastLight=key;lightmapWrites++;}else lightmapSkips++;
+        sky.skyColor=world.lightningSkyColor(sky.skyColor);skyColor=world.lightningSkyColor(lighting.sky());
         if(smoke&&sampleClock>=0&&world.clockRevision()>=sampleClock){
             lightingSample=sampleLighting(lighting);
             boolean night=lighting.state().skyFactor<.5f;
@@ -143,8 +164,11 @@ final class LiveSplitRenderer implements AutoCloseable {
         }
         double yaw=Math.toRadians(camera.yaw()),pitch=Math.toRadians(Math.max(-89.9,Math.min(89.9,camera.pitch())));
         float dx=(float)(-Math.sin(yaw)*Math.cos(pitch)),dy=(float)-Math.sin(pitch),dz=(float)(Math.cos(yaw)*Math.cos(pitch));
+        // Static cameras do not need another uniform upload. Resizing or mesh replacement invalidates the key.
+        var cameraKey=new CameraKey(camera.x(),camera.y(),camera.z(),(float)camera.yaw(),(float)camera.pitch(),guestTarget.width,guestTarget.height);
+        boolean cameraChanged=!cameraKey.equals(lastCamera);
         // Use section-relative eye positions to preserve precision far from spawn.
-        try(var stack=MemoryStack.stackPush()){
+        if(cameraChanged)try(var stack=MemoryStack.stackPush()){
             var bytes=stack.malloc(64);
             for(var m:meshes){
                 float x=(float)(camera.x()-m.section().x()*16.0),y=(float)(camera.y()-m.section().y()*16.0),z=(float)(camera.z()-m.section().z()*16.0);
@@ -152,9 +176,10 @@ final class LiveSplitRenderer implements AutoCloseable {
                     .lookAt(x,y,z,x+dx,y+dy,z+dz,0,1,0);
                 if(!matrix.isFinite())throw new IllegalStateException("Guest camera matrix");
                 matrix.get(bytes);bytes.position(0).limit(64);
-                encoder.writeToBuffer(m.uniform().slice(),bytes);
+                encoder.writeToBuffer(m.uniform().slice(),bytes);uniformWrites++;
             }
-        }
+            lastCamera=cameraKey;
+        }else uniformSkips+=meshes.size();
         encoder.clearColorTexture(guestTarget.getColorTexture(),skyColor);encoder.clearDepthTexture(guestTarget.getDepthTexture(),1);
         guestSky.draw(c,guestTarget,sky,new Matrix4f().lookAt(0,0,0,dx,dy,dz,0,1,0),true);
         // Sky and terrain have independent projections; reset depth, retain sky color.
@@ -171,12 +196,11 @@ final class LiveSplitRenderer implements AutoCloseable {
             }
         }
         world.entities().draw(guestTarget,eye,new Matrix4f().lookAt(0,0,0,dx,dy,dz,0,1,0),guestLightmap,-1);
-        var transparent=new ArrayList<SectionMesh>();for(var m:meshes)if(m.translucent())transparent.add(m);
         if(transparent.isEmpty()){
             guestWeather.draw(c,guestTarget,world.weatherLevel(),eye,new Matrix4f().lookAt(0,0,0,dx,dy,dz,0,1,0),guestLightmap);
             return;
         }
-        transparent.sort(Comparator.comparingDouble((SectionMesh m)->{double x=m.section().x()*16.0+8-camera.x(),y=m.section().y()*16.0+8-camera.y(),z=m.section().z()*16.0+8-camera.z();return x*x+y*y+z*z;}).reversed());
+        if(cameraChanged)transparent.sort(Comparator.comparingDouble((SectionMesh m)->{double x=m.section().x()*16.0+8-camera.x(),y=m.section().y()*16.0+8-camera.y(),z=m.section().z()*16.0+8-camera.z();return x*x+y*y+z*z;}).reversed());
         boolean verify=smoke&&translucentRequested&&!translucentVerified&&layerPending==null&&revision>=translucentMinRevision;
         GpuBuffer before=verify?copyPixels(guestTarget,"MCT opaque terrain"):null,after=null;GpuFence fence=null;
         try{
@@ -397,7 +421,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(pending!=null){try{pending.close();}finally{pending=null;}}
         if(inventoryPending!=null){try{inventoryPending.close();}finally{inventoryPending=null;}}
         if(layerPending!=null){try{layerPending.close();}finally{layerPending=null;}}
-        meshes.forEach(SectionMesh::close);meshes.clear();
+        meshes.forEach(SectionMesh::close);meshes.clear();transparent.clear();
         if(guestSky!=null)guestSky.close();
         if(guestWeather!=null)guestWeather.close();
         if(guestLightmap!=null)guestLightmap.close();
