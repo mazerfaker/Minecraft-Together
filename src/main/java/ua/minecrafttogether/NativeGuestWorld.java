@@ -82,6 +82,7 @@ final class NativeGuestWorld implements AutoCloseable {
         }catch(RuntimeException|Error ex){if(created!=null)created.close();features.close();throw ex;}
         if(level==c.level||level.getChunkSource()==c.level.getChunkSource()){close();throw new IllegalStateException("Aliased native world");}
     }
+    ClientLevel weatherLevel(){return level;}
     GuestLiveSession session(){return session;}
     int imports(){return imports;}
     int blockUpdates(){return blockUpdates;}
@@ -131,6 +132,10 @@ final class NativeGuestWorld implements AutoCloseable {
                 }
             }else if(event instanceof NativeTerrainBridge.Light l){light(l);}
             else if(event instanceof NativeTerrainBridge.EntityPacket e){entities.accept(e.packet(),view.state().entityId());}
+            else if(event instanceof NativeTerrainBridge.Weather w){
+                if(w.thunder())level.setThunderLevel(w.level());else level.setRainLevel(w.level());
+                level.environmentAttributes().invalidateTickCache();
+            }
             else if(event instanceof NativeTerrainBridge.Time t){
                 // The guest wire registry and detached world registry may use distinct holder instances.
                 var lookup=level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_CLOCK);

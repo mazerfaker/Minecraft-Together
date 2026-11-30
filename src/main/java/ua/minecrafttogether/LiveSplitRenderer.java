@@ -27,6 +27,7 @@ final class LiveSplitRenderer implements AutoCloseable {
     private TextureTarget guestTarget,composite;
     private net.minecraft.client.renderer.Lightmap guestLightmap;
     private NativeGuestSky guestSky;
+    private NativeGuestWeather guestWeather;
     int verifyAnimal(int id){return guestLightmap==null?0:world.entities().verify(id,guestLightmap);}
     int verifyRemotePlayer(int id){return verifyAnimal(id);}
     int verifyEntity(int id){return verifyAnimal(id);}
@@ -129,6 +130,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         var eye=new net.minecraft.world.phys.Vec3(camera.x(),camera.y(),camera.z());
         var lighting=world.lighting(eye);var sky=world.sky(eye);
         if(guestSky==null)guestSky=new NativeGuestSky(c);
+        if(guestWeather==null)guestWeather=new NativeGuestWeather(c);
         guestLightmap.render(lighting.state());skyColor=lighting.sky();
         if(smoke&&sampleClock>=0&&world.clockRevision()>=sampleClock){
             lightingSample=sampleLighting(lighting);
@@ -167,7 +169,10 @@ final class LiveSplitRenderer implements AutoCloseable {
         }
         world.entities().draw(guestTarget,eye,new Matrix4f().lookAt(0,0,0,dx,dy,dz,0,1,0),guestLightmap,-1);
         var transparent=new ArrayList<SectionMesh>();for(var m:meshes)if(m.translucent())transparent.add(m);
-        if(transparent.isEmpty())return;
+        if(transparent.isEmpty()){
+            guestWeather.draw(c,guestTarget,world.weatherLevel(),eye,new Matrix4f().lookAt(0,0,0,dx,dy,dz,0,1,0),guestLightmap);
+            return;
+        }
         transparent.sort(Comparator.comparingDouble((SectionMesh m)->{double x=m.section().x()*16.0+8-camera.x(),y=m.section().y()*16.0+8-camera.y(),z=m.section().z()*16.0+8-camera.z();return x*x+y*y+z*z;}).reversed());
         boolean verify=smoke&&translucentRequested&&!translucentVerified&&layerPending==null&&revision>=translucentMinRevision;
         GpuBuffer before=verify?copyPixels(guestTarget,"MCT opaque terrain"):null,after=null;GpuFence fence=null;
@@ -182,6 +187,7 @@ final class LiveSplitRenderer implements AutoCloseable {
             }
             if(verify){after=copyPixels(guestTarget,"MCT translucent terrain");fence=RenderSystem.getDevice().createCommandEncoder().createFence();layerPending=new LayerReadback(before,after,fence,guestTarget.width*guestTarget.height,System.nanoTime());before=null;after=null;fence=null;}
         }finally{if(fence!=null)fence.close();if(after!=null)after.close();if(before!=null)before.close();}
+        guestWeather.draw(c,guestTarget,world.weatherLevel(),eye,new Matrix4f().lookAt(0,0,0,dx,dy,dz,0,1,0),guestLightmap);
     }
     private LightingSample sampleLighting(NativeGuestWorld.Lighting lighting){
         // CI-only bounded readback of the actual native 16x16 lightmap.
@@ -390,6 +396,7 @@ final class LiveSplitRenderer implements AutoCloseable {
         if(layerPending!=null){try{layerPending.close();}finally{layerPending=null;}}
         meshes.forEach(SectionMesh::close);meshes.clear();
         if(guestSky!=null)guestSky.close();
+        if(guestWeather!=null)guestWeather.close();
         if(guestLightmap!=null)guestLightmap.close();
         if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
     }

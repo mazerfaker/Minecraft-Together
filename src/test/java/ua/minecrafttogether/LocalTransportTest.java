@@ -8,6 +8,14 @@ public final class LocalTransportTest {
     private static int count;
     private static void check(boolean ok){count++;if(!ok)throw new AssertionError("Local transport check "+count);}
     public static void main(String[] args)throws Exception{
+        var weather=new NativeTerrainBridge();
+        check(weather.offer(new NativeTerrainBridge.Weather(false,.75f)));
+        check(weather.offer(new NativeTerrainBridge.Weather(true,.5f)));
+        check(weather.poll().equals(new NativeTerrainBridge.Weather(false,.75f)));
+        check(weather.poll().equals(new NativeTerrainBridge.Weather(true,.5f)));
+        try{new NativeTerrainBridge.Weather(false,Float.NaN);throw new AssertionError("Accepted NaN");}catch(IllegalArgumentException expected){}
+        try{new NativeTerrainBridge.Weather(true,1.1f);throw new AssertionError("Accepted invalid thunder");}catch(IllegalArgumentException expected){}
+        weather.close();check(!weather.offer(new NativeTerrainBridge.Weather(false,0)));
         var world=UUID.randomUUID();var seat=UUID.randomUUID();var other=UUID.randomUUID();
         var move=new ServerboundMovePlayerPacket.PosRot(12.5,64,-3,90,-15,true,false);
         byte[] data=SeatPacketCodec.movement(move);

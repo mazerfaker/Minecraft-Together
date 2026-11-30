@@ -136,6 +136,14 @@ final class GuestPlayProbe {
         }else if(packet instanceof ClientboundPlayerPositionPacket p){
             if(!state.position(p))return false;
             guest.send(new ServerboundAcceptTeleportationPacket(p.id()));
+        }else if(packet instanceof ClientboundGameEventPacket p){
+            var e=p.getEvent();
+            if(e==ClientboundGameEventPacket.START_RAINING)return live.bridge().offer(new NativeTerrainBridge.Weather(false,0));
+            if(e==ClientboundGameEventPacket.STOP_RAINING)return live.bridge().offer(new NativeTerrainBridge.Weather(false,1));
+            if(e==ClientboundGameEventPacket.RAIN_LEVEL_CHANGE||e==ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE){
+                if(!Float.isFinite(p.getParam())||p.getParam()<0||p.getParam()>1)return false;
+                return live.bridge().offer(new NativeTerrainBridge.Weather(e==ClientboundGameEventPacket.THUNDER_LEVEL_CHANGE,p.getParam()));
+            }
         }else if(packet instanceof ClientboundSetTimePacket p){
             return live.bridge().offer(new NativeTerrainBridge.Time(p.gameTime(),p.clockUpdates()));
         }else if(packet instanceof ClientboundSetHealthPacket p){

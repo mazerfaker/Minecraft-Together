@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.0-sc.dev.24 — Clouds & Weather candidate
+- Forward vanilla rain and thunder game-event packets into the detached P2 ClientLevel; invalidate environment cache on updates.
+- Add native CloudRenderer and WeatherEffectRenderer passes using P2 camera, depth and lightmap, shared server clock and per-biome precipitation. Preserve P1 target and render state.
+- Validate weather event ranges and queue ordering. CI/runtime verification pending; lightning flash/model and precipitation sound parity are not yet certified.
+
 ## v0.3.0-sc.dev.5 — Local login/configuration foundation
 - Real vanilla memory login and independent configuration listener, identity check, bounded packet handling, known packs, registry counts and core Forge negotiation.
 - Explicit readiness/unsupported/rejection/timeout and independent close; no final configuration ACK or world registration.
