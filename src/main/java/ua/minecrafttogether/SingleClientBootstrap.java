@@ -1260,7 +1260,7 @@ final class SingleClientBootstrap {
                             if(entities.lightningRevision()<=lightningBaseline||!entities.typeMatches(id,net.minecraft.world.entity.EntityType.LIGHTNING_BOLT))return;
                             int pixels=split.verifyEntity(id);
                             int base=0xFF203040,flash=nativeWorld.lightningSkyColor(base);
-                            if(pixels<16||!entities.lightningFlash()||(!c.options.hideLightningFlashes().get()&&flash==base)){fail(c,"Lightning model/flash GPU: "+pixels);return;}
+                            if(pixels<16||!entities.lightningFlash()||(!c.options.hideLightningFlash().get()&&flash==base)){fail(c,"Lightning model/flash GPU: "+pixels);return;}
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Native lightning packet and model GPU verified: id={}, pixels={}, guest flash={}",id,pixels,flash!=base);
                             setWeather(c,false,false);weatherPhase=3;
                         }else if(weatherPhase==3&&nativeWorld.weatherRevision()>weatherBaseline&&rain<.01f&&thunder<.01f){

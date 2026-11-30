@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.3.0-sc.dev.24.5 — Lightning accessibility API hotfix
+- Correct the Mojang Options accessor to hideLightningFlash() in both production sky rendering and the lightning runtime gate. Retain the model/flash/cleanup tests and respect the user's accessibility preference. CI pending.
+
 ## v0.3.0-sc.dev.24.4 — Lightning and weather polish candidate
 - Use actual vanilla lightning spawn/remove packets and native lightning renderer; short guest-only sky flash honors Hide Lightning Flashes. No detached server-side lightning tick or duplicated audio playback.
 - Extend real integrated smoke with a visual-only server lightning fixture, native model GPU readback, guest flash and removal assertions. Keep existing weather transition gates.
