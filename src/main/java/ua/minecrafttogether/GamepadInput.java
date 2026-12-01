@@ -11,6 +11,25 @@ final class GamepadInput {
         int edges=mask & ~previous;
         previous=mask;return edges;
     }
+    /** Re-arm only after a neutral sample on each device or GUI transition. */
+    static final class NeutralGate {
+        private boolean armed;
+        void reset(){armed=false;}
+        boolean allow(boolean neutral){if(neutral)armed=true;return armed;}
+    }
+    /** Repeat navigation only, never item clicks or opening/closing screens. 20 Hz ticks. */
+    static final class NavigationRepeat {
+        private static final int DIRECTIONS=(1<<NAV_LEFT)|(1<<NAV_RIGHT)|(1<<NAV_UP)|(1<<NAV_DOWN);
+        private int direction,ticks;
+        void reset(){direction=ticks=0;}
+        int update(int mask){
+            int next=mask&DIRECTIONS;
+            if(Integer.bitCount(next)!=1){reset();return 0;}
+            if(next!=direction){direction=next;ticks=0;return 0;}
+            if(++ticks>=8&&(ticks-8)%3==0)return direction;
+            return 0;
+        }
+    }
     static boolean pressed(int mask,int action){return (mask & (1<<action))!=0;}
     static int bit(boolean down,int action){return down?1<<action:0;}
     static boolean trigger(float value,boolean held){

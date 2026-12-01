@@ -10,3 +10,8 @@
 - [ ] X opens vanilla inventory with crafting slot selected; Y opens inventory; A/X/LT container actions.
 - [ ] D-pad up changes camera, down drops, right opens chat; B closes chat; View holds player list.
 - [ ] Start opens vanilla pause, B/Start closes; P1 remains independent; pad works unfocused.
+
+## Alpha.4
+- [ ] Hold A/B/RT while opening or closing inventory; release before movement/actions resume.
+- [ ] Hold one direction in inventory: repeat navigation only, no repeated pickup/quick move.
+- [ ] Reconnect controller, release buttons, verify simultaneous P1/P2 control and no launcher path screen.

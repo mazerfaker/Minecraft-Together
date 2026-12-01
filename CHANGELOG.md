@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0-alpha.4 — Controller polish
+- alpha.3 Windows build passed (46654840929). Retain Xbox-style mapping, full native clients and automatic local guest controller assignment.
+- Require neutral input on screen/device transitions, including returning from pause/inventory; clear movement, attack/use and player list before re-arming. Prevent a held button from leaking into a new screen or gameplay.
+- Add held-direction navigation repeat (8 tick initial delay, 3 tick repeat), without repeating item clicks, inventory/pause or other actions. Add pure tests for neutral gate and repeat isolation.
+- Physical controller tests for new controls remain pending; no graphics, authentication or launcher changes.
+
 ## 0.5.0-alpha.3 — Xbox-style controls
 - Match modern Minecraft Xbox/Bedrock gameplay buttons: A jump, B sneak, L3 sprint, LT use, RT attack, LB/RB hotbar, Y inventory, X crafting, D-pad down drop, up perspective, right chat, View player list, Menu vanilla pause. Left stick move/right stick look. No new renderer or launcher wizard.
 - X opens the existing Java inventory and selects the first personal crafting grid slot; X inside containers remains quick move. No separate Bedrock crafting screen or emotes. Chat opens, but no gamepad text entry. Physical input isolation and automatic P2 assignment retained. Actual controller QA pending.

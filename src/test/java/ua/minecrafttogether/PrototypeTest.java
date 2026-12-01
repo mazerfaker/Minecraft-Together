@@ -152,6 +152,18 @@ public final class PrototypeTest {
         check(!GamepadInput.trigger(-1f,true));
         check(GamepadInput.wrapSlot(0,-1)==8);
         check(GamepadInput.wrapSlot(8,1)==0);
+        var neutralGate=new GamepadInput.NeutralGate();
+        check(!neutralGate.allow(false));check(!neutralGate.allow(false));check(neutralGate.allow(true));check(neutralGate.allow(false));
+        neutralGate.reset();check(!neutralGate.allow(false));check(neutralGate.allow(true));
+        var repeat=new GamepadInput.NavigationRepeat();
+        int right=GamepadInput.bit(true,GamepadInput.NAV_RIGHT),confirm=GamepadInput.bit(true,GamepadInput.CONFIRM),left=GamepadInput.bit(true,GamepadInput.NAV_LEFT);
+        check(repeat.update(right|confirm)==0);
+        for(int i=0;i<7;i++)check(repeat.update(right|confirm)==0);
+        check(repeat.update(right|confirm)==right);
+        check(repeat.update(right)==0);check(repeat.update(right)==0);check(repeat.update(right)==right);
+        check(repeat.update(left|right)==0);check(repeat.update(left)==0);
+        repeat.reset();check(repeat.update(confirm)==0);
+        for(int i=0;i<20;i++)check(repeat.update(confirm)==0);
         check(InputAssignment.empty().join(1).join(-1).retain(id->id!=1).equals(InputAssignment.empty().join(-1)));
         check(InputAssignment.empty().join(1).join(2).retain(id->false).equals(InputAssignment.empty()));
         Path launchDir=Files.createTempDirectory("mct-launch-settings-");
