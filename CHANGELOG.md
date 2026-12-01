@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0-alpha.2 — Plug and play controller
+- User verified borderless windows, no black bars, no auto pause, P1 keyboard/mouse on alpha.1.
+- Remove device hotplug/START auto-launch wizard and launcher-path screen from normal host flow. Existing manual LAN connection remains user-controlled. F5 only toggles native window layout, regardless of controller presence.
+- Already-connected same-PC second client automatically detects first mapped GLFW gamepad, including hotplug and reconnect; no path/configuration required. Host stays keyboard/mouse. Remote server connections do not auto-claim a controller. Release controls on device loss; retain neutral-input guard. Background hardware input still needs user test.
+
 ## 0.5.0-alpha.1 Dual Client
 - Restore original two-client architecture from main; preserve single-client branch.
 - F5 explicit manual LAN split mode, host left and guest right, full monitor bounds, borderless windows, pause-on-focus-loss disabled during session, first GLFW gamepad assigned to guest.

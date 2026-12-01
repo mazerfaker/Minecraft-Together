@@ -56,7 +56,7 @@ final class ControllerManager {
     }
     private void status(Minecraft c,DeviceGuard.State state){
         if(lastStatus==state)return;
-        if(state!=DeviceGuard.State.ACTIVE||lastStatus!=null){
+        if(state!=DeviceGuard.State.ACTIVE||lastStatus!=state){
             String key=switch(state){case ACTIVE->"pad_reconnected";case WAITING->"pad_neutral";case DISCONNECTED->"pad_disconnected";case MISMATCH->"pad_mismatch";};
             c.gui.setOverlayMessage(net.minecraft.network.chat.Component.translatable("minecraft_together."+key),false);
         }
