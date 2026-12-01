@@ -15,3 +15,8 @@
 - [ ] Hold A/B/RT while opening or closing inventory; release before movement/actions resume.
 - [ ] Hold one direction in inventory: repeat navigation only, no repeated pickup/quick move.
 - [ ] Reconnect controller, release buttons, verify simultaneous P1/P2 control and no launcher path screen.
+
+## Alpha.5
+- [ ] Creative: move cursor to tabs, A select tab, A select item, A place into hotbar, right stick scroll.
+- [ ] Survival/chest: A pickup/place, X quick move, LT split; crafting selection via X from gameplay.
+- [ ] P1 mouse remains independent while P2 moves cursor in an unfocused window; test resize, closing and reconnect.

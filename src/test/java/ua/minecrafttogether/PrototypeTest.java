@@ -152,6 +152,11 @@ public final class PrototypeTest {
         check(!GamepadInput.trigger(-1f,true));
         check(GamepadInput.wrapSlot(0,-1)==8);
         check(GamepadInput.wrapSlot(8,1)==0);
+        var cursorPosition=new CursorPosition();
+        cursorPosition.center(320,240);check(cursorPosition.x()==160&&cursorPosition.y()==120);
+        cursorPosition.move(1000,-1000,320,240);check(cursorPosition.x()==319&&cursorPosition.y()==0);
+        cursorPosition.move(Double.NaN,Double.POSITIVE_INFINITY,320,240);check(cursorPosition.x()==319&&cursorPosition.y()==0);
+        cursorPosition.place(20,30,10,10);check(cursorPosition.x()==9&&cursorPosition.y()==9);
         var neutralGate=new GamepadInput.NeutralGate();
         check(!neutralGate.allow(false));check(!neutralGate.allow(false));check(neutralGate.allow(true));check(neutralGate.allow(false));
         neutralGate.reset();check(!neutralGate.allow(false));check(neutralGate.allow(true));

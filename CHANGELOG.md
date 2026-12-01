@@ -1,3 +1,7 @@
+## v0.5.0-alpha.5 — Xbox inventory pointer
+- Replace slot-only navigation with an independent GUI-local pointer in all native container screens, including Creative. Left stick moves, D-pad nudges, right stick scrolls, A left-click, X shift-click, LT right-click. No OS pointer movement. B/Y close. Existing gameplay bindings remain unchanged.
+- Sync only the local MouseHandler coordinates for native hover/carried stacks and use vanilla Screen mouse events for item/category selection; bridge failure logs once. Pure cursor bounds tests added. Real Creative/Survival hardware tests pending.
+
 ## v0.5.0-alpha.4.1 — Test compilation hotfix
 - Alpha.4 run 46655962227 failed at compileTestJava due to duplicated local variable names right and left in PrototypeTest.main.
 - Rename only the new navigation test masks; retain all assertions and production controller logic. Windows CI pending.
