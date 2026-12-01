@@ -79,11 +79,11 @@
   "minecraft_together.hub_join": "Приєднатися як P2",
   "minecraft_together.hub_cancel_wait": "Скасувати очікування",
   "minecraft_together.hub_help": "Швидкий старт / керування",
-  "minecraft_together.help_1": "1. Два окремі каталоги гри та дозволені профілі; однакові Forge і мод.",
-  "minecraft_together.help_2": "2. P1: відкрийте тестовий світ і почніть локальний кооператив.",
-  "minecraft_together.help_3": "3. ENTER — клавіатура й миша; START — геймпад. Підтвердьте обидва.",
-  "minecraft_together.help_4": "4. Дозвольте LAN у довіреній мережі; оберіть ручний або налаштований запуск.",
-  "minecraft_together.help_5": "5. Запустіть P2: Minecraft Together > Приєднатися як P2 (або F9).",
-  "minecraft_together.help_6": "6. F10 — дисплеї, F4 — геймпад, F12 — продуктивність. Без курсора.",
-  "minecraft_together.help_7": "7. F6 або START під час сесії: завершення режиму або звичайний вихід."
+  "minecraft_together.help_1": "1. Два клієнти, окремі каталоги та дозволені профілі.",
+  "minecraft_together.help_2": "2. Відкрий світ LAN і підключи P2.",
+  "minecraft_together.help_3": "3. Геймпад P2 визначається автоматично; F5 — розділення вікон.",
+  "minecraft_together.help_4": "4. A — стрибок, B — присідання, L3 — біг, LT/RT — дія/атака.",
+  "minecraft_together.help_5": "5. Y — інвентар, X — крафт; A/X/LT у контейнері.",
+  "minecraft_together.help_6": "6. D-pad: вгору камера, вниз викинути, вправо чат; View — список.",
+  "minecraft_together.help_7": "7. START — пауза Minecraft; F4 — чутливість."
 }

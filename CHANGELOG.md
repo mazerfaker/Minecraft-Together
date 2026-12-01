@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0-alpha.3 — Xbox-style controls
+- Match modern Minecraft Xbox/Bedrock gameplay buttons: A jump, B sneak, L3 sprint, LT use, RT attack, LB/RB hotbar, Y inventory, X crafting, D-pad down drop, up perspective, right chat, View player list, Menu vanilla pause. Left stick move/right stick look. No new renderer or launcher wizard.
+- X opens the existing Java inventory and selects the first personal crafting grid slot; X inside containers remains quick move. No separate Bedrock crafting screen or emotes. Chat opens, but no gamepad text entry. Physical input isolation and automatic P2 assignment retained. Actual controller QA pending.
+
 ## 0.5.0-alpha.2 — Plug and play controller
 - User verified borderless windows, no black bars, no auto pause, P1 keyboard/mouse on alpha.1.
 - Remove device hotplug/START auto-launch wizard and launcher-path screen from normal host flow. Existing manual LAN connection remains user-controlled. F5 only toggles native window layout, regardless of controller presence.

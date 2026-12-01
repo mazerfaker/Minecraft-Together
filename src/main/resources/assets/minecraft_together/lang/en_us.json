@@ -79,11 +79,11 @@
   "minecraft_together.hub_join": "Join player 2",
   "minecraft_together.hub_cancel_wait": "Cancel pending session",
   "minecraft_together.hub_help": "Quick start / controls",
-  "minecraft_together.help_1": "1. Two separate game folders and authorized profiles; same Forge + mod.",
-  "minecraft_together.help_2": "2. Host: open a disposable world, choose Start local co-op.",
-  "minecraft_together.help_3": "3. ENTER = keyboard + mouse; START = gamepad. Confirm both.",
-  "minecraft_together.help_4": "4. Allow LAN on a trusted network; choose manual launch or configured launcher.",
-  "minecraft_together.help_5": "5. Start P2, click Minecraft Together > Join player 2 (or F9).",
-  "minecraft_together.help_6": "6. F10 display, F4 controller, F12 performance. No virtual cursor.",
-  "minecraft_together.help_7": "7. F6 or controller START opens co-op controls in session; end mode or disconnect normally."
+  "minecraft_together.help_1": "1. Two clients, separate game folders and authorized profiles.",
+  "minecraft_together.help_2": "2. Open the LAN world and connect P2.",
+  "minecraft_together.help_3": "3. P2 controller auto-detected; F5 splits windows.",
+  "minecraft_together.help_4": "4. A jump, B sneak, L3 sprint, LT/RT use/attack.",
+  "minecraft_together.help_5": "5. Y inventory, X crafting; A/X/LT in containers.",
+  "minecraft_together.help_6": "6. D-pad: up camera, down drop, right chat; View player list.",
+  "minecraft_together.help_7": "7. START vanilla pause; F4 sensitivity."
 }

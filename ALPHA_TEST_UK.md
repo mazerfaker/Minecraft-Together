@@ -5,3 +5,8 @@
 - [ ] Після нейтрального стану перевірити стіки, A, RT/LT, Y; P1 не реагує на геймпад.
 - [ ] Активувати P1 мишею, одночасно рухати P2 геймпадом; перевірити камеру, рух і взаємодію.
 - [ ] Від'єднати/підключити геймпад, повторити; F5 обох клієнтів, вихід зі світу.
+
+## Alpha.3 Xbox layout
+- [ ] X opens vanilla inventory with crafting slot selected; Y opens inventory; A/X/LT container actions.
+- [ ] D-pad up changes camera, down drops, right opens chat; B closes chat; View holds player list.
+- [ ] Start opens vanilla pause, B/Start closes; P1 remains independent; pad works unfocused.

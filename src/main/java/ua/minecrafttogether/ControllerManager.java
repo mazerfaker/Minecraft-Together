@@ -29,9 +29,10 @@ final class ControllerManager {
     private int device=-1;
     private Screen previousScreen;
     private int selectedSlot=-1;
+    private boolean craftingRequested;
     private KeyMapping[] keys(Minecraft c) {
         var o=c.options;
-        return new KeyMapping[]{o.keyUp,o.keyDown,o.keyLeft,o.keyRight,o.keyJump,o.keyShift,o.keySprint,o.keyAttack,o.keyUse};
+        return new KeyMapping[]{o.keyUp,o.keyDown,o.keyLeft,o.keyRight,o.keyJump,o.keyShift,o.keySprint,o.keyAttack,o.keyUse,o.keyPlayerList};
     }
     ControllerManager(){
         ContainerScreenEvent.Render.Foreground.BUS.addListener(e->{
@@ -51,7 +52,7 @@ final class ControllerManager {
     private void clearKeys(Minecraft c){for(var k:keys(c)){k.setDown(false);while(k.consumeClick()){} }}
     void release(Minecraft c){
         if(owned)clearKeys(c);
-        owned=false;attack=use=false;device=-1;previousScreen=null;selectedSlot=-1;edges.reset();guard.reset();lastStatus=null;
+        owned=false;attack=use=craftingRequested=false;device=-1;previousScreen=null;selectedSlot=-1;edges.reset();guard.reset();lastStatus=null;
         gate.update(c,false);
     }
     private void status(Minecraft c,DeviceGuard.State state){
@@ -64,7 +65,7 @@ final class ControllerManager {
     }
     private void suspend(Minecraft c){
         if(owned)clearKeys(c);
-        owned=false;previousScreen=null;selectedSlot=-1;device=-1;attack=use=false;edges.reset();
+        owned=false;previousScreen=null;selectedSlot=-1;device=-1;attack=use=craftingRequested=false;edges.reset();
     }
     private static boolean neutral(GLFWGamepadState s){
         for(int b=0;b<=GLFW.GLFW_GAMEPAD_BUTTON_LAST;b++)if(down(s,b))return false;
@@ -92,7 +93,9 @@ final class ControllerManager {
             status(c,connection);if(connection!=DeviceGuard.State.ACTIVE){suspend(c);return;}
             if(device!=id||previousScreen!=c.screen){
                 clearKeys(c);
-                attack=use=false;edges.reset();device=id;previousScreen=c.screen;selectedSlot=-1;
+                attack=use=false;edges.reset();device=id;previousScreen=c.screen;
+                selectedSlot=craftingRequested&&c.screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen?1:-1;
+                craftingRequested=false;
             }
             owned=true;
             attack=trigger(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER),attack);
@@ -100,6 +103,7 @@ final class ControllerManager {
             int mask=bit(attack,ATTACK)|bit(use,USE)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_Y),INVENTORY)
                 |bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_LEFT_BUMPER),PREVIOUS)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER),NEXT)
                 |bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_DPAD_DOWN),DROP)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_DPAD_UP),SWAP)
+                |bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_DPAD_RIGHT),CHAT)
                 |bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_START),PAUSE)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_A),CONFIRM)
                 |bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_B),BACK)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_X),QUICK_MOVE)|bit(down(state,GLFW.GLFW_GAMEPAD_BUTTON_BACK),SETTINGS);
             if(c.screen!=null){
@@ -108,20 +112,25 @@ final class ControllerManager {
             }
             int edge=edges.update(mask);
             if(c.screen!=null){clearKeys(c);gui(c,edge);return;}
-            if(pressed(edge,SETTINGS)){clearKeys(c);openSettings.accept(c);return;}
+            // View is the vanilla multiplayer player list, not a mod settings shortcut.
             var o=c.options;
             float x=settings.movement(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X)),y=settings.movement(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y));
             o.keyUp.setDown(y<-.10f);o.keyDown.setDown(y>.10f);o.keyLeft.setDown(x<-.10f);o.keyRight.setDown(x>.10f);
             o.keyJump.setDown(down(state,GLFW.GLFW_GAMEPAD_BUTTON_A));o.keyShift.setDown(down(state,GLFW.GLFW_GAMEPAD_BUTTON_B));o.keySprint.setDown(down(state,GLFW.GLFW_GAMEPAD_BUTTON_LEFT_THUMB));
             set(o.keyAttack,attack,pressed(edge,ATTACK));set(o.keyUse,use,pressed(edge,USE));
-            if(pressed(edge,INVENTORY))click(o.keyInventory);
+            if(pressed(edge,INVENTORY)||pressed(edge,QUICK_MOVE)){
+                craftingRequested=pressed(edge,QUICK_MOVE)&&!pressed(edge,INVENTORY);
+                click(o.keyInventory);
+            }
             if(pressed(edge,DROP))click(o.keyDrop);
-            if(pressed(edge,SWAP))click(o.keySwapOffhand);
+            if(pressed(edge,SWAP))click(o.keyTogglePerspective);
+            if(pressed(edge,CHAT))click(o.keyChat);
+            o.keyPlayerList.setDown(down(state,GLFW.GLFW_GAMEPAD_BUTTON_BACK));
             if(pressed(edge,PREVIOUS)||pressed(edge,NEXT)){
                 int slot=GamepadInput.wrapSlot(c.player.getInventory().getSelectedSlot(),(pressed(edge,NEXT)?1:0)-(pressed(edge,PREVIOUS)?1:0));
                 click(o.keyHotbarSlots[slot]);
             }
-            if(pressed(edge,PAUSE)){clearKeys(c);openHub.accept(c);return;}
+            if(pressed(edge,PAUSE)){clearKeys(c);c.pauseGame(false);return;}
             c.player.turn(settings.look(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_X),false),settings.look(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_Y),true));
         }
     }
