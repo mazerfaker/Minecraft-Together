@@ -418,13 +418,22 @@ final class LiveSplitRenderer implements AutoCloseable {
     }
     @Override public void close(){
         if(closed)return;closed=true;
-        if(pending!=null){try{pending.close();}finally{pending=null;}}
-        if(inventoryPending!=null){try{inventoryPending.close();}finally{inventoryPending=null;}}
-        if(layerPending!=null){try{layerPending.close();}finally{layerPending=null;}}
-        meshes.forEach(SectionMesh::close);meshes.clear();transparent.clear();
-        if(guestSky!=null)guestSky.close();
-        if(guestWeather!=null)guestWeather.close();
-        if(guestLightmap!=null)guestLightmap.close();
-        if(quad!=null)quad.close();if(guestTarget!=null)guestTarget.destroyBuffers();if(composite!=null)composite.destroyBuffers();
+        var failures=new ArrayList<Throwable>();
+        if(pending!=null){release(failures,pending::close);pending=null;}
+        if(inventoryPending!=null){release(failures,inventoryPending::close);inventoryPending=null;}
+        if(layerPending!=null){release(failures,layerPending::close);layerPending=null;}
+        for(var mesh:meshes)release(failures,mesh::close);meshes.clear();transparent.clear();
+        if(guestSky!=null){release(failures,guestSky::close);guestSky=null;}
+        if(guestWeather!=null){release(failures,guestWeather::close);guestWeather=null;}
+        if(guestLightmap!=null){release(failures,guestLightmap::close);guestLightmap=null;}
+        if(quad!=null){release(failures,quad::close);quad=null;}
+        if(guestTarget!=null){release(failures,guestTarget::destroyBuffers);guestTarget=null;}
+        if(composite!=null){release(failures,composite::destroyBuffers);composite=null;}
+        terrainPipelines.clear();translucentPipelines.clear();lastCamera=null;lastLight=null;
+        if(!failures.isEmpty()){var e=new IllegalStateException("Guest renderer cleanup failed");failures.forEach(e::addSuppressed);throw e;}
+    }
+    private static void release(List<Throwable> failures,Runnable action){try{action.run();}catch(RuntimeException|LinkageError e){failures.add(e);}}
+    boolean resourcesReleased(){
+        return closed&&pending==null&&inventoryPending==null&&layerPending==null&&meshes.isEmpty()&&transparent.isEmpty()&&guestSky==null&&guestWeather==null&&guestLightmap==null&&quad==null&&guestTarget==null&&composite==null;
     }
 }

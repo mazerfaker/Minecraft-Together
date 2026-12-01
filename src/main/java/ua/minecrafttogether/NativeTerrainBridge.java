@@ -46,4 +46,5 @@ final class NativeTerrainBridge {
         var event=queue.pollFirst();if(event instanceof Chunk)chunks--;return event;
     }
     synchronized void close(){closed=true;queue.clear();chunks=0;}
+    synchronized boolean isDrainedAndClosed(){return closed&&queue.isEmpty()&&chunks==0;}
 }

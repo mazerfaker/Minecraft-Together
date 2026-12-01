@@ -40,8 +40,15 @@ final class SingleClientBootstrap {
         if(connectionProbe!=null){var session=connectionProbe.live();session.inventoryCursor(-1);if(wasOpen&&session.chestPanel()==null){session.clearMotion();session.offerAction(GuestActions.Request.simple(GuestActions.Kind.INVENTORY_CLOSE));}}
     }
     private void suspendMotion(){if(connectionProbe!=null&&storageCursor<0)connectionProbe.live().suspendLocomotion();closeStorage();pad.suspend();}
-    private void closeSplit(){suspendMotion();if(split!=null){try{split.close();}finally{split=null;}}splitEnabled=false;}
-    private void closeNative(){closeSplit();if(nativeWorld!=null){try{nativeWorld.close();}finally{nativeWorld=null;}}}
+    private void closeSplit(){
+        splitEnabled=false;
+        var old=split;split=null;
+        try{suspendMotion();}finally{if(old!=null)old.close();}
+    }
+    private void closeNative(){
+        var old=nativeWorld;nativeWorld=null;
+        try{closeSplit();}finally{if(old!=null)old.close();}
+    }
     private boolean smokeChecked;
     private String connectionStatus(){return connectionStatus;}
     private boolean liveReady(Minecraft c){return connectionProbe!=null&&connectionProbe.live().view()!=null&&local(c)&&!c.getSingleplayerServer().isPublished();}
@@ -185,7 +192,7 @@ final class SingleClientBootstrap {
         }catch(Exception|LinkageError ex){
             nativeError=ex.toString();
             org.slf4j.LoggerFactory.getLogger("Minecraft Together").error("[MCT-SC] Native terrain bridge failed",ex);
-            closeNative();connectionProbe.stop();
+            try{closeNative();}finally{if(connectionProbe!=null)connectionProbe.stop();}
         }
     }
     private void suspendPending(){if(connectionProbe!=null&&storageCursor<0)connectionProbe.live().suspendLocomotion();closeStorage();}
@@ -194,7 +201,7 @@ final class SingleClientBootstrap {
         try{
             if(split==null)split=new LiveSplitRenderer(nativeWorld);
             split.render(c,connectionProbe.live().view(),splitVertical,smoke!=null);
-        }catch(RuntimeException|LinkageError e){nativeError=e.toString();org.slf4j.LoggerFactory.getLogger("Minecraft Together").error("[MCT-SC] Split compositor failed",e);closeSplit();}
+        }catch(RuntimeException|LinkageError e){nativeError=e.toString();org.slf4j.LoggerFactory.getLogger("Minecraft Together").error("[MCT-SC] Split compositor failed",e);try{closeSplit();}catch(RuntimeException|LinkageError cleanup){e.addSuppressed(cleanup);org.slf4j.LoggerFactory.getLogger("Minecraft Together").error("[MCT-SC] Split cleanup failed",cleanup);}}
     }
     private void tick(Minecraft c){
         bindWorld(c);pollConnection(c);updateNative(c);
@@ -275,6 +282,13 @@ final class SingleClientBootstrap {
         private net.minecraft.world.level.block.state.BlockState expectedChange;
         private java.util.concurrent.CompletableFuture<Boolean> serverChange;
         private boolean finished;
+        private int reconnectPhase,reopenCount,layoutFrames;
+        private long stableSince;
+        private java.util.UUID stabilizationHost;
+        private Object stabilizationWorld;
+        private GuestLiveSession firstSession;
+        private LiveSplitRenderer releasedRenderer;
+        private NativeGuestWorld releasedWorld;
         private record MotionSample(net.minecraft.world.phys.Vec3 p1,float yaw1,net.minecraft.world.phys.Vec3 p2,float yaw2,boolean sprint2,boolean sneak2,boolean water2,boolean ladder2,float eye2,float health2,float health1,boolean ground2){}
         private java.util.concurrent.CompletableFuture<MotionSample> motionSample;
         private MotionSample motionStart;
@@ -1299,14 +1313,52 @@ final class SingleClientBootstrap {
                             var perf=split.performance();
                             if(perf.rebuilds()<1||perf.uniformWrites()<1||perf.uniformSkips()<1||perf.lightmapWrites()<1||perf.lightmapSkips()<1){fail(c,"Missing optimization counters: "+perf);return;}
                             org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Render optimization counters: {}",perf);
-                            closeSplit();connectionProbe.stop();next(6,30);return;
+                            stabilizationHost=c.player.getUUID();stabilizationWorld=c.level;
+                            firstSession=connectionProbe.live();releasedWorld=nativeWorld;
+                            releasedRenderer=split;closeSplit();
+                            if(!releasedRenderer.resourcesReleased()){fail(c,"Initial renderer resources retained");return;}
+                            connectionProbe.stop();next(28,45);return;
+                        }
+                    }
+                    case 28 -> {
+                        if(connectionProbe!=null)return;
+                        if(!"local_live_closed".equals(connectionStatus)||nativeWorld!=null||split!=null||!firstSession.bridge().isDrainedAndClosed()){fail(c,"First guest teardown incomplete: "+connectionStatus);return;}
+                        if(!local(c)||!c.player.getUUID().equals(stabilizationHost)||c.level!=stabilizationWorld){fail(c,"Host changed during teardown");return;}
+                        probeConnection(c);next(29,90);
+                    }
+                    case 29 -> {
+                        if(!local(c)||!c.player.getUUID().equals(stabilizationHost)||c.level!=stabilizationWorld){fail(c,"Host changed on reconnect");return;}
+                        if(!liveReady(c)||nativeWorld==null||nativeWorld.loadedCount()<4)return;
+                        if(nativeWorld==releasedWorld||connectionProbe.live()==firstSession){fail(c,"Reused closed guest session");return;}
+                        if(reconnectPhase==0){splitEnabled=true;splitVertical=true;reconnectPhase=1;return;}
+                        if(split==null||split.frames()<5)return;
+                        if(reconnectPhase==1){
+                            if(!split.verifiedVertical())return;
+                            layoutFrames=split.frames();splitVertical=false;reconnectPhase=2;return;
+                        }
+                        if(reconnectPhase==2){
+                            if(!split.verifiedBoth()||split.frames()<layoutFrames+5)return;
+                            releasedRenderer=split;closeSplit();
+                            if(!releasedRenderer.resourcesReleased()||!liveReady(c)){fail(c,"Split toggle teardown");return;}
+                            reopenCount++;splitEnabled=true;splitVertical=true;reconnectPhase=3;return;
+                        }
+                        if(reconnectPhase==3){
+                            if(split==releasedRenderer||!split.verifiedVertical())return;
+                            layoutFrames=split.frames();stableSince=System.nanoTime();reconnectPhase=4;return;
+                        }
+                        if(reconnectPhase==4&&System.nanoTime()-stableSince>=20_000_000_000L&&split.frames()>=layoutFrames+20){
+                            if(nativeWorld.loadedCount()>121||split.performance().meshes()>100){fail(c,"Guest resource bound exceeded");return;}
+                            org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("[MCT-SC] Stabilization verified: guest reconnect, new detached world, both layouts, renderer reopen={}, 20s endurance, frames={}, chunks={}, meshes={}, P1 retained",reopenCount,split.frames()-layoutFrames,nativeWorld.loadedCount(),split.performance().meshes());
+                            releasedRenderer=split;closeSplit();
+                            if(!releasedRenderer.resourcesReleased()){fail(c,"Final renderer resources retained");return;}
+                            connectionProbe.stop();next(6,30);return;
                         }
                     }
                     case 6 -> {
                         if(connectionProbe!=null)return;
                         if(!"local_live_closed".equals(connectionStatus)||!local(c)){fail(c,connectionStatus);return;}
                         finished=true;
-                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, native remote P1 model and identity, dropped item metadata GPU and zombie GPU/removal, native visual interpolation/walk/item animation, native clouds and precipitation GPU, clear/rain/thunder/clear synchronization, native lightning model and guest flash/cleanup, native snow biome GPU and guest-only weather sound dispatch, render optimization counters, guest removed and P1 retained");
+                        org.slf4j.LoggerFactory.getLogger("Minecraft Together").info("MCT_RUNTIME_SMOKE_PASS live guest >=12s, frames advanced, native GPU targets cleared/resized, native HUD GPU output, native ClientLevel chunk isolation, native terrain mesh GPU draw/readback, both perspective split layouts, server block delta and real P2 movement and hotbar/drop with P1 unchanged, real P2 mining and mob attack, storage/hotbar swap, native LocalPlayer inventory and vanilla InventoryScreen extraction and actual GPU output with P1/P2 composition, native chest open/render/swap/close, real crafting recipe and GPU output, real furnace smelting and GPU output, advanced menu split/pickup/quick move and conservation, personal native equipment and 2x2 crafting, native travel jump/landing and server peak, native sprint/sneak and authoritative release, water ascent and ladder climb, native camera eye heights and real fall damage, translucent terrain GPU output, native lightmap day/night and sky, native SkyRenderer celestial GPU output, native cow model GPU and packet movement/removal, native remote P1 model and identity, dropped item metadata GPU and zombie GPU/removal, native visual interpolation/walk/item animation, native clouds and precipitation GPU, clear/rain/thunder/clear synchronization, native lightning model and guest flash/cleanup, native snow biome GPU and guest-only weather sound dispatch, render optimization counters, reconnect and renderer reopen and 20s endurance, guest removed and P1 retained");
                         c.stop();
                     }
                     default -> fail(c,"unknown stage");

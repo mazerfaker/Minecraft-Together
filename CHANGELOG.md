@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0-sc.dev.26 — Stabilization candidate
+- Preserve the established Alpha roadmap. dev.25.1 passed Windows and runtime (811 frames, 25949 uniform skips, 775 lightmap skips; zero opaque mesh reuse observed).
+- Make renderer teardown best-effort across each owned GPU resource, release all references, and keep native world teardown in finally. Cleanup failures remain visible, not ignored.
+- Extend integrated smoke with guest disconnect/reconnect, fresh detached world and session, both split layouts, renderer close/reopen, bounded chunk/mesh counts, 20 seconds of continued rendering, host identity and world preservation. The tests assert cleanup state, not actual driver VRAM allocation.
+- No new major features. Hardware gamepad, actual audio, full visual coverage and long-duration play remain manual QA before a general Alpha claim. New CI pending.
+
 ## v0.3.0-sc.dev.25.1 — GPU readback stabilization
 - dev.25 Windows build passed; runtime failed stage 23 on a lightmap GPU fence timeout, after successful translucent geometry and earlier gameplay assertions.
 - Use a monotonic five-second deadline and nonblocking fence polling in explicit smoke readbacks instead of relying on the backend timeout unit. Preserve actual pixel checks and normal asynchronous render path.
