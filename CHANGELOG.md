@@ -1,3 +1,7 @@
+## v0.5.0-alpha.4.1 — Test compilation hotfix
+- Alpha.4 run 46655962227 failed at compileTestJava due to duplicated local variable names right and left in PrototypeTest.main.
+- Rename only the new navigation test masks; retain all assertions and production controller logic. Windows CI pending.
+
 # Changelog
 
 ## 0.5.0-alpha.4 — Controller polish
