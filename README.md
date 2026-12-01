@@ -1,140 +1,29 @@
-# Minecraft Together v0.3.0-sc.dev.6
+# Minecraft Together — v0.4.0-alpha.1
 
-**Single-client foundation — not playable co-op yet.** Minecraft 26.1.2 / Forge 64.1.6 / Java 25. One client only. Open a local world, press START on a connected gamepad or use Minecraft Together in Pause; enter and save a local P2 name. No online authorization. No second JVM, no LAN workaround. The old launcher implementation is excluded from the new runtime JAR; its source remains for historical regression tests. See [single-client design](SINGLE_CLIENT_DESIGN.md). The older dual-client alpha.1 remains on main, separate from this branch. dev.1 Windows CI passed 14 local profile + 588 historical assertions (run 46133851301). dev.2 Windows CI passed 28 single-client + 588 historical assertions (run 46134386130). dev.3 Windows CI passed (run 46134968979). dev.3.1 CI passed (709 assertions and packaged metadata, run 46135140703). dev.4 Windows CI passed 155 single-client + 588 historical assertions (run 46136139893). dev.5 CI pending.
-## Experimental detached server-player probe
-In a disposable closed singleplayer world save P2 name then select Test P2 server context. The integrated server thread constructs a vanilla ServerPlayer with the local ID, checks distinct inventory and ender chest and verifies that it was not registered. This is a development probe only: it does not spawn or tick a player, create a connection, publish LAN or change authentication. Constructor may have internal initialization side effects; use a disposable world. Results invalidated when server or selected profile changes; timeout 10 seconds. Actual probe and all gameplay untested.
+**Experimental local split-screen Alpha candidate.** Minecraft Java 26.1.2, Forge 64.1.6, Java 25. Windows is the packaged build target. The two players share one Minecraft process and the existing integrated server, with independent local gameplay state and cameras. No second launcher, JVM or LAN publication is required.
 
-## Local packet context (sc.dev.3)
-The explicit detached-player probe now round-trips real vanilla PosRot, SetHealth and SetHeldSlot packet codecs through bounded in-process mailboxes. World/seat UUID, direction and sequence checks, bounded payloads and copy ownership prevent cross-seat state updates. A detached view holds position, angles, health, hunger, saturation and a diagnostic slot (0 in runtime probe). The movement is only verified, not applied. No vanilla play connection, login, chunk stream, inventory contents, world admission or renderer yet. Separate producer/consumer threads are covered by mandatory LocalTransportTest. No sockets, second launcher or second Minecraft. Use disposable closed world. Runtime probe not yet tested.
+## Install
+1. Back up your saves and use a new disposable singleplayer world for Alpha testing.
+2. Install Minecraft 26.1.2 with Forge 64.1.6 and Java 25.
+3. Remove older Minecraft Together JARs from the profile's mods folder. Extract the Alpha build artifact and copy only the minecraft-together-forge-26.1.2-0.4.0-alpha.1.jar into mods.
+4. Start the Forge profile. Connect a GLFW-compatible controller for P2.
+5. Open a private local world. Open Minecraft Together from Pause (or press START on the controller). Enter a distinct P2 name (3–16 ASCII letters, numbers or underscores), save, verify the P2 context, connect P2, then select Split Screen once enabled.
+6. F6 toggles split view, F7 changes layout, F8 cycles P2's controller. Release controls to neutral after joining or switching devices. Use the same connect/disconnect control in the setup screen to leave the guest session cleanly.
 
-## Resource metadata hotfix
-User reported Forge `failed to load a valid ResourcePackInfo` on older alpha.1. Root pack.mcmeta was absent. Added modern format range [84,0]–[101,1] for the client resources and server data pack types used by Forge 26.1.2, plus CI verification of packaged JSON. Remove older JARs before installing the new one. Runtime warning resolution still requires launching Minecraft. No gameplay functionality changed.
+## Controls
+P1 uses vanilla keyboard/mouse; P2 uses one controller (Xbox labels).
+- Left stick: move; right stick: look; A: jump; L3: sprint; R3: crouch.
+- RT: attack/mine; LT: use/interact; LB/RB: hotbar selection; D-pad down: drop.
+- Y: inventory; B: close; D-pad: slot navigation; A: pickup/place; X: split stack; RT: quick transfer; LT: hotbar swap (in menus).
 
-## Actual local connection foundation (sc.dev.4)
-After saving P2 and passing the context probe, choose Test P2 memory connection. The mod obtains the existing vanilla in-memory endpoint from P1, rejects TCP and published worlds, and opens an independent vanilla Connection via connectToLocalServer on a virtual thread. The integrated server thread checks the peer connection and single host, closes only the guest channel, then verifies P1 and the server still agree. No login or configuration packets, no player admission, no LAN, no other Minecraft process. Runtime test remains pending; disposable world only. A separate CI fixture opens two actual Netty LocalChannels, passes vanilla codec payloads through a private endpoint and verifies closing the guest leaves primary active. AdmissionGate blocks world registration until complete login/configuration, play packet routing and independent client world. No second camera yet.
+## Verified in development runtime
+Real local player admission, movement, inventory and native UI, chests, crafting, smelting, block mining and mob combat, translucent terrain, lighting, sky, selected native entities, basic animations, weather and shared weather audio dispatch, both layouts, guest reconnect and renderer recreation. The sc.dev.26 baseline passed both CI workflows; the Alpha candidate must pass them again before distribution.
 
-## Local login and configuration (sc.dev.5)
-After detached context probe, select Test P2 login and configuration. Uses ordinary Minecraft memory-only login and an independent login/configuration listener, validates returned local identity, processes known packs, registry counts, features, keepalive/ping and selected Forge negotiation channels. No changes to authentication, no online login or credentials. Refuses unfamiliar payloads, resource packs, transfer or consent prompts; no global registry replacement by this code. Forge memory registry/config path skips application. The final configuration acknowledgement is deliberately withheld; the guest channel is closed and host checked. No play listener, second world, player registration or split rendering yet. Actual Forge configuration and runtime not tested. Disposable closed world only.
+## Known limitations
+- Local P2 profile only, not a Microsoft-authenticated second account; separate Microsoft sign-in is not implemented. Do not use this as an online authentication substitute.
+- Keyboard/mouse + one controller is the supported experimental configuration. Two independent gamepads and dual-monitor output are not implemented in this branch.
+- P1 is fitted into the split area; P2 uses a detached, limited-range renderer and selected entity/packet support, not every vanilla render feature. Particles, block entities, dimension travel, damage/swing effects and compatibility with other mods are not fully verified.
+- Shared audio output, not independent listeners. Headless OpenAL startup and weather dispatch are verified, physical audio is not.
+- Actual hardware controllers, FPS/VRAM benchmarks, long sessions, saved-world re-entry and all gameplay are not certified. Backups and disposable worlds are required during Alpha testing.
 
-## sc.dev.6 Experimental admission test (disposable world ONLY)
-After the detached probe, choose Test P2 admission. This version may briefly admit a real guest via the existing normal local configuration ACK and vanilla PlayerList lifecycle. Separate diagnostic PLAY listener receives login, position, health, selected slot, inventory slot updates and chunk coordinates; acknowledges teleport/chunk batch/keepalive, never controls P1 or sends gameplay actions. It checks server entity ID, guest connection and distinct inventory, then closes guest and observes removal and host retention. Vanilla may save guest player data or alter the world during admission; use a disposable world, not an important save. This is not a complete ClientLevel, chunk mesh, inventory UI, full packet handler or playable P2. Unknown packets counted but not applied. Build and runtime pending. Prior dev.5 CI passed 177 Single Client + 588 historical assertions.
-
-## sc.dev.7 — Independent terrain cache foundation
-Prior dev.6 Windows CI passed 1218 Single Client + 588 historical assertions (run 46141636135). Explicit admission probe now decodes actual chunk sections via LevelChunkSection.read and PalettedContainerFactory, using dimension height from the login packet. Private 64-chunk LRU cache; copies sky/block nibble data, applies block and section changes, receives entity spawn/absolute position/removal; requires terrain at guest position before diagnostic success. Cache cleared after probe. No full ClientLevel, meshes, block entity instantiation, relative entity movement, biome update packets, dimension travel or persistent gameplay. Inventory remains prior partial slot projection. Actual chunk decoding/admission in Minecraft untested, use disposable closed world. CI adds chunk-index and lighting fixtures, not a real world launch.
-
-## sc.dev.8 — Diagnostic camera preview (not vanilla split rendering)
-Prior dev.7 CI: 1240 Single Client + 588 historical assertions, run 46142006172. After the disposable-world P2 admission/chunk test succeeds and server confirms guest removal, the preview button becomes available. The CPU raycaster samples actual decoded block map colors using the guest's position/yaw/pitch plus approximate standing eye height. Two immutable captures (112x32 horizontal, 56x64 vertical) are drawn via the ordinary GUI; unknown terrain is gray, geometry is approximate cubes, no textures, entity models, dynamic lighting or live movement. Existing P1 world remains full size behind the screen; preview overlays part of it, not a resized viewport. No singleton ClientLevel or LevelRenderer swap, no full vanilla renderer. Test in disposable world only. CI/runtime pending.
-
-## sc.dev.9 — Sustained guest session (experimental)
-Prior dev.8 CI: 1254 Single Client + 588 historical assertions, run 46142596900. After the detached context test, Connect/disconnect P2 runs ordinary memory admission. The worker now keeps PLAY alive after actual server entity/peer/inventory verification, continues receiving packets and checks server membership every three seconds. Immutable P2 frames published approximately once per 750 ms plus processing time; live preview screen reads these, not a full vanilla renderer. Press same connect/disconnect button to stop; world change/LAN/shutdown cancel. On normal stop confirm host retained and guest removed. Profile changes/repeated detached probes blocked while attempt exists. Only disposable closed world; vanilla can save P2. No P2 movement, full ClientLevel, native split viewport, inventory interaction or runtime verification. CI pending.
-
-## sc.dev.10 — Native GPU resource probe and real integrated runtime CI
-Prior sc.dev.9 Windows CI passed 1265 Single Client + 588 historical assertions (1853 total, run 46142851358). Added separate Minecraft integrated runtime smoke workflow using a single actual Forge development client under Xvfb/Mesa. Opt-in CI marker and fresh empty save directory only; creates a disposable vanilla world via CreateWorldScreen, executes existing detached and live guest path, requires >=12 seconds of live guest and multiple frame updates, runs NativeRenderProbe on the client thread, then verifies normal removal and host retention. Failure or missing explicit PASS marker fails the runtime workflow; logs uploaded. NativeRenderProbe uses separate vanilla Camera and two TextureTargets, clears real color/depth textures, resizes between vertical/horizontal dimensions and destroys resources, checks P1 references unchanged. This is NOT native world rendering, no independent ClientLevel yet, no visible split screen. Runtime and build results pending. No login credential or auth setting changes; smoke never touches existing saves.
-
-## sc.dev.11 — Native ClientLevel chunk isolation (runtime gate)
-Confirmed dev.10.1 Windows build: 1853 assertions (run 46144513646). Actual Minecraft runtime smoke run 46144513640 logged guest join, 28 registry packets/382 entries, entity 42, real decoded terrain, native targets and 12+ seconds alive, clean guest departure and MCT_RUNTIME_SMOKE_PASS. dev.11 extends mandatory smoke to build a separate native ClientPacketListener (disconnected placeholder, no packet handling), ClientLevel, LevelRenderer, RenderBuffers and GameRenderState on the client thread. Imports one real guest chunk via an owned section/heightmap copy, compares decoded block, mutates guest section locally and verifies host block unchanged, unloads guest chunk. No network send or P1 singleton swap. Shared entity dispatchers are construction dependencies only. Block entities, light application, full continuous packet bridge, native drawing and split compositor remain pending; probe is CI-only. Both new workflows pending.
-
-## sc.dev.12 — Persistent native terrain and mesh foundation
-Confirmed sc.dev.11 Windows build (1853 assertions, 43s) and real integrated runtime (6m18s, 41 decoded chunks/984 sections at activation; separate native ClientLevel/LevelRenderer one-chunk mutation isolation). dev.12 adds a persistent client-thread NativeGuestWorld for live sessions, ordered bounded worker bridge for chunk/forget/block/section/light updates, a five-chunk-radius native cache, separate vanilla lighting engine and cleanup. CI additionally requires at least four native chunks/light updates, a nonempty real vanilla SectionCompiler mesh and a server-authored block delta reaching the guest native cache. The native renderer is constructed but not yet bound for rendering or drawn to a target; preview remains diagnostic. Block entities, complete entities, native full render pipeline, movement, cross-dimension and compositor remain pending. New CI/runtime pending; use disposable closed world.
-
-## sc.dev.13 — Experimental offscreen GPU terrain draw
-sc.dev.12 Windows run 46146823366 passed 1853 assertions and JAR verification; its integrated runtime run 46146823364 was still running at this commit. Do not claim prior native streaming/mesh runtime passed. sc.dev.13 extends the same mandatory runtime gate: take a real SOLID mesh from vanilla SectionCompiler, upload vertices/quad indices to private GPU buffers, draw textured geometry into a 128x128 color/depth target with isolated custom shader and orthographic control camera above the section. Read back pixels after fence; require both non-background and background coverage, check primary target references unchanged, release buffers. This is a CI rasterization probe, not the native full LevelRenderer pass or live P2 perspective/composition. Uses actual block atlas and vertex colors, not complete lightmap/fog/transparent pipeline. Existing server delta and cleanup gates retained. CI and runtime pending.
-
-## sc.dev.14 — Experimental live perspective split
-sc.dev.13.1 verified both CI gates: 1853 assertions, actual GPU section draw 1720 vertices/2580 indices, 2566 drawn pixels; runtime PASS run 46148092209. sc.dev.14 uses Forge RenderTickEvent.Post before present to render nearby P2 solid/cutout meshes from live native world using its own pose and perspective, cache GPU buffers, render into private color/depth target, fit P1's original completed frame, composite both into private target and present to main. F6 toggles, F7 changes vertical/horizontal layout; also accessible by local guest preview button. Pause/screens temporarily bypass compositor; stop/world exit releases resources. P1 image is letterboxed, NOT independently reprojected; P2 lacks entities, translucent terrain, full lightmap/fog, HUD or controls; max 20 near sections and guest target longest edge 640px, mesh rebuild throttled to 1s. Smoke requires both layout perspective pixels and divider checks plus all previous tests. Build/runtime pending. Actual visual quality and hardware FPS unverified; disposable world only.
-
-## sc.dev.15 — Independent P2 movement prototype
-sc.dev.14.2 passed both gates: 1853 assertions; real split vertical 25069 and horizontal 21861 terrain pixels, 576/576 composite sample matches in each layout, server delta and cleanup verified. sc.dev.15 adds P1 untouched keyboard/mouse, P2 selected GLFW gamepad (left stick walk/strafe, right stick look, A jump), F8 cycle selected device; require neutral before motion after menus or reconnect, suspend on focus loss, menus and split off. Collision-aware bounded standing movement in native guest world, latest single step mailbox, real ServerboundMovePlayerPacket.PosRot at <=20Hz, prediction plus vanilla corrections. No server bypass or direct server entity mutation. CI synthetic axes exercise identical planner and packet path; actual server P2 moves >=0.5 blocks and turns >=4 degrees while P1 horizontal position/yaw stay unchanged. Physical gamepad validation still pending. Swimming, stairs/step-up, sprint, crouch, combat, item use, both gamepads, device role reversal, HUD and full renderer remain pending. No virtual cursor. New build and runtime pending.
-
-## sc.dev.16 — P2 hotbar, HUD and initial actions
-Verified sc.dev.15 both gates: 1865 assertions, real P2 displacement 0.598538 blocks and yaw +14.700001 degrees, P1 unchanged. dev.16 adds separate immutable hotbar counts, health/food bars and crosshair in P2 target, LB/RB select, D-pad down drop one item, RT swing only, LT block/air use via guest raycast. Guest worker sends real vanilla packets and closes unsupported guest container screens; no fake inventory mutation in ordinary play. CI seeds three cobblestone in guest slot 3 in disposable world, verifies real slot selection and drop (3 -> 2), packet-synchronized counts and host inventory isolation; retains split terrain gates excluding HUD pixels. No actual item icon sprites, full inventory UI, block mining or entity attacks; LT use and physical gamepad still need separate gameplay testing. Build/runtime pending.
-
-## sc.dev.16.2 — Authoritative P2 hotbar
-sc.dev.16.1 confirmed server selection and drop dispatch but not guest count update. This hotfix reconciles actual guest hotbar stacks over the existing memory connection, scoped to the admitted guest only; CI independently checks server and guest inventory. Full inventory, item icons and combat still pending. Build/runtime pending.
-
-## sc.dev.17 — P2 mining and combat foundation
-RT held samples the admitted guest's actual local-server aim, respects block occlusion and bounded reach (4.5 block, 3 mob), sends standard mining and attack packets. Release/focus loss cancels mining; server decides damage and block removal. This is an integrated-server-only experimental implementation; no remote multiplayer, mob rendering, PvP, crack overlay, full inventory, or physical pad validation. Runtime gate seeds a disposable dirt block and cow, then requires server block removal, native guest update and mob health loss. Build/runtime pending.
-
-## sc.dev.17.1 — Endpoint readiness
-sc.dev.17 compiled but runtime stopped before guest login with INVALID_ENDPOINT. This hotfix handles transient channel startup with a bounded readiness check and logs exact validation failures. Only the existing closed local memory endpoint is allowed. Build/runtime pending.
-
-## sc.dev.18 — P2 storage prototype
-Y opens/closes P2 backpack, B closes; D-pad navigates 27 storage cells, LB/RB chooses active hotbar, A swaps selected storage cell and hotbar using vanilla container SWAP packet. P2 movement/combat suspended while panel open. P1 keyboard/mouse unaffected. Counts only, no item icons, crafting, armor, offhand, chest UI or full cursor dragging yet. Runtime tests synthetic storage swap after verified mining/combat; physical gamepad pending.
-
-## sc.dev.19 — Vanilla-first architecture (phase 1)
-Development pivots from custom replacements to native client subsystems. A real detached LocalPlayer, MultiPlayerGameMode, Inventory, InventoryMenu and InventoryScreen now live in P2's native ClientLevel; actual packet ItemStacks, including identity/components, are copied into the player inventory. Runtime smoke must verify native slots and vanilla screen extraction with narrowly scoped player/level/gameMode context and restoration. It does not install the screen globally, send gameplay traffic through its detached listener, or draw the vanilla GUI into the second viewport yet. Keep existing transport, rendering and fallback UI until the isolated vanilla renderer is verified. Next: isolated GuiRenderer output/viewport + controller input, then replace custom HUD, movement and terrain/entity renderer incrementally.
-
-## sc.dev.19.1 — Native menu stabilization
-The slot-only inventory packets do not convey container state IDs. This hotfix sends the actual server InventoryMenu contents and revision to P2 periodically, while preserving per-slot reconciliation and tracking cursor packets. The exact reason for the earlier stage-11 timeout was not logged; new diagnostics separate fixture visibility, swap dispatch, server outcome, native menu and GUI extraction. No skipped tests or custom substitute for the native screen. Visible vanilla UI remains a subsequent step.
-
-## sc.dev.19.2 — Receipt race fix
-The prior test observed swapped guest inventory counts but never consumed the dispatch receipt because the pre-swap count guard had become false. This revision separates enqueue from receipt consumption and vanilla GUI extraction into a dedicated runtime stage. Existing native inventory and server menu reconciliation retained. CI pending. Visible original inventory is not yet implemented.
-
-## sc.dev.19.3 — Test isolation
-The prior storage swap advanced but showed an extra item. Test fixture now uses distinct items not generated by earlier mining/drop/combat; verifies native identities before enqueue and logs server stacks after dispatch. No change to gameplay or relaxed assertions. Vanilla GUI visible output remains pending stabilization.
-
-## sc.dev.19.4 — Full vanilla InventoryScreen extraction
-The earlier runtime confirmed native inventory swap but omitted the screen background when extracting GUI state. Call the ordinary Minecraft screen extraction lifecycle, including the original player preview and background. No new inventory implementation. Actual P2 GUI render target and input routing are still pending.
-
-## sc.dev.19.5 — Visible vanilla inventory prototype
-Y opens native InventoryScreen drawn by GuiRenderer in P2's existing target instead of the custom storage panel; D-pad uses native slot hover, A retains verified server swap, B/Y closes. P1 stays in gameplay. Render-thread-only version-specific target redirection (reflection on final field; experimental, replace with explicit hook/AT before release), restore render target, scale, player/level/mode and GPU globals in finally. Runtime smoke checks actual GPU panel pixels and both composited seats after native menu verification. No new crafting/armor/container click handling, physical controller, or native world/HUD claims. CI pending.
-
-## sc.dev.20 — Vanilla survival HUD prototype
-The original Minecraft hotbar, hearts, food, armor and crosshair now use native Gui extraction and P2's GuiRenderer. The actual guest stack, selected slot, health and food drive the detached player. No custom HUD mesh is drawn. Viewport dimensions are supplied by a scoped extractor; camera entity/hit data and P1 globals restore in finally. Native inventory remains. XP/effects/armor data beyond current synchronized inventory, non-survival game modes, crafting and full click routing remain pending. CI pending; exact-version reflection still experimental.
-
-## sc.dev.20.1 — Vanilla chest prototype
-Open a chest with LT; standard generic chest menus display the original ContainerScreen in P2 viewport. D-pad selects a chest slot, LB/RB selects hotbar, A swaps, B/Y closes. Unsupported menu types are closed only for P2. Uses real server packets, not direct gameplay inventory mutations. Test fixture creates a disposable chest and verifies native screen GPU output and item exchange; physical controls, crafting, furnace, arbitrary menu clicks and server close acknowledgement remain pending. CI pending.
-
-## sc.dev.20.2 — Vanilla crafting
-LT opens vanilla crafting table. D-pad navigates the nine input slots (left/right cycles through result slot too), LB/RB selects hotbar, A exchanges selected input with hotbar or quick-moves result into P2 inventory, B/Y closes. Server computes recipes. Native CraftingScreen uses the verified GUI scope. CI verifies a real oak log recipe; recipe book input, stack splitting, 2x2 inventory crafting, furnaces and physical controller remain pending.
-
-## sc.dev.20.2.1 — Combat smoke stabilization
-The previous run stopped before crafting at the earlier combat gate. The disposable test now clears the target corridor and logs raycast selection, line of sight, positions and health. No changes to the game's attack logic or crafting. CI pending.
-
-## sc.dev.20.3 — Vanilla furnace prototype
-LT opens normal furnace. D-pad cycles input, fuel, output; LB/RB chooses hotbar, A swaps input/fuel or quick-moves output, B/Y closes. Server controls smelting and burn progress. Standard FurnaceScreen renders in P2 viewport. Blast furnace, smoker, recipe-book interaction, stack splitting and physical controller testing still pending. CI pending.
-
-## sc.dev.20.4 — Advanced external menus
-D-pad navigates machine and player inventory slots, A picks up/places stack, X splits/paces one, RT quick-moves, LT hotbar swaps, LB/RB selects hotbar, B/Y closes. Ordinary Minecraft server executes all clicks and returns authoritative snapshots (one advanced click in flight; clicks during resync rejected). Native screen displays carried stack. Personal inventory 2x2, drag distribution, recipe book and physical controller testing are still pending. CI pending.
-
-## sc.dev.20.5 — Personal inventory
-Y opens personal InventoryScreen. D-pad navigates all 46 slots; A pickup/place, X half/place one, RT quick move, LT hotbar swap, LB/RB hotbar selection, B/Y close. Native menu 0 synchronizes crafting grid, armor, offhand and carried stack. Server performs clicks and recipes. Recipe book, drag distribution, physical controller testing and additional equipment scenarios remain pending. CI pending.
-
-## sc.dev.20.5.1
-Correct runtime smoke stage nesting, retain all personal inventory controls and tests. CI pending.
-
-## sc.dev.21 — Native physics prototype
-Actual LocalPlayer travel and jump methods drive standing P2 movement, gravity, friction and collision. No full detached player tick. Loaded chunk guard and bounded packets preserve server validation. Environmental states, swimming, sprinting, sneaking, effects, fall damage and physical pad remain unverified. CI pending.
-
-## sc.dev.21.1 — Sprint and sneak prototype
-Hold L3 (left stick click) to sprint forward if hunger >6; hold R3 (right stick click) to sneak. Vanilla travel uses native attributes and crouch collision shape, and sends ordinary P2 input and sprint commands; stale input releases after 350 ms. Crouch camera, full pose replication, swimming, climbing and fall damage not yet verified. CI pending.
-
-## sc.dev.21.2 — Environmental movement prototype
-Native fluid contact/current and liquid jump/descend feed existing LocalPlayer travel. Hold A for water ascent or ladder climb; R3 descends in water. This is an incremental environmental physics step, not complete swimming pose/animation or breathing/damage replication. Exact-version protected-method reflection, full player ticking, physical controller and lava remain pending. CI pending.
-
-## sc.dev.21.3 — Fall damage and eye-height camera
-P2 terrain camera and block aim use the accepted vanilla pose eye height; crouch and stand are reflected in the detached player. Normal server fall damage is verified by the new runtime fixture (pending CI). This is not yet full vanilla camera interpolation or all environmental/damage cases. CI pending.
-
-## sc.dev.21.3.1
-Isolated CI water and ladder fixture; no changes to ordinary gameplay. Retain all camera/fall and earlier checks. CI pending.
-
-## sc.dev.22 — Translucent world layer
-P2 uses actual vanilla section compiler meshes for solid, cutout and translucent geometry. Translucent index buffers use vanilla sort, sections draw far-to-near, separate alpha-blended depth-tested pass. Sort refresh is throttled with mesh rebuild, not per frame. Existing isolated custom shader and compositor remain; not full vanilla LevelRenderer yet. CI pending.
-
-## sc.dev.22.1 — Native lighting
-Guest clock packet synchronization, vanilla environment attributes and independent native Lightmap supply UV2 block/sky illumination for both terrain passes. Native sky color replaces fixed clear. Existing custom geometry shader/compositor remains; full sky geometry, sun/moon/stars/weather and entity rendering pending. CI pending.
-
-## sc.dev.22.2 — Native celestial sky
-Independent SkyRenderer draws vanilla sun, moon phases, stars and sky disc using P2's view and server clock environment attributes. No custom celestial sprites. Scoped native target restore; native terrain remains separate. Clouds, synchronized weather and full world renderer remain pending. CI pending.
-
-## sc.dev.23 — Native animal rendering prototype
-Original vanilla models/textures for cow, pig, sheep and chicken from actual P2 server packets. Native feature pass with independent lightmap; no simulation of a second client. Initial position/metadata synchronization; animation interpolation, other entity types, player rendering and dropped items still pending. CI pending.
-
-## sc.dev.23.1 — Remote player rendering prototype
-P2 receives real remote player profiles, spawns detached vanilla RemotePlayer models and applies actual movement, head rotation, metadata and equipment packets. Uses original skin lookup/defaults through isolated PlayerInfo. No second Minecraft client. Full animation, equipment visual validation, dropped items and other entities remain pending. CI pending.
-
-## sc.dev.23.2 — Dropped items and hostile entities
-Native item rendering from real synchronized stack metadata, and native zombie/skeleton/creeper/spider model support. Position, metadata, equipment and velocity packets feed isolated entities. Full animation, pickup effects, AI visuals, entity collisions and general entity coverage pending. CI pending.
-
-## sc.dev.23.3 — Visual-only entity animations
-20 Hz bounded visual clock and three-tick target interpolation, shortest-angle turns, original walk animation state, native item bob/spin, swing and hurt animation packets. Rendering interpolates between visual ticks, gameplay remains server-authoritative. No full entity tick; advanced animation and combat/equipment visuals still require validation. CI pending.
+See [Alpha QA](ALPHA_QA.md), [roadmap](ROADMAP.md), [changelog](CHANGELOG.md), [design](SINGLE_CLIENT_DESIGN.md) and [development history](DEVELOPMENT_HISTORY.md). Main is the archived dual-client prototype; single-client is the active branch.

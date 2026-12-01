@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.0-alpha.1 — first single-client Alpha candidate
+- sc.dev.26 passed both Windows and integrated runtime. Confirmed guest reconnect, renderer reopen, both layouts, 550 frames in 20-second endurance, 49 chunks and 40 meshes; host preserved.
+- Package versioned Forge-only JAR, SHA256 checksums, installation/control guide, known limitations, source archive, patch and manual QA checklist. Update Ukrainian/English setup wording to reflect actual local co-op.
+- Retain all regression gates, require both on the exact Alpha commit. This is a candidate for local disposable-world testing, not a stable release. Two gamepads, dual monitors, Microsoft P2 sign-in, complete visual coverage, physical input/audio and long-duration hardware tests remain incomplete.
+
 ## v0.3.0-sc.dev.26 — Stabilization candidate
 - Preserve the established Alpha roadmap. dev.25.1 passed Windows and runtime (811 frames, 25949 uniform skips, 775 lightmap skips; zero opaque mesh reuse observed).
 - Make renderer teardown best-effort across each owned GPU resource, release all references, and keep native world teardown in finally. Cleanup failures remain visible, not ignored.

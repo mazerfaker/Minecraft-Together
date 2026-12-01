@@ -5,7 +5,7 @@ license="All Rights Reserved"
 modId="minecraft_together"
 version="${version}"
 displayName="Minecraft Together"
-description='''Experimental two-player local co-op for Minecraft Java 26.1.2.'''
+description='''Experimental single-client local split-screen Alpha for Minecraft Java 26.1.2. Use a disposable world.'''
 displayTest="IGNORE_SERVER_VERSION"
 [[dependencies.minecraft_together]]
 modId="forge"

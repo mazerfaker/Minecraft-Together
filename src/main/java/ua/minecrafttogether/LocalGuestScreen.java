@@ -7,7 +7,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import java.util.function.Predicate;
 
-/** Setup only: the second gameplay context is not yet implemented. */
+/** Alpha local guest setup, admission controls and split-screen entry. */
 final class LocalGuestScreen extends Screen {
     private final Screen parent;
     private final String initial,host;

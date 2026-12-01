@@ -1,5 +1,14 @@
 # Single-client roadmap
-See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. All gameplay milestones pending.
+
+## Alpha milestone status
+- sc.dev.19–23.3: native player, UI, interactions, physics, terrain, lighting, sky, selected entities and basic animations — development CI passed.
+- sc.dev.24.6: weather — Windows and integrated runtime passed.
+- sc.dev.25.1: optimization — Windows and integrated runtime passed; skipped uniform/lightmap writes measured, opaque reuse and hardware FPS/VRAM not demonstrated.
+- sc.dev.26: stabilization — Windows 46544011938 and runtime 46544011844 passed; guest reconnected, both layouts and renderer reopen passed, 550 frames during 20-second endurance gate, 49 chunks, 40 meshes, P1 retained.
+- v0.4.0-alpha.1: packaging and manual testing candidate; both CI gates pending on this exact revision. See ALPHA_QA.md. No new major milestone before Alpha.
+
+## Historical development notes
+See SINGLE_CLIENT_DESIGN.md. Dual-client roadmap archived on main. Historical pending statuses below refer to those older commits.
 - sc.dev.1: Windows CI passed, 14 new profile checks; runtime pending.
 - sc.dev.2: detached vanilla player construction probe and seat lifecycle; build and runtime pending. Actual joined player and renderer outstanding.
 
