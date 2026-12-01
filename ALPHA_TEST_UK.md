@@ -20,3 +20,8 @@
 - [ ] Creative: move cursor to tabs, A select tab, A select item, A place into hotbar, right stick scroll.
 - [ ] Survival/chest: A pickup/place, X quick move, LT split; crafting selection via X from gameplay.
 - [ ] P1 mouse remains independent while P2 moves cursor in an unfocused window; test resize, closing and reconnect.
+
+## Alpha.6
+- [ ] Cursor motion at 30/60/120 FPS, diagonals, low FPS/stalls and resize.
+- [ ] D-pad nudges independently of continuous stick movement; no repeated clicks.
+- [ ] Creative tabs, item hover, scrolling, A/X/LT, P1 mouse isolation.

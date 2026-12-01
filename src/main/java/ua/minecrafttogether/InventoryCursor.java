@@ -20,7 +20,13 @@ final class InventoryCursor {
     private Field xField,yField;
     private boolean lookupAttempted,logged;
     private int scrollDelay;
+    private long lastMotion;
+    private double axisX,axisY;
     InventoryCursor(){
+        net.minecraftforge.event.TickEvent.RenderTickEvent.Pre.BUS.addListener(e->{
+            var c=Minecraft.getInstance();
+            if(screen!=null&&c.screen==screen)advance(c,System.nanoTime());
+        });
         ScreenEvent.Render.Post.BUS.addListener(e->{
             if(screen==null||e.getScreen()!=screen)return;
             int x=(int)Math.round(position.x()),y=(int)Math.round(position.y());
@@ -36,11 +42,12 @@ final class InventoryCursor {
             g.fill(x+4,y-3,x+5,y+4,0xFFFFFFFF);
         });
     }
-    void reset(){screen=null;scrollDelay=0;}
+    void reset(){screen=null;scrollDelay=0;lastMotion=0;axisX=axisY=0;}
     void open(Minecraft c,Screen current,boolean crafting){
         reset();
         if(!(current instanceof AbstractContainerScreen<?> container))return;
         screen=current;
+        lastMotion=System.nanoTime();
         position.center(screen.width,screen.height);
         if(crafting&&current instanceof InventoryScreen&&container.getMenu().slots.size()>1){
             var slot=container.getMenu().slots.get(1);
@@ -73,16 +80,26 @@ final class InventoryCursor {
         }
         screen.mouseMoved(position.x(),position.y());
     }
+    private void advance(Minecraft c,long now){
+        if(screen==null||c.screen!=screen)return;
+        long elapsed=lastMotion==0?0:now-lastMotion;
+        lastMotion=now;
+        position.advance(axisX,axisY,elapsed,screen.width,screen.height);
+        sync(c);
+    }
     void tick(Minecraft c,GLFWGamepadState state,ControllerSettings settings,int edge,int repeat){
         if(screen==null||c.screen!=screen)return;
-        double dx=settings.movement(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X))*8.0;
-        double dy=settings.movement(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y))*8.0;
+        // Integrate the previous sample up to this tick before applying a new one.
+        advance(c,System.nanoTime());
+        axisX=settings.movement(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_X));
+        axisY=settings.movement(state.axes(GLFW.GLFW_GAMEPAD_AXIS_LEFT_Y));
         int nav=edge|repeat;
-        // D-pad provides discrete nudges; the left stick is continuous.
-        if(Math.abs(dx)<.1)dx=(pressed(nav,NAV_RIGHT)?16:0)-(pressed(nav,NAV_LEFT)?16:0);
-        if(Math.abs(dy)<.1)dy=(pressed(nav,NAV_DOWN)?16:0)-(pressed(nav,NAV_UP)?16:0);
-        position.move(dx,dy,screen.width,screen.height);
-        sync(c);
+        // Nudge only for physical D-pad directions, not stick-derived menu navigation bits.
+        int dx=(state.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_RIGHT)==GLFW.GLFW_PRESS&&pressed(nav,NAV_RIGHT)?16:0)
+              -(state.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_LEFT)==GLFW.GLFW_PRESS&&pressed(nav,NAV_LEFT)?16:0);
+        int dy=(state.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_DOWN)==GLFW.GLFW_PRESS&&pressed(nav,NAV_DOWN)?16:0)
+              -(state.buttons(GLFW.GLFW_GAMEPAD_BUTTON_DPAD_UP)==GLFW.GLFW_PRESS&&pressed(nav,NAV_UP)?16:0);
+        if(dx!=0||dy!=0){position.move(dx,dy,screen.width,screen.height);sync(c);}
         if(scrollDelay>0)scrollDelay--;
         float scroll=settings.movement(state.axes(GLFW.GLFW_GAMEPAD_AXIS_RIGHT_Y));
         if(Math.abs(scroll)>.4&&scrollDelay==0){
