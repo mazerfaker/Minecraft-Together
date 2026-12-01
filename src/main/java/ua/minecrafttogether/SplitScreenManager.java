@@ -61,7 +61,7 @@ final class SplitScreenManager {
         if (!available(all,p,next)) return false;
         var display=all.get(monitorIndex(next,p.player(),p.monitor1(),p.monitor2(),all.size()));
         Rect target;
-        try { target=calculate(next==Layout.DUAL_MONITOR?display.bounds():display.workarea(),next,p.player(),p.gap()); }
+        try { target=calculate(display.bounds(),next,p.player(),p.gap()); }
         catch (IllegalArgumentException e) { return false; }
         long window=c.getWindow().handle();
         try (MemoryStack s=MemoryStack.stackPush()) {
@@ -75,6 +75,7 @@ final class SplitScreenManager {
             GLFW.glfwSetWindowAttrib(window,GLFW.GLFW_DECORATED,GLFW.GLFW_FALSE);
             c.getWindow().setWindowed(target.width(),target.height());
             GLFW.glfwSetWindowPos(window,target.x(),target.y());
+            GLFW.glfwSetWindowAttrib(window,GLFW.GLFW_DECORATED,GLFW.GLFW_FALSE);
             monitor=display.handle();
             partner=next==Layout.DUAL_MONITOR?all.get(monitorIndex(next,3-p.player(),p.monitor1(),p.monitor2(),all.size())).handle():0;
             layout=next;

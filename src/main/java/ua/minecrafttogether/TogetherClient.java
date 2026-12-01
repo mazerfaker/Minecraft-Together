@@ -28,6 +28,8 @@ public final class TogetherClient {
     private DisplaySettings currentDisplay;
     private int joinPort;
     private boolean focusPending;
+    private boolean manualSplit,manualKey;
+    private int manualPad=InputAssignment.KEYBOARD;
     private boolean pauseOverride,priorPause;
     private long focusDeadline;
     private void trace(SessionDiagnostics.Event e){SessionDiagnostics.record(e);}
@@ -56,7 +58,7 @@ public final class TogetherClient {
             try { var ticket=SessionTicket.read(System.getenv(SessionTicket.DIR_ENV),System.getenv(SessionTicket.NONCE_ENV)); if(!prepareGuest(ticket))throw new IllegalArgumentException("Guest claim unavailable"); }
             catch(Exception e) { guest=null;guestInputs=null;profile=baseProfile;sessionController=InputAssignment.EMPTY; LoggerFactory.getLogger("Minecraft Together").warn("Launch session invalid or expired; use manual join"); }
         }
-        net.minecraftforge.event.TickEvent.ClientTickEvent.Pre.BUS.addListener(event -> { var c=Minecraft.getInstance(); controller.tick(c,sessionController==InputAssignment.EMPTY?profile:profile.withController(sessionController),split.active()||guestJoined||sessions.joined()); });
+        net.minecraftforge.event.TickEvent.ClientTickEvent.Pre.BUS.addListener(event -> { var c=Minecraft.getInstance(); controller.tick(c,manualSplit?profile.withController(manualPad):sessionController==InputAssignment.EMPTY?profile:profile.withController(sessionController),split.active()||guestJoined||sessions.joined()); });
         net.minecraftforge.event.TickEvent.ClientTickEvent.Post.BUS.addListener(event ->tick(Minecraft.getInstance()));
         net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingIn.BUS.addListener(event -> { var c=Minecraft.getInstance();
             if(localJoin && c.getCurrentServer()!=null && ("127.0.0.1:"+joinPort).equals(c.getCurrentServer().ip)) {
@@ -99,10 +101,12 @@ public final class TogetherClient {
         try { guest.report(state); } catch(Exception e) { LoggerFactory.getLogger("Minecraft Together").warn("Could not report local session state"); }
     }
     private void restoreLocal(Minecraft c){
+        manualSplit=false;manualPad=InputAssignment.KEYBOARD;
         sessionController=InputAssignment.EMPTY;focusPending=false;controller.release(c);split.restore(c);performance.restore(c);updatePause(c,false);
     }
     private void updatePause(Minecraft c,boolean active){
-        if(active&&!pauseOverride){priorPause=c.options.pauseOnLostFocus;pauseOverride=true;c.options.pauseOnLostFocus=false;}
+        if(active&&!pauseOverride){priorPause=c.options.pauseOnLostFocus;pauseOverride=true;}
+        if(active)c.options.pauseOnLostFocus=false;
         else if(!active&&pauseOverride){c.options.pauseOnLostFocus=priorPause;pauseOverride=false;}
     }
     private void endCoop(Minecraft c){
@@ -241,6 +245,25 @@ public final class TogetherClient {
     }
     private void tick(Minecraft c) {
         long w=c.getWindow().handle();
+        boolean manualToggle=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F5)==GLFW.GLFW_PRESS;
+        if(manualToggle&&!manualKey&&c.level!=null&&!sessions.active()&&!guestJoined){
+            if(manualSplit){restoreLocal(c);}
+            else if(!c.getWindow().isFullscreen()){
+                int seat=c.getSingleplayerServer()!=null?1:2;
+                if(seat==2&&(c.getCurrentServer()==null||!c.getCurrentServer().isLan())){message(c,"open_lan_first");}
+                else{
+                    int pad=-1;
+                    if(seat==2)for(int i=0;i<16;i++)if(GLFW.glfwJoystickIsGamepad(i)){pad=i;break;}
+                    if(seat==2&&pad<0){message(c,"pad_disconnected");}
+                    else if(split.apply(c,profile.withPlayer(seat),ViewportManager.Layout.VERTICAL)){
+                        manualPad=pad;manualSplit=true;updatePause(c,true);
+                        if(c.screen instanceof net.minecraft.client.gui.screens.PauseScreen)c.setScreen(null);
+                    }
+                }
+            }
+        }
+        manualKey=manualToggle;
+        if(manualSplit&&c.level==null)restoreLocal(c);
         boolean perfMenu=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F12)==GLFW.GLFW_PRESS;
         boolean padMenu=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F4)==GLFW.GLFW_PRESS;
         boolean launch=GLFW.glfwGetKey(w,GLFW.GLFW_KEY_F6)==GLFW.GLFW_PRESS;
@@ -296,7 +319,7 @@ public final class TogetherClient {
             boolean newPad=priorGamepads>=0&&(pads&~priorGamepads)!=0;
             var server=c.getSingleplayerServer();
             boolean local=server!=null;
-            if(!sessions.active()&&c.player!=null&&c.screen==null&&((launch&&!f6)||(local&&((start&&!priorStart)||newPad)))){
+            if(!manualSplit&&!sessions.active()&&c.player!=null&&c.screen==null&&((launch&&!f6)||(local&&((start&&!priorStart)||newPad)))){
                 if(!local)message(c,"open_lan_first");
                 else if(c.getWindow().isFullscreen())message(c,"windowed");
                 else c.setScreen(new JoinDevicesScreen(null,devices->chooseLaunch(c,devices)));
@@ -306,8 +329,8 @@ public final class TogetherClient {
             if(!sessions.active()&&!guestJoined)sessionController=InputAssignment.EMPTY;
         }
         if(menu&&!f10 && (c.screen==null || c.screen instanceof TitleScreen) && !guestJoined)openDisplayMenu(c);
-        if(!guestJoined && preferred&&!f7 && c.player!=null)applyPreferred(c);
-        if(!guestJoined && a&&!f8 && c.player!=null){
+        if(!manualSplit&&!guestJoined && preferred&&!f7 && c.player!=null)applyPreferred(c);
+        if(!manualSplit&&!guestJoined && a&&!f8 && c.player!=null){
             var next=split.layout().next();
             var settings=DisplaySettings.of(profile);
             if(next==ViewportManager.Layout.DUAL_MONITOR && (settings.first()>=split.displayCount()||settings.second()>=split.displayCount()))next=ViewportManager.Layout.SINGLE;

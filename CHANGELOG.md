@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0-alpha.1 Dual Client
+- Restore original two-client architecture from main; preserve single-client branch.
+- F5 explicit manual LAN split mode, host left and guest right, full monitor bounds, borderless windows, pause-on-focus-loss disabled during session, first GLFW gamepad assigned to guest.
+- Restore pack.mcmeta from verified single-client build. Windows hardware behavior pending.
+
+# Changelog
+
 ## v0.2.0-alpha.1 — Alpha Candidate
 - Title/pause co-op entry, host/join/end/settings hub, controller START access and quick help.
 - Unified co-op pause-on-focus-loss policy independent of display layout.
